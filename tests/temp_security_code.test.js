@@ -7,6 +7,7 @@ const vm = require('node:vm');
 const html = fs.readFileSync(path.join(__dirname, '../pages/temp_security_code.html'), 'utf8');
 const issuerListUrl = '/api/v1/tempSecurityCode/queryIssuerOptionList';
 const issuer = { companyCode: 'C10001', companyFullName: '示例发行主体', registerNumber: '913100000000000001' };
+const guarantor = { companyCode: 'C10002', companyFullName: '示例担保人', registerNumber: '913100000000000002' };
 
 // 执行页面脚本，记录真实方法发送的请求
 function harness() {
@@ -36,13 +37,55 @@ function harness() {
     return { page, requests };
 }
 
+test('新增时六个债券标记默认否，提交选择后再次打开恢复默认值', async () => {
+    const { page, requests } = harness();
+    const fields = ['guarantFlag', 'yxFlag', 'cjFlag', 'privateFlag', 'inrightFlag', 'stdCreditFlag'];
+    page.openAddDialog();
+    assert.deepEqual(fields.map(field => page.addForm[field]), [0, 0, 0, 0, 0, 0]);
+    page.addForm.yxFlag = 1;
+    page.addForm.privateFlag = 1;
+    page.addForm.stdCreditFlag = 1;
+    await page.submitAdd();
+    assert.deepEqual(fields.map(field => requests.at(-1).body[field]), [0, 1, 0, 1, 0, 1]);
+    page.openAddDialog();
+    assert.deepEqual(fields.map(field => page.addForm[field]), [0, 0, 0, 0, 0, 0]);
+});
+
 test('弹窗在单选后显示序号，结果以表格滚动展示', () => {
-    const dialog = html.split('<el-dialog title="选择发行主体"')[1].split('</el-dialog>')[0];
+    const dialog = html.split('<el-dialog :title="\'选择\' + issuerPickerLabel"')[1].split('</el-dialog>')[0];
     const columns = [...dialog.matchAll(/<el-table-column[^>]*\blabel="([^"]+)"/g)].map(match => match[1]);
     assert.deepEqual(columns, ['选择', '序号', '主体代码', '主体全称', '社会统一信用代码']);
     assert.match(dialog, /<el-table-column type="index" label="序号"/);
     assert.match(dialog, /<el-table\b[^>]+\bheight="min\(400px, 42vh\)"/);
     assert.doesNotMatch(dialog, /<el-pagination\b/);
+});
+
+test('担保人只在选是时显示，与发行主体独立确认和提交', async () => {
+    assert.match(html, /v-if="item.prop === 'guarantFlag' && addForm.guarantFlag === 1"/);
+    const { page, requests } = harness();
+    page.openAddDialog();
+    await page.openIssuerDialog();
+    page.selectPendingIssuer(issuer);
+    page.confirmIssuer();
+
+    page.addForm.guarantFlag = 1;
+    await page.openIssuerDialog('guarantorId');
+    page.selectPendingIssuer(guarantor);
+    assert.equal(page.addForm.guarantorId, '');
+    page.confirmIssuer();
+    assert.equal(page.selectedIssuer, issuer);
+    assert.equal(page.selectedGuarantor, guarantor);
+    assert.equal(page.addForm.tempCompanyCode, issuer.companyCode);
+    await page.openIssuerDialog('guarantorId');
+    assert.equal(page.pendingIssuer, guarantor);
+    page.selectPendingIssuer(issuer);
+    page.issuerDialogVisible = false;
+    await page.submitAdd();
+    assert.equal(requests.at(-1).body.guarantorId, guarantor.companyCode);
+    assert.equal(requests.at(-1).body.tempCompanyCode, issuer.companyCode);
+    page.clearGuarantor();
+    assert.equal(page.addForm.guarantorId, '');
+    assert.equal(page.selectedGuarantor, null);
 });
 
 test('打开、筛选和重置只向主体列表接口发送查询条件', async () => {

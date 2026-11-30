@@ -230,7 +230,7 @@
                         <el-form-item label="发行主体" prop="tempCompanyCode">
                             <el-input id="tempCompanyCode" class="issuer-picker-input" :value="companyLabel(selectedIssuer)"
                                       placeholder="请选择发行主体" readonly aria-haspopup="dialog"
-                                      @click.native="openIssuerDialog" @keydown.enter.native.prevent="openIssuerDialog">
+                                      @click.native="openIssuerDialog()" @keydown.enter.native.prevent="openIssuerDialog()">
                                 <template slot="suffix">
                                     <el-button v-if="selectedIssuer" class="issuer-clear-button" type="text" icon="el-icon-circle-close"
                                                aria-label="清除发行主体" @click.stop="clearIssuer" @keydown.enter.native.stop></el-button>
@@ -264,6 +264,31 @@
                         </el-form-item>
                     </el-col>
                 </el-row>
+                <el-row :gutter="16">
+                    <template v-for="item in addBondFlagFields">
+                        <el-col :key="item.prop" :span="12">
+                            <el-form-item :label="item.label" :prop="item.prop">
+                                <el-radio-group v-model="addForm[item.prop]" @change="item.prop === 'guarantFlag' && $event === 0 && clearGuarantor()">
+                                    <el-radio :label="1">是</el-radio>
+                                    <el-radio :label="0">否</el-radio>
+                                </el-radio-group>
+                            </el-form-item>
+                        </el-col>
+                        <el-col v-if="item.prop === 'guarantFlag' && addForm.guarantFlag === 1" key="guarantorId" :span="12">
+                            <el-form-item label="担保人" prop="guarantorId">
+                                <el-input id="guarantorId" class="issuer-picker-input" :value="companyLabel(selectedGuarantor)"
+                                          placeholder="请选择担保人" readonly aria-haspopup="dialog"
+                                          @click.native="openIssuerDialog('guarantorId')" @keydown.enter.native.prevent="openIssuerDialog('guarantorId')">
+                                    <template slot="suffix">
+                                        <el-button v-if="selectedGuarantor" class="issuer-clear-button" type="text" icon="el-icon-circle-close"
+                                                   aria-label="清除担保人" @click.stop="clearGuarantor" @keydown.enter.native.stop></el-button>
+                                        <i v-else class="el-input__icon el-icon-search"></i>
+                                    </template>
+                                </el-input>
+                            </el-form-item>
+                        </el-col>
+                    </template>
+                </el-row>
             </div>
         </el-form>
         <span slot="footer">
@@ -272,7 +297,7 @@
         </span>
     </el-dialog>
 
-    <el-dialog title="选择发行主体" :visible.sync="issuerDialogVisible" width="820px" top="8vh"
+    <el-dialog :title="'选择' + issuerPickerLabel" :visible.sync="issuerDialogVisible" width="820px" top="8vh"
                custom-class="issuer-dialog" :close-on-click-modal="false">
         <div class="issuer-search">
             <div>
@@ -318,7 +343,7 @@
                         <div>{{ pendingIssuer.companyCode }}</div>
                     </div>
                 </template>
-                <span v-else>尚未选择发行主体</span>
+                <span v-else>尚未选择{{ issuerPickerLabel }}</span>
             </div>
             <div class="issuer-actions">
                 <el-button size="small" @click="issuerDialogVisible = false">取消</el-button>
@@ -450,12 +475,14 @@
                 addDialogVisible: false,    // 新增弹窗状态
                 updateDialogVisible: false, // 更新弹窗状态
                 tableData: [],              // 列表数据
-                issuerDialogVisible: false, // 发行主体选择弹窗状态
+                issuerDialogVisible: false, // 主体选择弹窗状态
+                issuerPickerField: 'tempCompanyCode', // 当前选择的表单字段
                 issuerLoading: false,       // 主体列表加载状态
                 issuerRequestId: 0,         // 最近一次主体查询请求编号
-                issuerRows: [],             // 当前查询的发行主体
+                issuerRows: [],             // 当前查询的主体
                 issuerFilters: { companyCode: '', companyFullName: '', registerNumber: '' }, // 待查询条件
-                selectedIssuer: null,       // 已确认回填的主体
+                selectedIssuer: null,       // 已确认的发行主体
+                selectedGuarantor: null,    // 已确认的担保人
                 pendingIssuer: null,        // 弹窗中暂选的主体
                 formalSecurityOptions: [],  // 正式证券选项（远程搜索，最多 50 条）
                 formalSecurityLoading: false, // 正式证券远程搜索 loading
@@ -482,6 +509,14 @@
                     total: 0                // 总条数
                 },
                 addForm: {},                // 新增表单
+                addBondFlagFields: [        // 新增时可设置的债券标记
+                    { prop: 'guarantFlag', label: '是否担保' },
+                    { prop: 'yxFlag', label: '是否永续' },
+                    { prop: 'cjFlag', label: '是否次级' },
+                    { prop: 'privateFlag', label: '是否私募' },
+                    { prop: 'inrightFlag', label: '是否含权' },
+                    { prop: 'stdCreditFlag', label: '是否标准信用债' }
+                ],
                 updateForm: {},             // 更新正式证券表单
                 marketOptions: [            // 市场选项
                     { value: 'SSE', label: '上海证券交易所' },
@@ -512,6 +547,7 @@
                     tempSecurityMarket: [{ required: true, message: '请选择临时证券市场', trigger: 'change' }],
                     tempSecurityType: [{ required: true, message: '请选择临时证券类型', trigger: 'change' }],
                     tempCompanyCode: [{ required: true, message: '请选择发行主体', trigger: 'change' }],
+                    guarantorId: [{ required: true, message: '请选择担保人', trigger: 'change' }],
                     tempIssueDate: [{ required: true, message: '请选择发行日期', trigger: 'change' }],
                     tempMaturityDate: [{ required: true, message: '请选择到期日期', trigger: 'change' }]
                 },
@@ -524,6 +560,11 @@
             // 顶栏日期
             currentDateText() {
                 return moment().format('YYYY年MM月DD日')
+            },
+
+            // 根据当前字段显示主体选择弹窗标题
+            issuerPickerLabel() {
+                return this.issuerPickerField === 'guarantorId' ? '担保人' : '发行主体'
             }
         },
         created() {
@@ -594,8 +635,9 @@
             },
 
             // 打开弹窗，以新增表单上已确认的主体作为初始选项
-            openIssuerDialog() {
-                this.pendingIssuer = this.selectedIssuer
+            openIssuerDialog(field = 'tempCompanyCode') {
+                this.issuerPickerField = field
+                this.pendingIssuer = field === 'guarantorId' ? this.selectedGuarantor : this.selectedIssuer
                 this.issuerDialogVisible = true
                 return this.resetIssuerSearch()
             },
@@ -634,10 +676,14 @@
                 return this.pendingIssuer && row.companyCode === this.pendingIssuer.companyCode ? 'issuer-selected' : ''
             },
 
-            // 确认选择并回填发行主体代码
+            // 确认选择并回填对应的主体代码
             confirmIssuer() {
-                this.selectedIssuer = this.pendingIssuer
-                this.addForm.tempCompanyCode = this.selectedIssuer.companyCode
+                if (this.issuerPickerField === 'guarantorId') {
+                    this.selectedGuarantor = this.pendingIssuer
+                } else {
+                    this.selectedIssuer = this.pendingIssuer
+                }
+                this.addForm[this.issuerPickerField] = this.pendingIssuer.companyCode
                 this.issuerDialogVisible = false
             },
 
@@ -645,6 +691,12 @@
             clearIssuer() {
                 this.selectedIssuer = null
                 this.addForm.tempCompanyCode = ''
+            },
+
+            // 清除新增表单中已确认的担保人
+            clearGuarantor() {
+                this.selectedGuarantor = null
+                this.addForm.guarantorId = ''
             },
 
             // 执行查询
@@ -670,17 +722,21 @@
                 // 默认：发行日当天、到期 2999-12-31、市场/类型取下拉第一项
                 const firstMarket = this.marketOptions.length > 0 ? this.marketOptions[0].value : ''
                 const firstType = this.securityTypeOptions.length > 0 ? this.securityTypeOptions[0].securityType : ''
-                this.addForm = {
+                const addForm = {
                     tempSecurityName: '',
                     tempSecurityCode: '',
                     tempSecurityMarket: firstMarket,
                     tempSecurityType: firstType,
                     tempMitigationCode: '',
                     tempCompanyCode: '',
+                    guarantorId: '',
                     tempIssueDate: moment().format('YYYY-MM-DD'),
                     tempMaturityDate: '2999-12-31'
                 }
+                this.addBondFlagFields.forEach(item => { addForm[item.prop] = 0 })
+                this.addForm = addForm
                 this.selectedIssuer = null
+                this.selectedGuarantor = null
                 this.addDialogVisible = true
                 this.$nextTick(() => {
                     this.$refs.addFormRef.clearValidate()
