@@ -68,6 +68,7 @@
 | `security_pool_adjust_detail.html` | 证券池调库详情 | `css/security_pool_adjust_detail.css`、`css/common.css`、`css/security_master_diff.css` |
 | `security_pool_adjust_history.html` | 证券池调整历史 | `css/security_pool_adjust_history.css`、`css/common.css` |
 | `security_pool_query.html` | 证券池查询 | `css/security_pool_query.css`、`css/common.css` |
+| `report_query.html` | 研报查询 | `css/report_query.css`、`css/common.css` |
 | `temp_security_code.html` | 临时代码管理 | `css/temp_security_code.css`、`css/common.css` |
 | `hs_pool_manual_export.html` | 恒生格式手动导出 | `css/hs_pool_manual_export.css`、`css/common.css` |
 | `pool_open_day.html` | 投资池开放日维护 | `css/pool_open_day.css`、`css/common.css` |
@@ -173,6 +174,7 @@
 | `css/security_pool_adjust_detail.css` | 证券池调库详情页面样式 | `security_pool_adjust_detail.html` |
 | `css/security_pool_adjust_history.css` | 证券池调整历史页面样式 | `security_pool_adjust_history.html` |
 | `css/security_pool_query.css` | 证券池查询页面样式 | `security_pool_query.html` |
+| `css/report_query.css` | 研报查询页面样式 | `report_query.html` |
 | `css/script_demo_scene.css` | 场景生成页面样式 | `docs/script_demo_scene.html` |
 | `css/script_run_log.css` | 执行审计页面样式 | `docs/script_run_log.html` |
 | `css/script_health_check.css` | 环境检查页面样式 | `docs/script_health_check.html` |
@@ -202,6 +204,7 @@
 | `docs/stock-security-batch-adjust-tables.html` | 存量证券批量调整文档 | HTML 内联样式 |
 | `docs/security-pool-excel-import.html` | 证券池 Excel 导入文档 | HTML 内联样式 |
 | `docs/security-pool-query-tables.html` | 证券池查询文档 | HTML 内联样式 |
+| `docs/report-query-tables.html` | 研报查询业务说明 | HTML 内联样式 |
 | `docs/security-pool-adjust-history-tables.html` | 证券池调整历史文档 | HTML 内联样式 |
 | `docs/grade-rule-alert-tables.html` | 分级规则提醒业务说明（并入我的事宜；文档挂 RRS配置，非债券研究） | HTML 内联样式 |
 | `docs/temp-security-code-tables.html` | 临时代码管理文档 | HTML 内联样式 |

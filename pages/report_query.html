@@ -1,0 +1,289 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>研报查询</title>
+    <link rel="stylesheet" href="https://unpkg.com/element-ui@2.15.14/lib/theme-chalk/index.css">
+    <script src="https://unpkg.com/vue@2.5.16/dist/vue.min.js"></script>
+    <script src="https://unpkg.com/element-ui@2.15.14/lib/index.js"></script>
+    <script src="https://unpkg.com/axios@1.7.9/dist/axios.min.js"></script>
+    <script src="../js/api.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/moment.js/2.30.1/moment.min.js"></script>
+    <link rel="stylesheet" href="../css/report_query.css">
+    <link rel="stylesheet" href="../css/common.css">
+</head>
+<body class="report-query-page">
+<main id="report_query">
+    <div class="search-panel">
+        <el-input v-model.trim="searchForm.reportTitle" class="title-filter" size="small" clearable
+                  prefix-icon="el-icon-search" placeholder="报告标题" aria-label="报告标题"
+                  @keyup.enter.native="handleSearch"></el-input>
+        <el-input v-model.trim="searchForm.authorName" class="short-filter" size="small" clearable
+                  prefix-icon="el-icon-user" placeholder="作者" aria-label="作者"
+                  @keyup.enter.native="handleSearch"></el-input>
+        <el-select v-model="searchForm.reportTypes" class="type-filter" size="small" multiple collapse-tags clearable
+                   placeholder="报告类型" aria-label="报告类型">
+            <el-option v-for="code in reportTypeOptions" :key="code" :label="reportTypes[code].label" :value="code"></el-option>
+        </el-select>
+        <el-select v-model="searchForm.securityType" class="short-filter" size="small" clearable
+                   placeholder="证券类型" aria-label="证券类型">
+            <el-option v-for="code in securityTypeOptions" :key="code" :label="securityTypes[code].label" :value="code"></el-option>
+        </el-select>
+        <el-input v-model.trim="searchForm.securityCode" class="short-filter" size="small" clearable
+                  prefix-icon="el-icon-document" placeholder="证券代码" aria-label="证券代码"
+                  @keyup.enter.native="handleSearch"></el-input>
+        <el-input v-model.trim="searchForm.companyCode" class="short-filter" size="small" clearable
+                  prefix-icon="el-icon-office-building" placeholder="主体代码" aria-label="主体代码"
+                  @keyup.enter.native="handleSearch"></el-input>
+        <div class="search-tail">
+            <el-date-picker v-model="searchForm.dateRange" class="date-filter" type="daterange"
+                            size="small" value-format="yyyy-MM-dd" popper-class="project-date-range-picker"
+                            range-separator="至" start-placeholder="创建开始日期" end-placeholder="创建结束日期">
+            </el-date-picker>
+            <div class="search-actions">
+                <el-button size="small" type="primary" icon="el-icon-search" @click="handleSearch">查询</el-button>
+                <el-button size="small" icon="el-icon-refresh-left" @click="handleReset">重置</el-button>
+                <el-button size="small" icon="el-icon-download" :loading="downloadSource === 'selected'"
+                           :disabled="!selectedRows.length || downloadSource !== null"
+                           @click="downloadSelected">下载附件</el-button>
+            </div>
+        </div>
+        <span v-if="selectedRows.length" class="selection-count">已选 {{ selectedRows.length }} 个附件</span>
+    </div>
+
+    <section class="table-card" aria-label="研报查询结果">
+        <!-- 有效附件各占一行，翻页时保留已勾选的附件 -->
+        <el-table ref="reportTable" v-loading="loading" :data="rows" :row-key="getRowKey"
+                  size="small" border stripe @selection-change="selectedRows = $event">
+            <el-table-column type="selection" width="46" align="center"
+                             :selectable="hasAttachment" :reserve-selection="true"></el-table-column>
+            <el-table-column label="序号" type="index" :index="getRowNumber" width="52" align="center"></el-table-column>
+            <el-table-column prop="reportTitle" label="报告标题" min-width="180" show-overflow-tooltip></el-table-column>
+            <el-table-column label="报告类型" width="112">
+                <template slot-scope="{ row }">
+                    <el-tag v-if="row.reportType" size="mini"
+                            :type="(reportTypes[row.reportType] || {}).tag || 'info'">
+                        {{ (reportTypes[row.reportType] || {}).label || row.reportType }}
+                    </el-tag>
+                </template>
+            </el-table-column>
+            <el-table-column prop="securityCode" label="证券代码" width="118" show-overflow-tooltip></el-table-column>
+            <el-table-column prop="companyCode" label="主体代码" width="88" show-overflow-tooltip></el-table-column>
+            <el-table-column label="证券类型" width="80">
+                <template slot-scope="{ row }">
+                    <el-tag v-if="row.securityType" size="mini" type="info">
+                        {{ (securityTypes[row.securityType] || {}).label || row.securityType }}
+                    </el-tag>
+                </template>
+            </el-table-column>
+            <el-table-column label="附件" min-width="180" show-overflow-tooltip>
+                <template slot-scope="{ row }">
+                    <el-button v-if="hasAttachment(row)" class="attachment-link" type="text" size="small"
+                               icon="el-icon-paperclip" :title="getAttachmentName(row)"
+                               :loading="downloadSource === row.attachmentId" :disabled="downloadSource !== null"
+                               @click.stop="downloadFiles([row], row.attachmentId)">{{ getAttachmentName(row) }}</el-button>
+                </template>
+            </el-table-column>
+            <el-table-column prop="authorName" label="作者" width="80" show-overflow-tooltip></el-table-column>
+            <el-table-column label="数据来源" width="105">
+                <template slot-scope="{ row }">
+                    <el-tag v-if="row.dataSource" size="mini" type="info">
+                        {{ dataSources[row.dataSource] || row.dataSource }}
+                    </el-tag>
+                </template>
+            </el-table-column>
+            <el-table-column prop="crteTime" label="创建时间" width="158"></el-table-column>
+        </el-table>
+        <div class="pagination-wrap">
+            <el-pagination background :current-page="pageIndex" :page-size="pageSize" :total="total"
+                           :page-sizes="[10, 20, 50, 100]" layout="total, sizes, prev, pager, next, jumper"
+                           @current-change="handlePageChange" @size-change="handleSizeChange">
+            </el-pagination>
+        </div>
+    </section>
+</main>
+<script>
+    // 进入页面和重置查询时使用同一组默认筛选条件
+    function createReportSearchForm() {
+        return {
+            reportTitle: '',
+            authorName: '',
+            reportTypes: [],
+            securityType: '',
+            securityCode: '',
+            companyCode: '',
+            dateRange: null
+        };
+    }
+
+    new Vue({
+        el: '#report_query',
+        // 初始化筛选条件、列表状态和类型字典
+        data() {
+            return {
+                searchForm: createReportSearchForm(), // 正在编辑的筛选条件
+                activeFilters: {}, // 已应用的筛选条件，翻页继续使用
+                rows: [], // 按附件展开的当前页记录
+                total: 0, // 展开后的总行数
+                pageIndex: 1, // 当前页码
+                pageSize: 10, // 每页行数
+                selectedRows: [], // 跨页保留的已勾选附件行
+                loading: false, // 查询状态
+                downloadSource: null, // 记录下载入口，用来显示对应按钮的加载状态
+                queryVersion: 0, // 当前查询的序号，避免旧响应覆盖新结果
+                reportTypes: { // 报告类型字典，showInFilter 表示是否在筛选框显示
+                    bond_in_report: { label: '债券入库报告', tag: 'success', showInFilter: true },
+                    bond_out_report: { label: '债券出库报告', tag: 'danger', showInFilter: true },
+                    fund_in_report: { label: '基金入库报告', tag: 'warning', showInFilter: false },
+                    fund_out_report: { label: '基金出库报告', tag: 'danger', showInFilter: false },
+                    stock_in_report: { label: '股票入库报告', tag: 'success', showInFilter: false },
+                    stock_out_report: { label: '股票出库报告', tag: 'danger', showInFilter: false },
+                    other_report: { label: '其他报告', tag: 'info', showInFilter: true }
+                },
+                securityTypes: { // 证券大类字典，showInFilter 表示是否在筛选框显示
+                    bond: { label: '债券', showInFilter: true },
+                    fund: { label: '基金', showInFilter: false },
+                    stock: { label: '股票', showInFilter: false },
+                    company: { label: '主体', showInFilter: true },
+                    other: { label: '其他', showInFilter: true }
+                },
+                dataSources: { migrated: '迁移数据', uploaded: '系统上传数据' } // 数据来源字典
+            };
+        },
+        computed: {
+            // 只显示已启用的报告类型选项
+            reportTypeOptions() {
+                return Object.keys(this.reportTypes).filter(code => this.reportTypes[code].showInFilter);
+            },
+
+            // 只显示已启用的证券类型选项
+            securityTypeOptions() {
+                return Object.keys(this.securityTypes).filter(code => this.securityTypes[code].showInFilter);
+            }
+        },
+        // 进入页面时加载第一页报告
+        created() {
+            this.loadList();
+        },
+        methods: {
+            // 用附件 ID 区分同一报告的多行，无附件时用报告 ID
+            getRowKey(row) {
+                return row.attachmentId == null ? 'report-' + row.reportId : 'attachment-' + row.attachmentId;
+            },
+
+            // 判断该行是否可以勾选或点击附件下载
+            hasAttachment(row) {
+                return row.attachmentId != null;
+            },
+
+            // 序号随分页连续显示
+            getRowNumber(index) {
+                return (this.pageIndex - 1) * this.pageSize + index + 1;
+            },
+
+            // 查询当前页，只应用最近一次请求的结果
+            async loadList() {
+                // 1. 记录本次查询的序号，用来判断返回的结果是否过期
+                const version = ++this.queryVersion;
+                this.loading = true;
+                try {
+                    const data = await this.apiPost('/api/v1/reportQuery/queryReportPage', {
+                        ...this.activeFilters,
+                        pageIndex: this.pageIndex,
+                        pageSize: this.pageSize
+                    });
+                    // 2. 只有最新一次查询可以更新列表和总行数
+                    if (version === this.queryVersion) {
+                        this.rows = data.records;
+                        this.total = data.total;
+                    }
+                } catch (e) {
+                    if (version === this.queryVersion) {
+                        this.rows = [];
+                    }
+                } finally {
+                    // 3. 最新一次查询结束后关闭加载提示
+                    if (version === this.queryVersion) {
+                        this.loading = false;
+                    }
+                }
+            },
+
+            // 应用筛选并清空上次查询的勾选
+            handleSearch() {
+                // 1. 保存本次筛选条件，翻页时继续使用
+                const { reportTitle, authorName, reportTypes, securityType, securityCode, companyCode, dateRange } = this.searchForm;
+                const [crteTimeStart, crteTimeEnd] = dateRange || [];
+                this.activeFilters = {
+                    reportTitle, authorName, reportTypes: [...reportTypes], securityType,
+                    securityCode, companyCode, crteTimeStart, crteTimeEnd
+                };
+                // 2. 清空上次勾选，从第一页重新查询
+                this.$refs.reportTable.clearSelection();
+                this.pageIndex = 1;
+                this.loadList();
+            },
+
+            // 清空筛选并回到第一页
+            handleReset() {
+                this.searchForm = createReportSearchForm();
+                this.handleSearch();
+            },
+
+            // 翻页时保留当前筛选和勾选
+            handlePageChange(page) {
+                if (page !== this.pageIndex) {
+                    this.pageIndex = page;
+                    this.loadList();
+                }
+            },
+
+            // 修改每页行数后从第一页开始查看
+            handleSizeChange(size) {
+                this.pageSize = size;
+                this.pageIndex = 1;
+                this.loadList();
+            },
+
+            // 取附件名称，原始文件名为空时用附件 ID 组成名称
+            getAttachmentName(row) {
+                return row.originalFileName || ('附件-' + row.attachmentId);
+            },
+
+            // 下载已勾选的附件
+            downloadSelected() {
+                return this.downloadFiles(this.selectedRows, 'selected');
+            },
+
+            // 单个附件保存原文件，多个附件保存 ZIP
+            async downloadFiles(files, source) {
+                // 1. 未选择附件或已有下载在进行时直接返回
+                if (!files.length || this.downloadSource !== null) return;
+                // 2. 单个附件沿用原名，ZIP 名称带上北京时间的当天日期
+                const singleFile = files.length === 1 ? files[0] : null;
+                const fileName = singleFile
+                    ? this.getAttachmentName(singleFile)
+                    : `研报附件_${moment().utcOffset(8).format('YYYYMMDD')}.zip`;
+                const contentType = singleFile ? singleFile.contentType : 'application/zip';
+                // 3. 下载并保存文件，结束后恢复按钮状态
+                this.downloadSource = source;
+                try {
+                    const base64 = await this.apiPost('/api/v1/reportQuery/downloadAttachments', {
+                        attachmentIds: files.map(row => row.attachmentId)
+                    });
+                    this.downloadBase64File(base64, fileName, contentType);
+                } catch (e) {
+                    // 接口错误由统一请求封装提示
+                    if (e instanceof DOMException) {
+                        this.$message.error('研报附件下载失败');
+                    }
+                } finally {
+                    this.downloadSource = null;
+                }
+            }
+        }
+    });
+</script>
+</body>
+</html>
