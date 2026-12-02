@@ -33,6 +33,10 @@ function checked(page, rows = [item()]) {
 test('四列只读预览、两种主项流程和菜单文档入口完整', () => {
     const { page } = harness();
     assert.equal(page.templateColumns.length, 4);
+    const guide = html.match(/<el-alert class="pool-template-guide"[^>]*>([\s\S]*?)<\/el-alert>\s*<el-upload/)[1];
+    assert.match(guide, /两列都要填。目标池须已启用、有上级，且下面没有启用的子池/);
+    assert.match(guide, /父池名称<\/strong>填直接上一级.*公司股票库/);
+    assert.match(guide, /子池名称<\/strong>填目标池.*基础库/);
     assert.match(html, /prop="stockName"/); assert.match(html, /prop="stockCode"/);
     assert.equal((html.match(/label="Excel行号" prop="rowNo"/g) || []).length, 2);
     assert.doesNotMatch(html, /v-model(?:\.trim)?="row\.(stockScore|stockInvestmentType|needRiskLeaderApproval)/);

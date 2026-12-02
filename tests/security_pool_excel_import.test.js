@@ -35,6 +35,17 @@ function harness() {
     return page;
 }
 
+test('下载区随导入类型提示单独顶级池的填法', () => {
+    const page = harness();
+    assert.equal(page.isCompanyImport, true);
+    page.form.importType = 'security';
+    assert.equal(page.isCompanyImport, false);
+    const guide = html.match(/<el-alert class="pool-template-guide"[^>]*>([\s\S]*?)<\/el-alert>\s*<el-upload/)[1];
+    assert.match(guide, /父池名称填直接上一级，子池名称填目标池/);
+    assert.match(guide, /<template v-if="isCompanyImport">\s*<br><strong>目标池没有上级<\/strong>：<strong class="pool-template-rule">父池名称留空，子池名称填目标池<\/strong>/);
+    assert.match(guide, /<template v-else>\s*<br><strong>目标池没有上级<\/strong>：<strong class="pool-template-rule">父池名称和子池名称都填写目标池名称<\/strong>/);
+});
+
 test('上传回填明细后，在下一次渲染同步固定列', () => {
     const page = harness();
     const pendingLayouts = [];
