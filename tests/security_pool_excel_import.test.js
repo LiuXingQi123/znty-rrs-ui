@@ -7,6 +7,146 @@ const vm = require('node:vm');
 
 const html = fs.readFileSync(path.join(__dirname, '../pages/security_pool_excel_import.html'), 'utf8');
 
+test('导入三处默认每页五条，校验查询和流转弹窗使用各自的分页参数', async () => {
+    const page = harness();
+    const common = fs.readFileSync(path.join(__dirname, '../css/common.css'), 'utf8');
+    assert.doesNotMatch(common, /excel-import-(?:pagination|flow-toggle)/);
+    for (const type of ['security', 'crmw', 'fund', 'stock']) {
+        const contents = fs.readFileSync(path.join(__dirname, '../pages/' + type + '_pool_excel_import.html'), 'utf8');
+        const styles = fs.readFileSync(path.join(__dirname, '../css/' + type + '_pool_excel_import.css'), 'utf8');
+        assert.ok(styles.includes('#' + type + '_pool_excel_import .excel-import-pagination .el-pager li.active'));
+        assert.ok(styles.includes('#' + type + '_pool_excel_import .excel-import-flow-toggle'));
+        for (const pageName of ['pagination', 'checkPage', 'flowPage']) {
+            const opening = contents.match(new RegExp('<el-pagination\\b[^>]*:total="' + pageName + '\\.total"[^>]*>'))[0];
+            assert.match(opening, /class="excel-import-pagination"/);
+            assert.match(opening, /\ssmall\b/);
+            assert.match(opening, /layout="total, sizes, prev, pager, next, jumper"/);
+            assert.match(opening, /:page-sizes="importPageSizes"/);
+        }
+        assert.doesNotMatch(contents, /pageCount\(/);
+        assert.match(contents, /@size-change="handleFlowSizeChange"/);
+        const flowHeader = contents.match(/<div class="flow-card-header">([\s\S]*?<\/el-button>)\s*<\/div>/)[1];
+        assert.match(flowHeader, /class="flow-option-head"/);
+        assert.match(flowHeader, /class="excel-import-flow-toggle" type="text" size="small"/);
+        assert.match(flowHeader, /:aria-expanded="expandedFlowId === row\.checkResultId"/);
+        assert.doesNotMatch(flowHeader, /class="flow-target-pool"/);
+        assert.match(contents, /<el-radio-button label="tips">有调整提示<\/el-radio-button>/);
+        assert.match(contents, /:empty-text="task\.checkDone \? '暂无符合条件的校验结果'/);
+        const forms = Array.from(contents.matchAll(/<el-form\b[^>]*class="check-search(?: flow-check-search)?"[^>]*>[\s\S]*?<\/el-form>/g));
+        assert.equal(forms.length, 2);
+        for (const [form] of forms) {
+            const controls = form.match(/<el-(?:button|input)\b[^>]*>/g);
+            assert.equal(controls.length, 5);
+            assert.ok(controls.every(control => control.includes('size="small"')));
+            assert.ok(controls.filter(control => control.startsWith('<el-input'))
+                .every(control => control.includes('v-model.trim=')));
+        }
+        assert.match(contents, /class="flow-target-pool">\{\{ row\.(?:targetPoolName|poolName) \}\}/);
+        assert.doesNotMatch(contents, /含手工 \/ 联动 \/ 互斥/);
+    }
+    assert.equal(page.pagination.pageSize, 5);
+    assert.equal(page.checkPage.pageSize, 5);
+    assert.equal(page.flowPage.pageSize, 5);
+    assert.equal(Math.max(...page.importPageSizes), 4000);
+    page.applyTask({ impId: 'IMP_FILTER', checkDone: true, saveRslt: '0', checkVersion: 'V1', checkPassCount: 12 });
+    const requests = [];
+    page.apiPost = async (url, body) => {
+        requests.push(body);
+        return { records: [], total: 12 };
+    };
+    page.checkPage.pageIndex = 3;
+    page.checkFilter = 'tips';
+    Object.assign(page.checkSearch, { checkObjectName: '测试 债', checkObjectCode: 'D01', checkPoolName: '一级库' });
+    await page.searchCheckResults();
+    assert.equal(requests[0].pageIndex, 1);
+    assert.equal(requests[0].checkObjectName, '测试 债');
+    assert.equal(requests[0].checkObjectCode, 'D01');
+    assert.equal(requests[0].checkPoolName, '一级库');
+    assert.equal(requests[0].checkFilter, 'tips');
+    assert.equal(page.checkSearch.checkObjectName, '测试 债');
+    assert.equal(page.checkPage.total, 12);
+    await page.handleCheckPageChange(2);
+    assert.equal(requests[1].pageIndex, 2);
+    assert.equal(requests[1].checkPoolName, '一级库');
+    assert.equal(requests[1].checkFilter, 'tips');
+    await page.handleFlowSizeChange(10);
+    assert.equal(requests[2].flowConfirmation, true);
+    assert.equal(requests[2].pageIndex, 1);
+    assert.equal(requests[2].pageSize, 10);
+    assert.equal(requests[2].checkPoolName, undefined);
+    page.flowSearch.checkPoolName = '另 一个池';
+    page.setPagedCheckSelected('101', false);
+    page.flowPage.pageIndex = 2;
+    await page.searchCheckResults(true);
+    assert.equal(requests[3].flowConfirmation, true);
+    assert.equal(requests[3].pageIndex, 1);
+    assert.equal(requests[3].checkPoolName, '另 一个池');
+    assert.deepEqual(Array.from(requests[3].selectionResultIds), ['101']);
+    assert.equal(page.appliedCheckSearch.checkPoolName, '一级库');
+    assert.equal(page.pagedSelectionRequest().checkPoolName, undefined);
+    page.flowPageRows = [
+        { ...manual(), checkResultId: '102', targetPoolName: '调入池' },
+        { ...manual(), checkResultId: '103', itemTag: 'mutex', adjustMode: '调出', targetPoolName: '互斥调出池',
+            sourceCheckPrimary: { selected: true, securityShortName: '24能源信用', securityCode: '198103.SH' } },
+        { ...manual(), sourceItemId: 91, checkResultId: '104', itemTag: 'related',
+            sourceCheckPrimary: { selected: true, crmwName: '信用保护凭证', crmwScode: 'CRMW01.IB',
+                securityName: '标的证券全称', securityCode: 'BOND02.IB' } },
+    ];
+    assert.equal(page.dialogManualItems[0].targetPoolName, '调入池');
+    assert.equal(page.pagedCompanionGroups()[0].rows[0].targetPoolName, '互斥调出池');
+    assert.equal(page.pagedCompanionGroups()[0].primaryLabel, '24能源信用（198103.SH）');
+    assert.equal(page.pagedCompanionGroups()[1].primaryLabel, '信用保护凭证（CRMW01.IB） / 标的证券全称（BOND02.IB）');
+    assert.match(html, /流程随已选来源主项 <strong v-if="group.primaryLabel">\{\{ group.primaryLabel \}\}<\/strong>/);
+    await page.resetCheckSearch();
+    assert.ok(requests.slice(-1)[0].checkPoolName === '');
+
+    page.handleSizeChange(4000);
+    assert.equal(requests.slice(-1)[0].pageSize, 4000);
+    await page.handleCheckSizeChange(4000);
+    assert.equal(requests.slice(-1)[0].pageSize, 4000);
+    assert.equal(requests.slice(-1)[0].flowConfirmation, false);
+    await page.handleFlowSizeChange(4000);
+    assert.equal(requests.slice(-1)[0].pageSize, 4000);
+    assert.equal(requests.slice(-1)[0].flowConfirmation, true);
+});
+
+test('分页校验只接收当前页，跨页勾选和流程改选以版本和 ID 提交', async () => {
+    const page = harness();
+    const first = { ...manual(), checkResultId: '101' };
+    first.flowOptions.push({ flowId: 108, flowKey: 'bond:normal', flowType: 'normalInbound', selectable: true });
+    const second = { ...manual(), checkResultId: '102', sourceItemId: 11 };
+    const calls = [];
+    page.applyTask({ impId: 'IMP_PAGED', checkDone: true, saveRslt: '0', checkVersion: 'V1', checkPassCount: 2 });
+    page.apiPost = async (url, body) => {
+        calls.push({ url, body });
+        if (url.endsWith('/queryCheckPage')) {
+            return { records: body.flowConfirmation || body.pageIndex === 1 ? [first] : [second], total: 2 };
+        }
+        if (url.endsWith('/queryItemPage')) return { records: [], total: 0 };
+        return { impId: 'IMP_PAGED', checkDone: true, saveRslt: '1', checkVersion: 'V1', checkPassCount: 2 };
+    };
+    await page.loadCheckResults();
+    assert.equal(page.checkItems.length, 1);
+    const row = page.checkItems[0];
+    row.selectedFlowKey = row.flowOptions[1].optionKey;
+    page.handleRowFlowChange(row);
+    await page.handleCheckPageChange(2);
+    page.setCheckItemSelected(page.checkItems[0], false);
+    assert.equal(page.selectedCheckCount, 1);
+    await page.loadItemPage();
+    assert.equal(calls.filter(call => call.url.endsWith('/queryTask')).length, 0);
+    await page.openSubmitDialog();
+    assert.equal(page.dialogManualItems[0].flowKey, 'bond:normal');
+    await page.confirmFlowSelection();
+    const submitted = calls.find(call => call.url.endsWith('/submitImport')).body;
+    assert.equal(submitted.checkVersion, 'V1');
+    assert.equal(submitted.selectAllResults, true);
+    assert.deepEqual(Array.from(submitted.selectionResultIds), ['102']);
+    assert.equal(submitted.flowChoices[0].resultId, '101');
+    assert.equal(submitted.flowChoices[0].flowId, 108);
+    assert.equal(submitted.checkItems, undefined);
+});
+
 // 执行页面真实归一化、筛选和提交方法，接口仅在内存中截获
 function harness() {
     let options;
@@ -15,10 +155,12 @@ function harness() {
         RrsAuth: { getCurrentUser: () => ({ userId: '1', userName: '测试用户' }) }
     };
     const context = vm.createContext({ Vue: function(config) { options = config; }, window, URLSearchParams });
+    vm.runInContext(fs.readFileSync(path.join(__dirname, '../js/excel-import-check-pagination.js'), 'utf8'), context);
     for (const match of html.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/g)) {
         if (match[1].trim()) vm.runInContext(match[1], context);
     }
-    const page = { ...options.data(), $nextTick() {}, $set(object, key, value) { object[key] = value; } };
+    const mixin = options.mixins[0];
+    const page = { ...mixin.data(), ...options.data(), $options: options, $nextTick() {}, $set(object, key, value) { object[key] = value; } };
     let tableData = page.tableData;
     Object.defineProperty(page, 'tableData', {
         get() { return tableData; },
@@ -27,8 +169,8 @@ function harness() {
             options.watch.tableData.call(page);
         }
     });
-    Object.entries(options.methods).forEach(([key, method]) => { page[key] = method.bind(page); });
-    Object.entries(options.computed).forEach(([key, method]) => {
+    Object.entries({ ...mixin.methods, ...options.methods }).forEach(([key, method]) => { page[key] = method.bind(page); });
+    Object.entries({ ...mixin.computed, ...options.computed }).forEach(([key, method]) => {
         Object.defineProperty(page, key, { get: method.bind(page) });
     });
     page.$message = { success() {}, warning(message) { assert.fail(message); } };

@@ -16,12 +16,14 @@ function harness() {
         RrsAuth: { getCurrentUser: () => ({ userId: '1', userName: '测试用户' }) }
     };
     const context = vm.createContext({ Vue: function(config) { options = config; }, window, URLSearchParams });
+    vm.runInContext(fs.readFileSync(path.join(__dirname, '../js/excel-import-check-pagination.js'), 'utf8'), context);
     for (const match of html.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/g)) {
         if (match[1].trim()) vm.runInContext(match[1], context);
     }
-    const page = { ...options.data(), $nextTick() {}, $set(object, key, value) { object[key] = value; } };
-    Object.entries(options.methods).forEach(([key, method]) => { page[key] = method.bind(page); });
-    Object.entries(options.computed).forEach(([key, method]) => {
+    const mixin = options.mixins[0];
+    const page = { ...mixin.data(), ...options.data(), $options: options, $nextTick() {}, $set(object, key, value) { object[key] = value; } };
+    Object.entries({ ...mixin.methods, ...options.methods }).forEach(([key, method]) => { page[key] = method.bind(page); });
+    Object.entries({ ...mixin.computed, ...options.computed }).forEach(([key, method]) => {
         Object.defineProperty(page, key, { get: method.bind(page) });
     });
     page.$message = { success() {}, warning(message) { assert.fail(message); } };

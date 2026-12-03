@@ -9,6 +9,7 @@
     <script src="https://unpkg.com/element-ui@2.15.14/lib/index.js"></script>
     <script src="https://unpkg.com/axios@1.7.9/dist/axios.min.js"></script>
     <script src="../js/api.js"></script>
+    <script src="../js/excel-import-check-pagination.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/moment.js/2.30.1/moment.min.js"></script>
     <link rel="stylesheet" href="../css/stock_pool_excel_import.css">
     <link rel="stylesheet" href="../css/common.css">
@@ -54,7 +55,7 @@
             </section>
             <!-- 四列模板由服务端解析，预览仅供核对 -->
             <section class="panel-card compact-panel">
-                <div class="panel-hd"><span class="step-no">2</span><span class="title">下载模板并上传</span><span class="hint">股票模板 · xls/xlsx ≤5MB</span></div>
+                <div class="panel-hd"><span class="step-no">2</span><span class="title">下载模板并上传</span><span class="hint">股票模板 · xls/xlsx ≤5MB · 最多 20000 行</span></div>
                 <div class="panel-bd">
                     <div class="upload-toolbar">
                         <el-button type="primary" plain size="small" icon="el-icon-download" @click="handleDownloadTemplate">下载股票模板</el-button>
@@ -99,15 +100,31 @@
                                 <el-table-column label="校验说明" prop="chkDscr" min-width="180" show-overflow-tooltip fixed="right"></el-table-column>
                             </el-table>
                         </div>
-                        <div class="pagination-wrap"><el-pagination :total="pagination.total" :current-page="pagination.pageIndex" :page-size="pagination.pageSize" :page-sizes="[10, 20, 50, 100]" layout="total, sizes, prev, pager, next, jumper" :disabled="busy" @current-change="handlePageChange" @size-change="handleSizeChange"></el-pagination></div>
+                        <div class="pagination-wrap"><el-pagination class="excel-import-pagination" small :total="pagination.total" :current-page="pagination.pageIndex" :page-size="pagination.pageSize" :page-sizes="importPageSizes" layout="total, sizes, prev, pager, next, jumper" :disabled="busy" @current-change="handlePageChange" @size-change="handleSizeChange">
+                            </el-pagination></div>
                     </div>
                 </el-tab-pane>
                 <el-tab-pane name="check">
-                    <span slot="label">调库校验结果<span v-if="checkItems.length" class="tab-badge" :class="{ fail: Number(task.checkFailCount) > 0 }">{{ checkItems.length }}</span></span>
+                    <span slot="label">调库校验结果<span v-if="checkTotal" class="tab-badge" :class="{ fail: Number(task.checkFailCount) > 0 }">{{ checkTotal }}</span></span>
                     <div class="tab-pane-body">
                         <div class="filter-row">
-                            <span class="check-tip">{{ checkHint }}</span>
-                            <div class="hd-stats filter-stats"><span class="stat">共 <strong>{{ checkItems.length }}</strong> 条</span><span class="stat pass">可调整 <strong>{{ task.checkPassCount || 0 }}</strong></span><span class="stat fail">不可调整 <strong>{{ task.checkFailCount || 0 }}</strong></span></div>
+                            <el-radio-group v-if="usesPagedChecks" v-model="checkFilter" size="small"
+                                            :disabled="checkPageLoading" @change="handleCheckPageChange(1)">
+                                <el-radio-button label="">全部</el-radio-button>
+                                <el-radio-button label="passed">可调整</el-radio-button>
+                                <el-radio-button label="failed">不可调整</el-radio-button>
+                                <el-radio-button label="tips">有调整提示</el-radio-button>
+                            </el-radio-group>
+                            <span v-if="checkHint" class="check-tip">{{ checkHint }}</span>
+                            <div class="hd-stats filter-stats"><span class="stat">共 <strong>{{ checkTotal }}</strong> 条</span><span class="stat pass">可调整 <strong>{{ task.checkPassCount || 0 }}</strong></span><span class="stat fail">不可调整 <strong>{{ task.checkFailCount || 0 }}</strong></span></div>
+                            <el-form v-if="usesPagedChecks" class="check-search" size="small"
+                                     :disabled="busy || checkPageLoading" @submit.native.prevent="searchCheckResults()">
+                                <el-input size="small" v-model.trim="checkSearch.checkObjectName" placeholder="调整对象名称" aria-label="调整对象名称" clearable></el-input>
+                                <el-input size="small" v-model.trim="checkSearch.checkObjectCode" placeholder="调整对象代码" aria-label="调整对象代码" clearable></el-input>
+                                <el-input size="small" v-model.trim="checkSearch.checkPoolName" placeholder="投资池名称" aria-label="投资池名称" clearable></el-input>
+                                <el-button size="small" native-type="submit" type="primary" icon="el-icon-search">查询</el-button>
+                                <el-button size="small" icon="el-icon-refresh" @click="resetCheckSearch()">重置</el-button>
+                            </el-form>
                             <div class="filter-actions">
                                 <el-button size="small" icon="el-icon-delete" :disabled="busy" @click="handleReset">清空</el-button>
                                 <el-button size="small" type="primary" plain icon="el-icon-circle-check" :disabled="!impId || busy || isSubmitted" :loading="checking" @click="handleCheck">重新校验</el-button>
@@ -115,8 +132,8 @@
                             </div>
                         </div>
                         <div class="table-wrap table-wrap-check">
-                            <el-table :data="checkItems" border stripe size="small" empty-text="请先在「导入明细」中点击「校验」" height="100%" style="width:100%;" :header-cell-style="{ background: '#F7F8FA' }" :row-class-name="getAdjustReviewRowClass">
-                                <el-table-column label="序号" width="50" align="center"><template slot-scope="{ $index }">{{ $index + 1 }}</template></el-table-column>
+                            <el-table :data="checkItems" v-loading="checkPageLoading" border stripe size="small" :empty-text="task.checkDone ? '暂无符合条件的校验结果' : '请先在「导入明细」中点击「校验」'" height="100%" style="width:100%;" :header-cell-style="{ background: '#F7F8FA' }" :row-class-name="getAdjustReviewRowClass">
+                                <el-table-column label="序号" width="50" align="center"><template slot-scope="{ $index }">{{ (usesPagedChecks ? (checkPage.pageIndex - 1) * checkPage.pageSize : 0) + $index + 1 }}</template></el-table-column>
                                 <el-table-column label="Excel行号" prop="rowNo" width="96" align="right"></el-table-column>
                                 <el-table-column label="股票简称" min-width="140" show-overflow-tooltip><template slot-scope="{ row }">{{ row.stockShortName || row.stockCode || '' }}</template></el-table-column>
                                 <el-table-column prop="stockCode" label="股票代码" min-width="130"><template slot-scope="{ row }"><span class="stock-code">{{ row.stockCode }}</span></template></el-table-column>
@@ -140,6 +157,13 @@
                                 <el-table-column label="校验结果" width="120" fixed="right" align="center"><template slot-scope="{ row }"><el-tag size="mini" :type="row.canAdjust ? 'success' : 'danger'">{{ row.canAdjust ? '可调整' : '不可调整' }}</el-tag></template></el-table-column>
                             </el-table>
                         </div>
+                        <div v-if="usesPagedChecks" class="pagination-wrap">
+                            <el-pagination class="excel-import-pagination" small :total="checkPage.total" :current-page="checkPage.pageIndex"
+                                           :page-size="checkPage.pageSize" :page-sizes="importPageSizes"
+                                           layout="total, sizes, prev, pager, next, jumper" :disabled="checkPageLoading"
+                                           @current-change="handleCheckPageChange" @size-change="handleCheckSizeChange">
+                            </el-pagination>
+                        </div>
                     </div>
                 </el-tab-pane>
             </el-tabs>
@@ -147,11 +171,31 @@
     </div>
     <!-- 通过的手工项与清空项逐项确认流程 -->
     <el-dialog :visible.sync="flowDialogVisible" width="760px" custom-class="flow-dialog" :close-on-click-modal="false" :show-close="false">
-        <span slot="title" class="flow-dialog-title"><span class="flow-dialog-title-text">选择调库流程</span><span class="flow-dialog-submit-hint" v-if="validManualCheckItems.length">本次共 {{ validManualCheckItems.length }} 项将选择流程并提交</span></span>
-        <div class="flow-option-list">
-            <div v-for="(row, rowIndex) in validManualCheckItems" :key="rowIndex" class="flow-option-card flow-row-card" :class="getFlowRowColorClass(rowIndex)">
-                <div class="flow-option-head"><span class="flow-option-name flow-pool-name">{{ row.stockShortName || row.stockCode }}（{{ row.stockCode }}） · {{ row.poolName }}</span><el-tag size="mini" :type="row.adjustDirection === 'in' ? 'success' : 'danger'">{{ directionLabel(row.adjustDirection) }}</el-tag><el-tag v-if="row.itemTag === 'clear'" size="mini" type="warning">Excel清空</el-tag></div>
-                <el-radio-group v-model="row.selectedFlowOptionKey" style="width:100%;margin-top:10px;" :disabled="submitting" @change="handleRowFlowChange(row)">
+        <span slot="title" class="flow-dialog-title"><span class="flow-dialog-title-text">选择调库流程</span><span class="flow-dialog-submit-hint" v-if="validCheckCount">本次提交 {{ usesPagedChecks ? validCheckCount : validManualCheckItems.length }} 项</span></span>
+        <el-form v-if="usesPagedChecks" class="check-search flow-check-search" size="small"
+                 :disabled="submitting || flowPageLoading" @submit.native.prevent="searchCheckResults(true)">
+            <el-input size="small" v-model.trim="flowSearch.checkObjectName" placeholder="调整对象名称" aria-label="调整对象名称" clearable></el-input>
+            <el-input size="small" v-model.trim="flowSearch.checkObjectCode" placeholder="调整对象代码" aria-label="调整对象代码" clearable></el-input>
+            <el-input size="small" v-model.trim="flowSearch.checkPoolName" placeholder="投资池名称" aria-label="投资池名称" clearable></el-input>
+            <el-button size="small" native-type="submit" type="primary" icon="el-icon-search">查询</el-button>
+            <el-button size="small" icon="el-icon-refresh" @click="resetCheckSearch(true)">重置</el-button>
+        </el-form>
+        <div class="flow-option-list" v-loading="flowPageLoading">
+            <div v-for="(row, rowIndex) in dialogManualItems" :key="rowIndex" class="flow-option-card flow-row-card" :class="getFlowRowColorClass(rowIndex)">
+                <div class="flow-card-header">
+                    <div class="flow-option-head">
+                        <span class="flow-option-name flow-pool-name">{{ row.stockShortName || row.stockCode }}（{{ row.stockCode }}）</span>
+                        <el-tag size="mini" :type="row.adjustDirection === 'in' ? 'success' : 'danger'">{{ directionLabel(row.adjustDirection) }}</el-tag>
+                        <el-tag v-if="row.itemTag === 'clear'" size="mini" type="warning">Excel清空</el-tag>
+                    </div>
+                    <el-button v-if="usesPagedChecks" class="excel-import-flow-toggle" type="text" size="small"
+                               :aria-expanded="expandedFlowId === row.checkResultId"
+                               @click="expandedFlowId = expandedFlowId === row.checkResultId ? '' : row.checkResultId">
+                        {{ expandedFlowId === row.checkResultId ? '收起流程' : '查看流程' }}
+                    </el-button>
+                </div>
+                <div v-if="row.poolName"><span class="flow-target-pool">{{ row.poolName }}</span></div>
+                <el-radio-group v-if="!usesPagedChecks || expandedFlowId === row.checkResultId" v-model="row.selectedFlowOptionKey" style="width:100%;margin-top:10px;" :disabled="submitting" @change="handleRowFlowChange(row)">
                     <el-radio v-for="option in row.flowOptions" :key="option.optionKey" :label="option.optionKey" :disabled="!option.selectable" class="flow-option-card flow-choice-card" :class="{ 'is-selected': row.selectedFlowOptionKey === option.optionKey, 'is-disabled': !option.selectable }">
                         <div class="flow-option-head"><el-tooltip :content="flowDesc(option)" :disabled="!flowDesc(option)" placement="top" :open-delay="150" :append-to-body="true" popper-class="rrs-flow-tip">
     <span class="flow-option-name flow-name-tip">{{ resolveFlowDisplayName(option) }}</span>
@@ -160,7 +204,23 @@
                     </el-radio>
                 </el-radio-group>
             </div>
-            <div v-if="!validManualCheckItems.length" class="flow-placeholder muted">暂无可选择流程的调库项</div>
+            <div v-for="(row, rowIndex) in dialogCompanionItems" :key="row.checkResultId"
+                 class="flow-option-card flow-row-card" :class="getFlowRowColorClass(dialogManualItems.length + rowIndex)">
+                <div class="flow-option-head">
+                    <span class="flow-option-name flow-pool-name">{{ row.stockShortName || row.stockCode }}（{{ row.stockCode }}）</span>
+                    <el-tag size="mini" :type="row.adjustDirection === 'in' ? 'success' : 'danger'">{{ directionLabel(row.adjustDirection) }}</el-tag>
+                    <span class="flow-placeholder muted">随主项审批</span>
+                </div>
+                <div v-if="row.poolName"><span class="flow-target-pool">{{ row.poolName }}</span></div>
+            </div>
+            <div v-if="!dialogManualItems.length && !dialogCompanionItems.length && !flowPageLoading" class="flow-placeholder muted">
+                {{ usesPagedChecks ? '没有符合条件的已选调库项' : '暂无可选择流程的调库项' }}
+            </div>
+        </div>
+        <div v-if="usesPagedChecks" class="pagination-wrap">
+            <el-pagination class="excel-import-pagination" small :total="flowPage.total" :current-page="flowPage.pageIndex" :page-size="flowPage.pageSize" :page-sizes="importPageSizes"
+                           layout="total, sizes, prev, pager, next, jumper" :disabled="flowPageLoading" @current-change="handleFlowPageChange" @size-change="handleFlowSizeChange">
+            </el-pagination>
         </div>
         <span slot="footer"><el-button size="small" :disabled="submitting" @click="flowDialogVisible = false">取消</el-button><el-button type="primary" size="small" :disabled="!canSubmit" :loading="submitting" @click="confirmFlowSelection">确认</el-button></span>
     </el-dialog>
@@ -168,6 +228,9 @@
 
 <script>
     new Vue({
+        mixins: [window.ExcelImportCheckPagination],
+        importApi: '/api/v1/stockPoolExcelImport',
+        assetImport: true,
         el: '#stock_pool_excel_import',
         // 初始化股票研究页面的查询条件、业务数据和操作状态
         data() {
@@ -198,7 +261,7 @@
                 keyword: '', // 导入明细搜索关键词
                 pagination: { // 当前列表分页参数
                     pageIndex: 1, // 当前页码
-                    pageSize: 20, // 每页条数
+                    pageSize: 5, // 每页条数
                     total: 0 // 总记录数
                 },
                 currentUserId: user.userId, // 当前操作人 ID
@@ -241,10 +304,11 @@
             },
             // 可提交总条数包含主项及其联动、互斥项。
             validCheckCount() {
-                return this.validCheckItems.length
+                return this.usesPagedChecks ? this.checkPassedTotal : this.validCheckItems.length
             },
             // 每个主项必须选择已有且可选的流程候选。
             allValidRowsHaveFlow() {
+                if (this.usesPagedChecks) return this.task.checkPrimaryCount > 0 && !this.pagedPendingFlowIds.length
                 return this.validManualCheckItems.length > 0 && this.validManualCheckItems.every(row => !!this.selectedRowFlowOption(row))
             },
             // 仅校验完成、未提交且流程完备的批次允许提交。
@@ -281,7 +345,7 @@
                 if (!this.task.checkDone) {
                     return this.task.chkDscr || '请先点击「校验」'
                 }
-                return this.form.allowLinkMutex ? '含手工 / 联动 / 互斥及清空项' : '仅 Excel 手工及清空项（未勾选联动与互斥）'
+                return ''
             }
         },
         methods: {
@@ -426,7 +490,7 @@
                 this.keyword = ''
                 this.pagination = {
                     pageIndex: 1,
-                    pageSize: this.pagination.pageSize || 20,
+                    pageSize: this.pagination.pageSize || 5,
                     total: 0
                 }
             },
@@ -435,6 +499,7 @@
                 if (!data) {
                     return
                 }
+                if (data.checkVersion !== this.task.checkVersion) this.resetCheckPaging()
                 this.impId = data.impId || this.impId
                 this.task = Object.assign({}, this.task, data)
                 if (data.bizMode) {
@@ -455,6 +520,7 @@
                     this.pagination.pageIndex = data.items.pageIndex || 1
                     this.pagination.pageSize = data.items.pageSize || this.pagination.pageSize
                 }
+                if (data.checkVersion) this.checkItems = []
                 if (Array.isArray(data.checkItems)) {
                     // 同步后端校验快照与默认推荐流程。
                     this.checkItems = this.normalizeCheckItems(data.checkItems)
@@ -484,28 +550,30 @@
                     })
                     this.tableData = (page && page.records) || []
                     this.pagination.total = (page && page.total) || 0
-                    const task = await this.apiPost('/api/v1/stockPoolExcelImport/queryTask', { impId: this.impId })
-                    // 摘要刷新保留当前明细页及用户已选流程。
-                    const choices = this.checkItems.map(row => ({
-                        source: this.sourceKey(row),
-                        pool: row.targetPoolId,
-                        direction: row.adjustDirection,
-                        key: row.selectedFlowKey,
-                        id: row.selectedFlowId,
-                        type: row.selectedFlowType
-                    }))
-                    this.applyTask(Object.assign({}, task, { items: null }))
-                    this.checkItems.forEach(row => {
-                        const choice = choices.find(item => item.source === this.sourceKey(row) && item.pool === row.targetPoolId && item.direction === row.adjustDirection)
-                        if (!choice) {
-                            return
-                        }
-                        const option = row.flowOptions.find(item => item.selectable && item.flowId === choice.id && item.flowKey === choice.key && item.flowType === choice.type)
-                        if (option) {
-                            row.selectedFlowOptionKey = option.optionKey
-                            this.handleRowFlowChange(row)
-                        }
-                    })
+                    if (!this.usesPagedChecks && this.task.checkDone) {
+                        const task = await this.apiPost('/api/v1/stockPoolExcelImport/queryTask', { impId: this.impId })
+                        // 刷新旧版任务结果前记录用户已选的流程，当前明细页继续保留
+                        const choices = this.checkItems.map(row => ({
+                            source: this.sourceKey(row),
+                            pool: row.targetPoolId,
+                            direction: row.adjustDirection,
+                            key: row.selectedFlowKey,
+                            id: row.selectedFlowId,
+                            type: row.selectedFlowType
+                        }))
+                        this.applyTask(Object.assign({}, task, { items: null }))
+                        this.checkItems.forEach(row => {
+                            const choice = choices.find(item => item.source === this.sourceKey(row) && item.pool === row.targetPoolId && item.direction === row.adjustDirection)
+                            if (!choice) {
+                                return
+                            }
+                            const option = row.flowOptions.find(item => item.selectable && item.flowId === choice.id && item.flowKey === choice.key && item.flowType === choice.type)
+                            if (option) {
+                                row.selectedFlowOptionKey = option.optionKey
+                                this.handleRowFlowChange(row)
+                            }
+                        })
+                    }
                 } catch (e) {
                     /* api 已提示 */
                 } finally {
@@ -537,10 +605,15 @@
                 this.checking = true
                 this.flowDialogVisible = false
                 this.checkItems = []
+                if (this.usesPagedChecks) {
+                    this.resetCheckPaging()
+                    this.$set(this.task, 'checkVersion', '')
+                }
                 this.$set(this.task, 'checkDone', false)
                 try {
                     const data = await this.apiPost('/api/v1/stockPoolExcelImport/checkImport', {
                         impId: this.impId,
+                        pagedCheckResults: true,
                         currentUserId: this.currentUserId,
                         currentUserName: this.currentUserName,
                         pageIndex: 1,
@@ -551,6 +624,7 @@
                     // 采用后端本次校验快照。
                     this.applyTask(data)
                     this.activeResultTab = 'check'
+                    if (this.usesPagedChecks) await this.loadCheckResults()
                     if (String(data && data.chkRslt) === '1') {
                         this.$message.success('校验全部通过')
                     } else {
@@ -566,6 +640,7 @@
             openSubmitDialog() {
                 if (this.canSubmit) {
                     this.flowDialogVisible = true
+                    if (this.usesPagedChecks) return this.handleFlowPageChange(1)
                 }
             },
             // 提交已有校验快照及其候选流程，不修改业务字段。
@@ -573,7 +648,7 @@
                 if (!this.canSubmit) {
                     return
                 }
-                const checkItems = this.validCheckItems.map(row => {
+                const checkItems = this.usesPagedChecks ? [] : this.validCheckItems.map(row => {
                     const item = Object.assign({}, row)
                     delete item.selectedFlowOptionKey
                     delete item.groupColorIndex
@@ -587,20 +662,21 @@
                     }
                     return item
                 })
+                const submittedCount = this.validCheckCount
                 this.submitting = true
                 this.flowDialogVisible = false
                 try {
-                    const data = await this.apiPost('/api/v1/stockPoolExcelImport/submitImport', {
+                    const data = await this.apiPost('/api/v1/stockPoolExcelImport/submitImport', Object.assign({
                         impId: this.impId,
                         adjustReason: this.form.adjustReason,
                         adjustAdvice: this.form.adjustAdvice,
                         currentUserId: this.currentUserId,
                         currentUserName: this.currentUserName,
-                        checkItems: checkItems
-                    })
+                    }, this.usesPagedChecks ? this.pagedSelectionRequest() : { checkItems }))
                     // 保存状态采用服务端响应，防止重复提交。
                     this.applyTask(data)
-                    const count = data && Array.isArray(data.logIds) ? data.logIds.length : checkItems.length
+                    if (this.usesPagedChecks) await this.loadCheckResults()
+                    const count = data && Array.isArray(data.logIds) ? data.logIds.length : submittedCount
                     const batches = (data && data.adjustBatchNoList) || []
                     const batchText = this.isAdmin && batches.length ? '，调库批次 ' + batches[0] + (batches.length > 1 ? ' 等 ' + batches.length + ' 个批次' : '') : ''
                     this.$message.success('股票池调库申请已提交，共 ' + count + ' 条' + batchText)
@@ -660,7 +736,7 @@
                         groupColorIndex: groupIndexes.get(group)
                     })
                     // 将界面默认选中同步到提交用流程三字段。
-                    this.handleRowFlowChange(next)
+                    this.handleRowFlowChange(next, false)
                     return next
                 })
             },
@@ -668,13 +744,14 @@
             selectedRowFlowOption(row) {
                 return (row.flowOptions || []).find(option => option.selectable && option.optionKey === row.selectedFlowOptionKey) || null
             },
-            // 行内下拉与弹窗共用流程选择。
-            handleRowFlowChange(row) {
-                // 根据选择写回流程身份，不改股票、池或方向。
+            // 同步当前行的流程选择，需要时保存跨页改选
+            handleRowFlowChange(row, remember = true) {
+                // 根据候选项更新这一行的流程标识
                 const option = this.selectedRowFlowOption(row)
                 row.selectedFlowId = option ? option.flowId : null
                 row.selectedFlowKey = option ? option.flowKey : ''
                 row.selectedFlowType = option ? option.flowType : ''
+                if (remember) this.recordPagedFlow(row, option)
             },
             // 优先展示流程名称，避免展示纯编码。
             resolveFlowDisplayName(option) {

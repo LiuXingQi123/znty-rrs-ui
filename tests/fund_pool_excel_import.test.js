@@ -12,11 +12,13 @@ function harness(userId = '1') {
     let options;
     function Vue(config) { options = config; }
     const context = vm.createContext({ Vue, FormData, Blob, Uint8Array, atob, URL, window: { RrsAuth: { getCurrentUser: () => ({ userId, userName: '测试用户' }) } }, moment: () => ({ format: () => '2026-10-06' }) });
+    vm.runInContext(fs.readFileSync(path.join(__dirname, '../js/excel-import-check-pagination.js'), 'utf8'), context);
     for (const match of html.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/g)) if (match[1].trim()) vm.runInContext(match[1], context);
     const messages = [];
-    const page = { ...options.data(), $set: (object, key, value) => { object[key] = value; }, $message: Object.fromEntries(['success', 'warning', 'error'].map(type => [type, text => messages.push({ type, text })])) };
-    Object.entries(options.methods).forEach(([key, method]) => { page[key] = method.bind(page); });
-    Object.entries(options.computed).forEach(([key, getter]) => { Object.defineProperty(page, key, { get: () => getter.call(page) }); });
+    const mixin = options.mixins[0];
+    const page = { ...mixin.data(), ...options.data(), $options: options, $set: (object, key, value) => { object[key] = value; }, $message: Object.fromEntries(['success', 'warning', 'error'].map(type => [type, text => messages.push({ type, text })])) };
+    Object.entries({ ...mixin.methods, ...options.methods }).forEach(([key, method]) => { page[key] = method.bind(page); });
+    Object.entries({ ...mixin.computed, ...options.computed }).forEach(([key, getter]) => { Object.defineProperty(page, key, { get: () => getter.call(page) }); });
     return { page, messages };
 }
 
