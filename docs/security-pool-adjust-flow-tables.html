@@ -1071,8 +1071,8 @@
                     <h3>调入校验（通用 + 类型特有）</h3>
                     <ol>
                         <li><strong>通用</strong>（顺序与 <code>checkCommonIn</code> 一致）：池锁定 → 品种 → 市场 → 进行中流程（pending）→ 是否已在目标池 → 容量 → 来源池 → 调入限制池（<code>in_restrict</code>；强担保开关开启时，非ABS强担保仅跳过其中 <code>pool_type=restricted</code> 的重点观察名单）→ 本次是否同时调入互斥池 → 弹性禁投池（<code>in_soft_restrict</code>，警告不阻断）→ 全局禁止池（禁投池，<code>forbidden</code>，强担保不豁免）→ 行业限制（已注释）→ 开放日。</li>
-                        <li><strong>债券</strong>（顺序与 <code>checkBondIn</code> 一致）：到期校验（摘牌日早于当天则拦截）→ 主体内评×期限矩阵，口径与上方第 4 节同一套。</li>
-                        <li><strong>股票</strong>（顺序与 <code>checkStockIn</code> 一致）：退市校验 → 股票入池评级限制（入口保留，当前空实现不拦截，未接 investrank）。</li>
+                        <li><strong>债券</strong>（顺序与 <code>checkBondIn</code> 一致）：到期校验（主档状态为 <code>D</code> 时拦截）→ 主体内评×期限矩阵，口径与上方第 4 节同一套。</li>
+                        <li><strong>股票</strong>（顺序与 <code>checkStockIn</code> 一致）：退市校验（主档状态为 <code>D</code> 时拦截）→ 股票入池评级限制（入口保留，当前空实现不拦截，未接 investrank）。</li>
                         <li><strong>基金</strong>（顺序与 <code>checkFundIn</code> 一致）：基金评分（仅 check 阶段按请求 fundRate 校验；正式提交不携带 fundRate、不再次校验）。</li>
                         <li><strong>主体 company</strong>：类型特有校验暂无（调入不校验到期）。</li>
                         <li>报告必填（<code>in_report_restriction</code>）在<strong>提交</strong>阶段校验；豁免口径：主项快速资格对应的同组材料豁免优先，其余保留半年内同主体已有<strong>审批通过调入且确有报告</strong>（<code>queryHasRecentInboundWithReport</code> / bondfileflag 语义），非「任意有效报告」。</li>
@@ -1082,7 +1082,7 @@
                     <h3>调出校验（通用 + 类型特有）</h3>
                     <ol>
                         <li><strong>通用</strong>（顺序与 <code>checkCommonOut</code> 一致）：池锁定 → 进行中流程（pending）→ 证券是否确在目标池 → 冻结期 → 调出限制池（<code>out_restrict</code>）→ 调出互斥池（<code>out_mutex</code>）→ 本次是否同时调出互斥池 → 弹性禁投池（警告不阻断）→ 开放日。</li>
-                        <li><strong>债券/股票</strong>：到期或退市等类型特有规则；报告必填在提交阶段按调出报告限制（<code>out_report_restriction</code>）校验。</li>
+                        <li><strong>债券/股票</strong>：主档状态为 <code>D</code> 时命中到期或退市校验；报告必填在提交阶段按调出报告限制（<code>out_report_restriction</code>）校验。</li>
                     </ol>
                 </article>
             </div>
@@ -1093,7 +1093,7 @@
                         <li>调入目标池时，调入联动池（<code>in_linked</code>）自动生成联动调入项。</li>
                         <li>调入目标池时，若证券已在调入互斥池（<code>in_mutex</code>）中，自动生成该池的互斥调出项。</li>
                         <li>调出目标池时，调出联动池（<code>out_linked</code>）自动生成联动调出项。</li>
-                        <li>同券市场范围与投资池投资市场共用后端 <code>MarketCode</code> 集合，不另设白名单。先按 Wind <code>EXCHMARKET</code> 筛选主代码及关联代码，再校验本地主档；范围外代码不参与关联展示、关联校验和关联出入库，缺主档不阻断，范围内缺主档或市场仍报错。不按代码后缀或 <code>S_INFO_EXCHMARKET</code> 推断；目标池勾选市场仍单独控制逐券入池限制。证券池、ABS、CRMW、批量、Excel 及临时转正共用此规则。同券跨市场整组调库。每个同券市场代码单独显示一条校验记录。退市、到期或调出时不在目标池的关联码保留在结果中，该行不可调整并显示原因。其余有效码继续按组校验，任一有效码命中在途等阻断规则时，有效组不可提交。明确选中的主券到期时仍展示各市场结果，本组不可提交。其他独立调库组不受影响。“放开规则”沿用主券本次选择，所有关联券一致跳过既有主体债入库矩阵；在途流程、市场、品种、到期、容量及其他硬限制仍逐券校验。后端按当前同券范围核对单笔调入明细，批量及 Excel 复用校验后的实际代码集合。普通调库提交及终审逐码复核调入，实际提交的代码到期时要求重新校验整组。Excel 提交及终审沿用到期作为调整提示的口径。逐券活动流程检查继续执行。</li>
+                        <li>同券市场范围与投资池投资市场共用后端 <code>MarketCode</code> 集合，不另设白名单。先按 Wind <code>EXCHMARKET</code> 筛选主代码及关联代码，再校验本地主档；范围外代码不参与关联展示、关联校验和关联出入库，缺主档不阻断，范围内缺主档或市场仍报错。不按代码后缀或 <code>S_INFO_EXCHMARKET</code> 推断；目标池勾选市场仍单独控制逐券入池限制。证券池、ABS、CRMW、批量、Excel 及临时转正共用此规则。同券跨市场整组调库。每个同券市场代码单独显示一条校验记录。主档状态为 <code>D</code>（债券视为到期）或调出时不在目标池的关联码保留在结果中，该行不可调整并显示原因。其余有效码继续按组校验，任一有效码命中在途等阻断规则时，有效组不可提交。明确选中的主券到期时仍展示各市场结果，本组不可提交。其他独立调库组不受影响。“放开规则”沿用主券本次选择，所有关联券一致跳过既有主体债入库矩阵；在途流程、市场、品种、到期、容量及其他硬限制仍逐券校验。后端按当前同券范围核对单笔调入明细，批量及 Excel 复用校验后的实际代码集合。普通调库提交及终审逐码复核调入，实际提交的代码到期时要求重新校验整组。Excel 提交及终审沿用到期作为调整提示的口径。逐券活动流程检查继续执行。</li>
                         <li>使用「池 ID + 方向」去重；用户手工项优先于自动项。</li>
                         <li>手工项失败时，同组自动联动/互斥项继承阻断状态。</li>
                         <li><strong>反阻断</strong>：同组互斥配套调出失败时，反阻断同组手工调入，避免只入目标池形成双池。</li>
