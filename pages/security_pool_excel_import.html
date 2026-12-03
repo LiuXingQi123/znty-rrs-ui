@@ -830,12 +830,15 @@
         methods: {
 
             // 流程 ID 是主键，直接按 ID 建描述索引
-            loadFlowDescriptions() {
-                this.apiPost('/api/v1/flows/queryFlowList', {}).then(list => {
+            async loadFlowDescriptions() {
+                try {
+                    const list = await this.apiPost('/api/v1/flows/queryFlowList', {});
                     const map = {};
                     (list || []).forEach(item => { map[item.flowId] = item.description || ''; });
                     this.flowDescMap = map;
-                }).catch(() => {});
+                } catch (e) {
+                    this.$message.error({ message: e, duration: 10000, showClose: true });
+                }
             },
             flowDesc(flow) {
                 return this.flowDescMap[flow.flowId] || '';
@@ -914,6 +917,7 @@
                     this.applyTask(data)
                     return true
                 } catch (e) {
+                    this.$message.error({ message: e, duration: 10000, showClose: true })
                     // 恢复已保存的选择；请求响应丢失时从服务端获取实际状态
                     this.$set(row, 'selectedRelatedCompanyCode', isAbs ? row.relatedCompanyCode || '' : '')
                     this.$set(row, 'selectedGuarantorCode', (isAbs ? row.guarantorCode : row.relatedCompanyCode) || '')
@@ -956,7 +960,9 @@
                     if (querySeq !== this.selfRightsHolderQuerySeq) return
                     this.selfRightsHolderData = (page && page.records) || []
                     this.selfRightsHolderPagination.total = (page && page.total) || 0
-                } catch (e) { /* api 已提示 */ }
+                } catch (e) {
+                    this.$message.error({ message: e, duration: 10000, showClose: true })
+                }
                 finally {
                     if (querySeq === this.selfRightsHolderQuerySeq) this.selfRightsHolderLoading = false
                 }
@@ -1013,7 +1019,6 @@
             async downloadTemplate(templateCode) {
                 const data = await this.apiPost('/api/v1/commonFile/downloadTemplate', { templateCode: templateCode })
                 if (!data || !data.contentBase64) {
-                    this.$message.error('模板内容为空')
                     throw new Error('模板内容为空')
                 }
                 this.downloadBase64File(data.contentBase64, data.fileName || (templateCode + '.xlsx'), data.contentType)
@@ -1059,6 +1064,7 @@
                         this.resetClearPoolSearch()
                     })
                 } catch (e) {
+                    this.$message.error({ message: e, duration: 10000, showClose: true })
                     this.clearPoolDialogVisible = false
                 } finally {
                     this.clearPoolLoading = false
@@ -1127,7 +1133,9 @@
                     })
                     this.clearPoolDialogVisible = false
                     this.$message.success(logIds.length ? '已生效 ' + logIds.length + ' 条调库记录' : '所选池无在池成员')
-                } catch (e) { /* api 已提示 */ } finally {
+                } catch (e) {
+                    this.$message.error({ message: e, duration: 10000, showClose: true })
+                } finally {
                     this.clearPoolSubmitting = false
                 }
             },
@@ -1138,7 +1146,9 @@
                     const code = type === 'company' ? 'company_pool_import' : 'security_pool_import'
                     await this.downloadTemplate(code)
                     this.$message.success((type === 'company' ? '主体' : '证券') + '模板已开始下载')
-                } catch (e) { /* api 已提示 */ }
+                } catch (e) {
+                    this.$message.error({ message: e, duration: 10000, showClose: true })
+                }
             },
             // 超出 limit 时用新文件覆盖旧文件列表并上传
             handleFileExceed(files) {
@@ -1174,7 +1184,10 @@
                 if (this.impId) {
                     try {
                         await this.apiPost('/api/v1/securityPoolExcelImport/cancelImport', { impId: this.impId })
-                    } catch (e) { /* 旧批次可能已失效，继续上传新文件 */ }
+                    } catch (e) {
+                        // 旧批次可能已失效，保留继续上传新文件的处理
+                        this.$message.error({ message: e, duration: 10000, showClose: true })
+                    }
                     this.clearTaskDataKeepForm()
                 }
                 await this.doUpload(raw)
@@ -1225,6 +1238,7 @@
                     this.fileList = [{ name: this.fileName, raw: file }]
                     this.$message.success('上传成功')
                 } catch (e) {
+                    this.$message.error({ message: e, duration: 10000, showClose: true })
                     this.fileList = []
                     this.fileName = ''
                 }
@@ -1280,7 +1294,9 @@
                             if (task.importType) this.form.importType = task.importType
                         }
                     }
-                } catch (e) { /* api 已提示 */ }
+                } catch (e) {
+                    this.$message.error({ message: e, duration: 10000, showClose: true })
+                }
                 this.loading = false
             },
             // 明细分页切换
@@ -1319,7 +1335,9 @@
                     } else {
                         this.$message.warning((data && data.chkDscr) || '存在校验失败项')
                     }
-                } catch (e) { /* api 已提示 */ }
+                } catch (e) {
+                    this.$message.error({ message: e, duration: 10000, showClose: true })
+                }
                 this.checking = false
             },
             // 打开选择调库流程弹窗
@@ -1354,7 +1372,9 @@
                     this.$message.success(batchNo ? ('调库提交成功，批次号 ' + batchNo) : '调库提交成功')
                     this.applyTask(Object.assign({}, this.task, data || {}), true)
                     if (this.usesPagedChecks) await this.loadCheckResults()
-                } catch (e) { /* api 已提示 */ }
+                } catch (e) {
+                    this.$message.error({ message: e, duration: 10000, showClose: true })
+                }
                 this.submitting = false
             },
             // 清空页面并取消未提交批次
@@ -1363,7 +1383,9 @@
                 if (this.impId && this.task.saveRslt !== '1') {
                     try {
                         await this.apiPost('/api/v1/securityPoolExcelImport/cancelImport', { impId: this.impId })
-                    } catch (e) { /* api 已提示 */ }
+                    } catch (e) {
+                        this.$message.error({ message: e, duration: 10000, showClose: true })
+                    }
                 }
                 this.impId = ''
                 this.task = {}

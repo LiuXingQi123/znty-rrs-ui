@@ -81,13 +81,16 @@ test('统一开关默认关闭时无请求、无差异，开启后返回列表�
 test('请求失败和主档代码异常显示不可用，保持表单并不伪装无差异', async () => {
     const { page, feature } = harness();
     feature.enabled = true;
-    for (const response of [null, { windCode: 'OTHER.IB' }, new Error('请求失败')]) {
+    const notices = [];
+    page.$message = { error: notice => notices.push(notice) };
+    for (const response of [null, { windCode: 'OTHER.IB' }, new Error('主档市场映射缺失')]) {
         page.apiPost = async () => { if (response instanceof Error) throw response; return response; };
         await page.loadSecurityMasterComparison('A.IB');
         assert.equal(page.securityMasterComparison.status, 'unavailable');
         assert.equal(page.bondDetail.windCode, 'A.IB');
         assert.equal(feature.differs(page.securityMasterComparison, 'maturityDate', '20290331'), false);
     }
+    assert.deepEqual(notices.map(notice => notice.message.message), ['主档证券代码不匹配', '主档证券代码不匹配', '主档市场映射缺失']);
 });
 
 test('快速换券、同券重新读取和返回列表后旧响应均不回写', async () => {

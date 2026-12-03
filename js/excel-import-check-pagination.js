@@ -195,7 +195,7 @@ window.ExcelImportCheckPagination = {
                 else this.checkItems = rows
                 page.total = (result && result.total) || 0
             } catch (e) {
-                /* api 已提示 */
+                this.$message.error({ message: e, duration: 10000, showClose: true })
             } finally {
                 if (page === (confirmation ? this.flowPage : this.checkPage)
                     && index === page.pageIndex && size === page.pageSize) this[loadingKey] = false

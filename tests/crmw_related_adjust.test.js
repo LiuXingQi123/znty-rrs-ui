@@ -42,6 +42,67 @@ function harness(name) {
     return { page, html, getSubmitted: () => submitted };
 }
 
+test('公司请求拒绝凭证详情时提示该异常，并用列表行回显', async () => {
+    const { page } = harness('crmw_pool_adjust');
+    const row = { windCode: 'dm001', shortName: '凭证一' };
+    const failure = new Error('证券缺少市场映射：dm001');
+    const notices = [];
+    page.$message.error = notice => notices.push(notice);
+    page.apiPost = async (url, body) => {
+        assert.equal(url, '/api/v1/crmwPoolAdjust/queryCrmwDetail');
+        assert.equal(body.securityCode, row.windCode);
+        throw failure;
+    };
+
+    await page.handleCrmwSelect(row);
+
+    assert.equal(page.crmwDetail, row);
+    assert.equal(notices.length, 1);
+    assert.equal(notices[0].message, failure);
+    assert.equal(notices[0].duration, 10000);
+    assert.equal(notices[0].showClose, true);
+});
+
+test('本地 HTTP 200 业务失败经请求封装拒绝后，页面仍进入凭证回显分支', async () => {
+    const { page } = harness('crmw_pool_adjust');
+    const row = { windCode: 'dm001' };
+    const message = '证券缺少市场映射：dm001';
+    const Vue = { prototype: {} };
+    const axios = { defaults: {}, post: async () => ({ status: 200, data: { success: false, message, data: null } }) };
+    vm.runInNewContext(fs.readFileSync(path.join(__dirname, '../js/api.js'), 'utf8'), { Vue, axios, window: {} });
+    const notices = [];
+    page.apiPost = Vue.prototype.apiPost;
+    page.$message.error = notice => notices.push(notice);
+
+    await page.handleCrmwSelect(row);
+
+    assert.equal(page.crmwDetail, row);
+    assert.equal(notices.length, 2);
+    assert.equal(notices[0].message, message);
+    assert.equal(notices[1].message.message, message);
+});
+
+test('批量页初始化内的投资池查询拒绝时，提示一次并结束加载', async () => {
+    const { page } = harness('batch_crmw_pool_adjust');
+    const failure = new Error('投资池查询失败');
+    const notices = [];
+    page.$message.error = notice => notices.push(notice);
+    page.refreshTableLayout = () => assert.fail('查询失败后不应刷新表格布局');
+    page.apiPost = async url => {
+        if (url === '/api/v1/common/queryPoolTreeList') return [];
+        assert.equal(url, '/api/v1/batchCrmwPoolAdjust/queryPoolPage');
+        throw failure;
+    };
+
+    await page.initPage();
+
+    assert.equal(notices.length, 1);
+    assert.equal(notices[0].message, failure);
+    assert.equal(notices[0].duration, 10000);
+    assert.equal(notices[0].showClose, true);
+    assert.equal(page.loading, false);
+});
+
 for (const name of ['crmw_pool_adjust', 'crmw_pool_adjust_detail', 'crmw_pool_adjust_approve']) {
     test(name + ' 校验展示实际标的，提交保留可调关联码及原凭证', async () => {
         const { page, html, getSubmitted } = harness(name);

@@ -106,7 +106,7 @@
                         this.securityMasterRequestSeq++;
                         this.securityMasterComparison = { status: 'disabled', master: {}, loadedAt: '', code: '' };
                     },
-                    // 独立请求主档；失败仅标识对比不可用，不参与原有详情加载及提交。
+                    // 独立请求主档，失败时提示原因并标识对比不可用
                     async loadSecurityMasterComparison(code) {
                         this.resetSecurityMasterComparison();
                         if (!window.RrsSecurityMasterDiff.enabled || !code || this.currentPage !== activePage) return;
@@ -120,8 +120,9 @@
                             this.securityMasterComparison = {
                                 status: 'ready', master, code, loadedAt: moment().format('YYYY-MM-DD HH:mm:ss')
                             };
-                        } catch (error) {
+                        } catch (e) {
                             if (seq !== this.securityMasterRequestSeq || this[detailKey].windCode !== code) return;
+                            this.$message.error({ message: e, duration: 10000, showClose: true });
                             this.securityMasterComparison = { status: 'unavailable', master: {}, loadedAt: '', code };
                         }
                     },

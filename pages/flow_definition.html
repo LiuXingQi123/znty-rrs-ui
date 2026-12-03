@@ -1286,12 +1286,12 @@
                     const roles = await this.apiPost('/api/v1/flows/dict/queryRoleList', {});
                     this.roleOptions = roles.map(r => ({ value: String(r.id), label: r.roleName || r.name || r.label || '' }));
                     this.approvalRoleTreeData = this.buildApprovalRoleTree(roles);
-                } catch (e) { console.error('loadDicts roles:', e); errors.push('角色'); }
+                } catch (e) { console.error('loadDicts roles:', e); errors.push('角色' + (e.message ? '（' + e.message + '）' : '')); }
                 // 自动任务选项
                 try {
                     const tasks = await this.apiPost('/api/v1/flows/dict/queryAutoTaskList', {});
                     this.autoTaskOptions = tasks.map(t => ({ value: t.taskCode, label: t.taskName }));
-                } catch (e) { console.error('loadDicts tasks:', e); errors.push('自动任务'); }
+                } catch (e) { console.error('loadDicts tasks:', e); errors.push('自动任务' + (e.message ? '（' + e.message + '）' : '')); }
                 // 条件字段选项（后端只返回 code，前端维护 code → 中文映射）
                 try {
                     const groups = await this.apiPost('/api/v1/flows/dict/queryCondFieldList', {});
@@ -1302,9 +1302,9 @@
                         groupName: groupNameMap[g.groupCode] || g.groupCode,
                         fields: (g.fields || []).map(f => ({ value: f.fieldCode, label: fieldNameMap[f.fieldCode] || f.fieldCode })),
                     }));
-                } catch (e) { console.error('loadDicts cond-fields:', e); errors.push('条件字段'); }
+                } catch (e) { console.error('loadDicts cond-fields:', e); errors.push('条件字段' + (e.message ? '（' + e.message + '）' : '')); }
                 if (errors.length) {
-                    this.$message.warning('字典加载失败：' + errors.join('、') + '，部分下拉选项可能为空');
+                    this.$message.error({ message: '字典加载失败：' + errors.join('、') + '，部分下拉选项可能为空', duration: 10000, showClose: true });
                 }
             },
             // ─── 状态与分类辅助函数 ───
@@ -1403,13 +1403,17 @@
                 this.approvalUserKeyword = ''
                 this.currentApprovalRoleId = '__all__'
                 this.approvalPersonDialogVisible = true
-                if (!this.approvalRoleTreeData.length) {
-                    const roles = await this.apiPost('/api/v1/flows/dict/queryRoleList', {})
-                    this.roleOptions = roles.map(r => ({ value: String(r.id), label: r.roleName || r.name || r.label || '' }))
-                    this.approvalRoleTreeData = this.buildApprovalRoleTree(roles)
+                try {
+                    if (!this.approvalRoleTreeData.length) {
+                        const roles = await this.apiPost('/api/v1/flows/dict/queryRoleList', {})
+                        this.roleOptions = roles.map(r => ({ value: String(r.id), label: r.roleName || r.name || r.label || '' }))
+                        this.approvalRoleTreeData = this.buildApprovalRoleTree(roles)
+                    }
+                    await this.showAllApprovalUsers()
+                    this.$nextTick(() => { this.restoreApprovalRoleSelection() })
+                } catch (e) {
+                    this.$message.error({ message: e, duration: 10000, showClose: true })
                 }
-                await this.showAllApprovalUsers()
-                this.$nextTick(() => { this.restoreApprovalRoleSelection() })
             },
 
             // 关闭审批处理人弹窗后清理临时状态
@@ -1446,6 +1450,7 @@
                     const data = await this.apiPost('/api/v1/flows/dict/queryUserList', {})
                     this.setApprovalUserTableData(data || [])
                 } catch (e) {
+                    this.$message.error({ message: e, duration: 10000, showClose: true })
                     this.setApprovalUserTableData([])
                 }
                 this.approvalUserTableLoading = false
@@ -1460,6 +1465,7 @@
                     this.setApprovalUserTableData(users || [])
                     this.approvalUserKeyword = ''
                 } catch (e) {
+                    this.$message.error({ message: e, duration: 10000, showClose: true })
                     this.setApprovalUserTableData([])
                 }
                 this.approvalUserTableLoading = false

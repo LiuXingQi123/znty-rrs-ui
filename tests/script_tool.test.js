@@ -91,7 +91,12 @@ test('执行对应任务时携带确认文本和操作人，失败后释放按�
     await page.confirmAndExecute(task);
     assert.equal(page.resultMap[task.taskCode].status, 'success');
     assert.equal(page.runningTaskCode, '');
-    page.apiPost = async () => { throw new Error('network'); };
-    await assert.rejects(page.executeTask(task), /network/);
+    const notices = [];
+    const failure = new Error('任务已停用');
+    page.$message.error = notice => notices.push(notice);
+    page.apiPost = async () => { throw failure; };
+    await assert.rejects(page.executeTask(task), failure);
+    assert.equal(notices.length, 1);
+    assert.equal(notices[0].message, failure);
     assert.equal(page.runningTaskCode, '');
 });

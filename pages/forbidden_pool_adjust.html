@@ -2101,9 +2101,9 @@
                     );
                     if (requestSeq !== this.issuerFinancialRequestSeq || issuerKey !== this.financialIssuerKey) return;
                     this.issuerFinancialList = Array.isArray(records) ? records : [];
-                } catch (error) {
+                } catch (e) {
                     if (requestSeq !== this.issuerFinancialRequestSeq) return;
-                    this.issuerFinancialLoadError = error.message || '财务数据查询失败';
+                    this.issuerFinancialLoadError = e.message || '财务数据查询失败';
                 } finally {
                     if (requestSeq === this.issuerFinancialRequestSeq) this.issuerFinancialLoading = false;
                 }
@@ -2202,8 +2202,8 @@
                     if (seq !== this.financialQuerySeq || securityCode !== this.issuerFinancialSecurityCode) return;
                     this.initializeFinancialRecord(record || { reportDate: Number(date) });
                     this.$set(this.financialColumnDates, index, date);
-                } catch (error) {
-                    if (seq === this.financialQuerySeq) this.$message.error(error.message || '财务数据查询失败');
+                } catch (e) {
+                    if (seq === this.financialQuerySeq) this.$message.error(e.message || '财务数据查询失败');
                 } finally {
                     if (seq === this.financialQuerySeq) this.financialReportLoading = false;
                 }
@@ -2279,8 +2279,8 @@
                 if (this.financialBusy) return;
                 try {
                     await this.saveIssuerFinancialChanges(true);
-                } catch (error) {
-                    this.$message.error(error.message || '财务数据保存失败');
+                } catch (e) {
+                    this.$message.error(e.message || '财务数据保存失败');
                 }
             },
         }
@@ -2594,12 +2594,15 @@
         methods: {
 
             // 流程 ID 是主键，直接按 ID 建描述索引
-            loadFlowDescriptions() {
-                this.apiPost('/api/v1/flows/queryFlowList', {}).then(list => {
+            async loadFlowDescriptions() {
+                try {
+                    const list = await this.apiPost('/api/v1/flows/queryFlowList', {});
                     const map = {};
                     (list || []).forEach(item => { map[item.flowId] = item.description || ''; });
                     this.flowDescMap = map;
-                }).catch(() => {});
+                } catch (e) {
+                    this.$message.error({ message: e, duration: 10000, showClose: true });
+                }
             },
             flowDesc(flow) {
                 return this.flowDescMap[flow.flowId] || '';
@@ -2803,6 +2806,8 @@
                     const selected = this.absSelfRightsHolderData.find(item => item.companyCode === this.absPendingSelfRightsHolderCode)
                     if (selected) this.absPendingSelfRightsHolder = selected
                     this.absSelfRightsHolderPagination.total = data.total || 0
+                } catch (e) {
+                    this.$message.error({ message: e, duration: 10000, showClose: true })
                 } finally {
                     this.absSelfRightsHolderLoading = false
                 }
@@ -2923,6 +2928,8 @@
                         companyCode: this.companyDetail.companyCode,
                         targetPoolId: pool.targetPoolId
                     }) || [];
+                } catch (e) {
+                    this.$message.error({ message: e, duration: 10000, showClose: true });
                 } finally {
                     this.bondDialogLoading = false;
                 }
@@ -2939,7 +2946,9 @@
                     const data = await this.apiPost('/api/v1/forbiddenPoolAdjust/queryCompanyPage', queryParams);
                     this.tableData = data.records || [];
                     this.pagination.total = data.total || 0;
-                } catch (e) {}
+                } catch (e) {
+                    this.$message.error({ message: e, duration: 10000, showClose: true });
+                }
                 this.loading = false;
                 // 数据渲染后同步列表固定列布局
                 this.refreshListTableLayout();
@@ -2976,6 +2985,7 @@
                     this.companyCurrentPools = data.companyCurrentPools || [];
                     this.companyBondCurrentPools = data.companyBondCurrentPools || [];
                 } catch (e) {
+                    this.$message.error({ message: e, duration: 10000, showClose: true });
                     this.companyCurrentPools = [];
                     this.companyBondCurrentPools = [];
                 }
@@ -3075,7 +3085,9 @@
                     this.materialFiles = {};
                     this.creditReportSelections = {};
                     this.otherMaterialSelections = {};
-                } catch (e) {}
+                } catch (e) {
+                    this.$message.error({ message: e, duration: 10000, showClose: true });
+                }
                 this.detailLoading = false;
             },
             // 在树表格渲染完成后，仅展开信用债大库(new)
@@ -3430,7 +3442,9 @@
                             this.flowStepList = steps;
                             return;
                         }
-                    } catch (e) {}
+                    } catch (e) {
+                        this.$message.error({ message: e, duration: 10000, showClose: true });
+                    }
                 }
                 this.flowStepList = fallback || [];
             },
@@ -4026,6 +4040,7 @@
                         }
                     });
                 } catch (e) {
+                    this.$message.error({ message: e, duration: 10000, showClose: true });
                     pagination.total = 0;
                     if (isInternal) {
                         this.internalReportData = [];
@@ -4368,7 +4383,9 @@
                     const data = await this.apiPost('/api/v1/forbiddenAbsPoolAdjust/querySecurityPage', queryParams);
                     this.absTableData = data.records || [];
                     this.absPagination.total = data.total || 0;
-                } catch (e) {}
+                } catch (e) {
+                    this.$message.error({ message: e, duration: 10000, showClose: true });
+                }
                 this.absLoading = false;
                 this.absRefreshListTableLayout();
             },
@@ -4491,7 +4508,9 @@
                     this.absAdjustAdvice = '';
                     // 可选：预填最近信评报告
                     await this.absApplyLastCreditReportToPools(securityCode, [...inPoolsFiltered, ...outPoolsFiltered]);
-                } catch (e) {}
+                } catch (e) {
+                    this.$message.error({ message: e, duration: 10000, showClose: true });
+                }
                 this.absDetailLoading = false;
             },
             // ABS 预填最近信评报告（可选接口）
@@ -4503,6 +4522,7 @@
                         securityCode: securityCode
                     });
                 } catch (e) {
+                    this.$message.error({ message: e, duration: 10000, showClose: true });
                     return;
                 }
                 if (!lastReport || !lastReport.id) return;

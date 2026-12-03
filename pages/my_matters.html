@@ -524,12 +524,15 @@
         methods: {
 
             // 流程 ID 是主键，直接按 ID 建描述索引
-            loadFlowDescriptions() {
-                this.apiPost('/api/v1/flows/queryFlowList', {}).then(list => {
+            async loadFlowDescriptions() {
+                try {
+                    const list = await this.apiPost('/api/v1/flows/queryFlowList', {});
                     const map = {};
                     (list || []).forEach(item => { map[item.flowId] = item.description || ''; });
                     this.flowDescMap = map;
-                }).catch(() => {});
+                } catch (e) {
+                    this.$message.error({ message: e, duration: 10000, showClose: true });
+                }
             },
             flowDesc(flow) {
                 return this.flowDescMap[flow.flowId] || '';
@@ -629,6 +632,7 @@
                     if (this.isAnyAlertTab && this.businessDomain !== 'bond') this.activeTab = 'pending';
                     if (this.businessDomain) await Promise.all([this.loadFlowOptions(), this.loadAllTabsOnEnter()]);
                 } catch (e) {
+                    this.$message.error({ message: e, duration: 10000, showClose: true });
                     this.businessDomains = [];
                     this.businessDomain = '';
                     this.resetBusinessView();
@@ -694,7 +698,10 @@
                     const options = await this.apiPost('/api/v1/myMatters/queryFlowOptionList', { businessDomain: view.domain, currentUserId: this.currentUserId });
                     if (this.isCurrentView(view) && requestId === this.flowRequestId) this.flowOptions = options;
                 } catch (e) {
-                    if (this.isCurrentView(view) && requestId === this.flowRequestId) this.flowOptions = [];
+                    if (this.isCurrentView(view) && requestId === this.flowRequestId) {
+                        this.$message.error({ message: e, duration: 10000, showClose: true });
+                        this.flowOptions = [];
+                    }
                 }
             },
 
@@ -733,7 +740,10 @@
                     if (!this.isCurrentView(view)) return;
                     this[stepStatus === 'pending' ? 'pendingCount' : 'completedCount'] = Number(data.total || 0);
                 } catch (e) {
-                    if (this.isCurrentView(view)) this[stepStatus === 'pending' ? 'pendingCount' : 'completedCount'] = 0;
+                    if (this.isCurrentView(view)) {
+                        this.$message.error({ message: e, duration: 10000, showClose: true });
+                        this[stepStatus === 'pending' ? 'pendingCount' : 'completedCount'] = 0;
+                    }
                 }
             },
 
@@ -744,7 +754,10 @@
                     const data = await this.apiPost('/api/v1/myMatters/queryMyInitiatedMattersPage', this.buildMatterQuery(null, true));
                     if (this.isCurrentView(view)) this.initiatedCount = Number(data.total || 0);
                 } catch (e) {
-                    if (this.isCurrentView(view)) this.initiatedCount = 0;
+                    if (this.isCurrentView(view)) {
+                        this.$message.error({ message: e, duration: 10000, showClose: true });
+                        this.initiatedCount = 0;
+                    }
                 }
             },
 
@@ -760,7 +773,10 @@
                     });
                     if (this.isCurrentView(view)) this.alertOpenCount = Number(data.total || 0);
                 } catch (e) {
-                    if (this.isCurrentView(view)) this.alertOpenCount = 0;
+                    if (this.isCurrentView(view)) {
+                        this.$message.error({ message: e, duration: 10000, showClose: true });
+                        this.alertOpenCount = 0;
+                    }
                 }
             },
 
@@ -791,6 +807,7 @@
                     this[countFields[tab]] = this.pagination.total;
                 } catch (e) {
                     if (this.isCurrentView(view) && requestId === this.listRequestId) {
+                        this.$message.error({ message: e, duration: 10000, showClose: true });
                         this.tableData = [];
                         this.pagination.total = 0;
                         this[{ pending: 'pendingCount', completed: 'completedCount', initiated: 'initiatedCount' }[tab]] = 0;
@@ -849,7 +866,12 @@
                     this.alertPagination.total = Number(data.total || 0);
                     this.alertOpenCount = this.alertPagination.total;
                 } catch (e) {
-                    if (this.isCurrentView(view) && requestId === this.alertRequestId) { this.alertTableData = []; this.alertPagination.total = 0; this.alertOpenCount = 0; }
+                    if (this.isCurrentView(view) && requestId === this.alertRequestId) {
+                        this.$message.error({ message: e, duration: 10000, showClose: true });
+                        this.alertTableData = [];
+                        this.alertPagination.total = 0;
+                        this.alertOpenCount = 0;
+                    }
                 } finally {
                     if (this.isCurrentView(view) && requestId === this.alertRequestId) { this.alertLoading = false; this.refreshTableLayout('alertTableRef'); }
                 }
@@ -877,6 +899,7 @@
                     }
                 } catch (e) {
                     if (this.isCurrentView(view) && requestId === this.crmwAlertRequestId) {
+                        this.$message.error({ message: e, duration: 10000, showClose: true });
                         this.crmwAlertOpenCount = 0;
                         if (!totalOnly) { this.crmwAlertTableData = []; this.crmwAlertPagination.total = 0; }
                     }
@@ -955,6 +978,8 @@
                     });
                     this.$message.success('已标记处理');
                     if (this.isCurrentView(view)) await this.loadCrmwAlertList();
+                } catch (e) {
+                    if (this.isCurrentView(view)) this.$message.error({ message: e, duration: 10000, showClose: true });
                 } finally {
                     // 3. 切换业务或页签后不修改新视图的加载状态
                     if (this.isCurrentView(view)) this.crmwAlertLoading = false;
@@ -1145,6 +1170,7 @@
                     this.absSelfCandidates = data.records || [];
                     this.absSelfPagination.total = Number(data.total || 0);
                 } catch (e) {
+                    this.$message.error({ message: e, duration: 10000, showClose: true });
                     this.absSelfCandidates = [];
                     this.absSelfPagination.total = 0;
                 } finally {

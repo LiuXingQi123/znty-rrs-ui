@@ -1583,9 +1583,9 @@
                     );
                     if (requestSeq !== this.issuerFinancialRequestSeq) return;
                     this.issuerFinancialList = Array.isArray(records) ? records : [];
-                } catch (error) {
+                } catch (e) {
                     if (requestSeq !== this.issuerFinancialRequestSeq) return;
-                    this.issuerFinancialLoadError = error.message || '财务数据查询失败';
+                    this.issuerFinancialLoadError = e.message || '财务数据查询失败';
                 } finally {
                     if (requestSeq === this.issuerFinancialRequestSeq) this.issuerFinancialLoading = false;
                 }
@@ -1885,12 +1885,15 @@
         methods: {
 
             // 流程 ID 是主键，直接按 ID 建描述索引
-            loadFlowDescriptions() {
-                this.apiPost('/api/v1/flows/queryFlowList', {}).then(list => {
+            async loadFlowDescriptions() {
+                try {
+                    const list = await this.apiPost('/api/v1/flows/queryFlowList', {});
                     const map = {};
                     (list || []).forEach(item => { map[item.flowId] = item.description || ''; });
                     this.flowDescMap = map;
-                }).catch(() => {});
+                } catch (e) {
+                    this.$message.error({ message: e, duration: 10000, showClose: true });
+                }
             },
             flowDesc(flow) {
                 return this.flowDescMap[flow.flowId] || '';
@@ -1977,7 +1980,9 @@
             async loadSecurityTypeOptions() {
                 try {
                     this.securityTypeOptions = await this.apiPost('/api/v1/securityPoolAdjust/querySecurityTypeList', {});
-                } catch (e) {}
+                } catch (e) {
+                    this.$message.error({ message: e, duration: 10000, showClose: true });
+                }
             },
             // 加载证券分页列表（按搜索条件查询）
             async loadList() {
@@ -1994,7 +1999,9 @@
                     const data = await this.apiPost('/api/v1/securityPoolAdjust/querySecurityPage', queryParams);
                     this.tableData = data.records || [];
                     this.pagination.total = data.total || 0;
-                } catch (e) {}
+                } catch (e) {
+                    this.$message.error({ message: e, duration: 10000, showClose: true });
+                }
                 this.loading = false;
                 // 数据渲染后同步列表固定列布局
                 this.refreshTableLayout('listTable');
@@ -2028,6 +2035,7 @@
                     this.securityCurrentPools = data.securityCurrentPools || [];
                     this.issuerCurrentPools = data.issuerCurrentPools || [];
                 } catch (e) {
+                    this.$message.error({ message: e, duration: 10000, showClose: true });
                     this.securityCurrentPools = [];
                     this.issuerCurrentPools = [];
                 }
@@ -2155,6 +2163,7 @@
                     if (selected) this.pendingSelfRightsHolder = selected;
                     this.selfRightsHolderPagination.total = (data && data.total) || 0;
                 } catch (e) {
+                    this.$message.error({ message: e, duration: 10000, showClose: true });
                     this.selfRightsHolderData = [];
                     this.selfRightsHolderPagination.total = 0;
                 } finally {
@@ -2231,19 +2240,23 @@
                 this.selectedInPools = [];
                 this.adjustInTree = [];
                 if (this.$refs.inTableRef) this.$refs.inTableRef.clearSelection();
-                const pools = await this.apiPost('/api/v1/securityPoolAdjust/queryAdjustPoolList', {
-                    securityCode,
-                    adjustDirection: 'in',
-                    currentUserId: this.currentLoginUserId,
-                    securityInfo: this.bondDetail,
-                    ...this.relatedCompanyRequest()
-                });
-                if (requestSeq !== this.adjustInPoolQuerySeq || securityCode !== this.bondDetail.windCode) return;
-                this.applyRelatedCompanyInPools(pools || []);
-                (pools || []).forEach(pool => {
-                    if (pool.inMutexPoolIds) this.$set(this.inMutexMap, pool.id, pool.inMutexPoolIds);
-                    if (pool.outMutexPoolIds) this.$set(this.outMutexMap, pool.id, pool.outMutexPoolIds);
-                });
+                try {
+                    const pools = await this.apiPost('/api/v1/securityPoolAdjust/queryAdjustPoolList', {
+                        securityCode,
+                        adjustDirection: 'in',
+                        currentUserId: this.currentLoginUserId,
+                        securityInfo: this.bondDetail,
+                        ...this.relatedCompanyRequest()
+                    });
+                    if (requestSeq !== this.adjustInPoolQuerySeq || securityCode !== this.bondDetail.windCode) return;
+                    this.applyRelatedCompanyInPools(pools || []);
+                    (pools || []).forEach(pool => {
+                        if (pool.inMutexPoolIds) this.$set(this.inMutexMap, pool.id, pool.inMutexPoolIds);
+                        if (pool.outMutexPoolIds) this.$set(this.outMutexMap, pool.id, pool.outMutexPoolIds);
+                    });
+                } catch (e) {
+                    if (requestSeq === this.adjustInPoolQuerySeq && securityCode === this.bondDetail.windCode) this.$message.error({ message: e, duration: 10000, showClose: true });
+                }
             },
             // 调入树排除当前已在池的证券，保留仍有可调入子池的父节点
             applyRelatedCompanyInPools(pools) {
@@ -2355,7 +2368,9 @@
                     if (!this.isViewMode) {
                         await this.applyLastCreditReportToPools(securityCode, [...inPoolsFiltered, ...outPoolsFiltered]);
                     }
-                } catch (e) {}
+                } catch (e) {
+                    this.$message.error({ message: e, duration: 10000, showClose: true });
+                }
                 this.detailLoading = false;
                 // 详情与附件渲染完成后同步调库记录固定列
                 this.refreshTableLayout('adjustLogTable');
@@ -2387,6 +2402,7 @@
                         securityCode: securityCode
                     });
                 } catch (e) {
+                    this.$message.error({ message: e, duration: 10000, showClose: true });
                     return;
                 }
                 if (!lastReport || !lastReport.id) {
@@ -2679,7 +2695,9 @@
                             this.flowStepList = steps;
                             return;
                         }
-                    } catch (e) {}
+                    } catch (e) {
+                        this.$message.error({ message: e, duration: 10000, showClose: true });
+                    }
                 }
                 if (fallback) {
                     this.activeAdjustLog = fallback.log;
@@ -3299,6 +3317,7 @@
                         }
                     });
                 } catch (e) {
+                    this.$message.error({ message: e, duration: 10000, showClose: true });
                     pagination.total = 0;
                     if (isInternal) {
                         this.internalReportData = [];

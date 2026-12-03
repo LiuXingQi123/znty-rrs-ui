@@ -20,12 +20,13 @@ function harness() {
     for (const match of html.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/g)) {
         if (match[1].trim()) vm.runInContext(match[1], context);
     }
-    const page = { ...options.data() };
+    const notices = [];
+    const page = { ...options.data(), $message: { error: notice => notices.push(notice) } };
     Object.entries(options.methods).forEach(([name, method]) => { page[name] = method.bind(page); });
     Object.entries(options.computed).forEach(([name, getter]) => {
         Object.defineProperty(page, name, { get: getter.bind(page) });
     });
-    return { page, options, html };
+    return { page, options, html, notices };
 }
 
 test('候选池使用当前申请的证券代码和申请 ID，不使用页面主档代码或评分', async () => {
@@ -70,8 +71,8 @@ test('切换申请后忽略旧申请迟到的成功响应', async () => {
     assert.equal(page.redirectPoolOptions[0].id, 3);
 });
 
-test('旧申请失败也不能清空新申请候选池', async () => {
-    const { page } = harness();
+test('旧申请失败不清空新申请候选池，也不弹出旧错误', async () => {
+    const { page, notices } = harness();
     let failOld;
     page.activeAdjustLog = { id: 101, securityCode: 'ABS.SH' };
     page.apiPost = async (url, body) => body.adjustLogId === 101
@@ -82,15 +83,18 @@ test('旧申请失败也不能清空新申请候选池', async () => {
     failOld(new Error('缺少主体快照'));
     await oldRequest;
     assert.equal(page.redirectPoolOptions[0].id, 3);
+    assert.deepEqual(notices, []);
 });
 
-test('当前申请查询失败时清空旧候选池', async () => {
-    const { page } = harness();
+test('当前申请查询失败时清空旧候选池并提示错误', async () => {
+    const { page, notices } = harness();
     page.activeAdjustLog = { id: 101, securityCode: 'ABS.SH' };
     page.redirectPoolOptions = [{ id: 2 }];
     page.apiPost = async () => { throw new Error('所选权益人无最新内评分'); };
     await page.loadRedirectPoolOptions();
     assert.equal(page.redirectPoolOptions.length, 0);
+    assert.equal(notices.length, 1);
+    assert.equal(notices[0].message.message, '所选权益人无最新内评分');
 });
 
 test('直接展示后端返回的完整路径，保留同名候选及原池 ID，只查询一次', async () => {

@@ -1551,9 +1551,9 @@
                     );
                     if (requestSeq !== this.issuerFinancialRequestSeq) return;
                     this.issuerFinancialList = Array.isArray(records) ? records : [];
-                } catch (error) {
+                } catch (e) {
                     if (requestSeq !== this.issuerFinancialRequestSeq) return;
-                    this.issuerFinancialLoadError = error.message || '财务数据查询失败';
+                    this.issuerFinancialLoadError = e.message || '财务数据查询失败';
                 } finally {
                     if (requestSeq === this.issuerFinancialRequestSeq) this.issuerFinancialLoading = false;
                 }
@@ -1877,12 +1877,15 @@
         methods: {
 
             // 流程 ID 是主键，直接按 ID 建描述索引
-            loadFlowDescriptions() {
-                this.apiPost('/api/v1/flows/queryFlowList', {}).then(list => {
+            async loadFlowDescriptions() {
+                try {
+                    const list = await this.apiPost('/api/v1/flows/queryFlowList', {});
                     const map = {};
                     (list || []).forEach(item => { map[item.flowId] = item.description || ''; });
                     this.flowDescMap = map;
-                }).catch(() => {});
+                } catch (e) {
+                    this.$message.error({ message: e, duration: 10000, showClose: true });
+                }
             },
             flowDesc(flow) {
                 return this.flowDescMap[flow.flowId] || '';
@@ -1994,7 +1997,9 @@
                     const data = await this.apiPost('/api/v1/crmwPoolAdjust/queryBindableSecurityPage', queryParams);
                     this.tableData = data.records || [];
                     this.pagination.total = data.total || 0;
-                } catch (e) {}
+                } catch (e) {
+                    this.$message.error({ message: e, duration: 10000, showClose: true });
+                }
                 this.loading = false;
                 // 数据渲染后同步列表固定列布局
                 this.refreshTableLayout('listTable');
@@ -2029,6 +2034,7 @@
                     this.securityCurrentPools = data.securityCurrentPools || [];
                     this.issuerCurrentPools = data.issuerCurrentPools || [];
                 } catch (e) {
+                    this.$message.error({ message: e, duration: 10000, showClose: true });
                     this.securityCurrentPools = [];
                     this.issuerCurrentPools = [];
                 }
@@ -2127,7 +2133,9 @@
                     this.deletedAttachmentIds = {};
                     this.creditReportSelections = {};
                     this.otherMaterialSelections = {};
-                } catch (e) {}
+                } catch (e) {
+                    this.$message.error({ message: e, duration: 10000, showClose: true });
+                }
                 this.detailLoading = false;
                 // 详情与附件渲染完成后同步调库记录固定列
                 this.refreshTableLayout('adjustLogTable');
@@ -2420,7 +2428,9 @@
                             this.flowStepList = steps;
                             return;
                         }
-                    } catch (e) {}
+                    } catch (e) {
+                        this.$message.error({ message: e, duration: 10000, showClose: true });
+                    }
                 }
                 if (fallback) {
                     this.activeAdjustLog = fallback.log;
@@ -3145,6 +3155,7 @@
                         }
                     });
                 } catch (e) {
+                    this.$message.error({ message: e, duration: 10000, showClose: true });
                     pagination.total = 0;
                     if (isInternal) {
                         this.internalReportData = [];

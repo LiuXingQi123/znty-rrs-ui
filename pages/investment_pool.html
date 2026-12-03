@@ -1346,12 +1346,15 @@
         methods: {
 
             // 流程 ID 是主键，直接按 ID 建描述索引
-            loadFlowDescriptions() {
-                this.apiPost('/api/v1/flows/queryFlowList', {}).then(list => {
+            async loadFlowDescriptions() {
+                try {
+                    const list = await this.apiPost('/api/v1/flows/queryFlowList', {});
                     const map = {};
                     (list || []).forEach(item => { map[item.flowId] = item.description || ''; });
                     this.flowDescMap = map;
-                }).catch(() => {});
+                } catch (e) {
+                    this.$message.error({ message: e, duration: 10000, showClose: true });
+                }
             },
             flowDesc(flow) {
                 return this.flowDescMap[flow.flowId] || '';
@@ -1361,7 +1364,9 @@
                 try {
                     const codes = await this.apiPost('/api/v1/common/queryMarketCodeList', {})
                     this.marketOptions = codes.map(code => ({ value: code, label: this.marketLabels[code] || code }))
-                } catch (e) {}
+                } catch (e) {
+                    this.$message.error({ message: e, duration: 10000, showClose: true })
+                }
             },
             // 根据池 ID 获取带完整路径的显示标签
             getPoolLabel(id) {
@@ -1580,6 +1585,7 @@
                         })
                     }.bind(this))
                 } catch (e) {
+                    this.$message.error({ message: e, duration: 10000, showClose: true })
                     this.flowOptions = [{ flowId: null, flowKey: '', flowName: '不需要审批', description: '', optionKey: '' }]
                 }
             },
@@ -1604,7 +1610,10 @@
                         this.$nextTick(() => { this.$refs.poolTree.setCurrentKey(this.flatPoolOptions[0].id) })
                         this.loadPoolDetail(this.flatPoolOptions[0].id)
                     } else { this.currentPool = {} }
-                } catch (e) { this.poolTree = []; this.flatPoolOptions = [] }
+                } catch (e) {
+                    this.$message.error({ message: e, duration: 10000, showClose: true })
+                    this.poolTree = []; this.flatPoolOptions = []
+                }
                 this.treeLoading = false
             },
             // 将后端返回的扁平列表按 parentId 组装为树结构
@@ -1724,7 +1733,10 @@
                     this.fillBaseForm(data || {})
                     this.fillRelationForm(data || {})
                     this.fillPermissionForm(data || {})
-                } catch (e) { this.currentPool = {} }
+                } catch (e) {
+                    this.$message.error({ message: e, duration: 10000, showClose: true })
+                    this.currentPool = {}
+                }
                 this.detailLoading = false
             },
             // 将接口返回的详情数据填充到基础配置表单
@@ -1842,14 +1854,18 @@
                 const labels = { viewable: '选择可查看人员', adjustable: '选择可调整人员', excelImportable: '选择可 Excel 导入人员' }
                 this.permissionDialogTitle = labels[type] || '选择人员'
                 this.userSearchKeyword = ''; this.currentRoleId = '__all__'; this.permissionDialogVisible = true
-                if (this.roleTreeData.length === 0) {
-                    const flatRoles = await this.apiPost('/api/v1/investmentPool/queryRoleList', {})
-                    this.roleTreeData = this.buildRoleTree(flatRoles)
+                try {
+                    if (this.roleTreeData.length === 0) {
+                        const flatRoles = await this.apiPost('/api/v1/investmentPool/queryRoleList', {})
+                        this.roleTreeData = this.buildRoleTree(flatRoles)
+                    }
+                    this.initPermissionDialogSelection(type)
+                    this.userTableData = await this.apiPost('/api/v1/investmentPool/queryUserList', {})
+                    this.setUserTableData(this.userTableData)
+                    this.$nextTick(() => { this.restoreRoleTreeSelection() })
+                } catch (e) {
+                    this.$message.error({ message: e, duration: 10000, showClose: true })
                 }
-                this.initPermissionDialogSelection(type)
-                this.userTableData = await this.apiPost('/api/v1/investmentPool/queryUserList', {})
-                this.setUserTableData(this.userTableData)
-                this.$nextTick(() => { this.restoreRoleTreeSelection() })
             },
             // 权限弹窗关闭时清空所有临时状态（角色/人员列表、搜索词等）
             handlePermissionDialogClosed() {
@@ -1905,7 +1921,10 @@
                 try {
                     this.userTableData = await this.apiPost('/api/v1/investmentPool/queryUserList', {})
                     this.setUserTableData(this.userTableData); this.userSearchKeyword = ''
-                } catch (e) { this.userTableData = []; this.filteredUserTableData = []; this.restoringSelection = false }
+                } catch (e) {
+                    this.$message.error({ message: e, duration: 10000, showClose: true })
+                    this.userTableData = []; this.filteredUserTableData = []; this.restoringSelection = false
+                }
                 this.userTableLoading = false
             },
             // 点击角色节点，按角色筛选人员列表
@@ -1914,7 +1933,10 @@
                 try {
                     this.userTableData = await this.apiPost('/api/v1/investmentPool/queryUserList', { roleId: data.id })
                     this.setUserTableData(this.userTableData); this.userSearchKeyword = ''
-                } catch (e) { this.userTableData = []; this.filteredUserTableData = []; this.restoringSelection = false }
+                } catch (e) {
+                    this.$message.error({ message: e, duration: 10000, showClose: true })
+                    this.userTableData = []; this.filteredUserTableData = []; this.restoringSelection = false
+                }
                 this.userTableLoading = false
             },
             // 设置人员表格数据并在下一帧恢复勾选状态
@@ -2000,6 +2022,7 @@
                     this.rulePickerList = Array.isArray(data) ? data : []
                     this.applyRulePickerFilters()
                 } catch (e) {
+                    this.$message.error({ message: e, duration: 10000, showClose: true })
                     this.rulePickerList = []
                     this.rulePickerFilteredList = []
                 }
