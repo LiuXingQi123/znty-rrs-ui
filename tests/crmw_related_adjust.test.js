@@ -42,6 +42,51 @@ function harness(name) {
     return { page, html, getSubmitted: () => submitted };
 }
 
+test('CRMW 凭证列表按发行人查询，并在重置时清空条件', async () => {
+    const { page, html } = harness('crmw_pool_adjust');
+    const voucher = { windCode: 'C.IB', issuer: '示例发行人', innerIssuerRating: '2+' };
+    const requests = [];
+    const loadCrmwList = page.loadCrmwList;
+    let pendingLoad;
+    page.loadCrmwList = () => {
+        pendingLoad = loadCrmwList();
+    };
+    page.apiPost = async (url, body) => {
+        requests.push([url, { ...body }]);
+        return { records: [voucher], total: 1 };
+    };
+    page.crmwSearchForm.issuer = '示例';
+    page.crmwPagination.pageIndex = 3;
+
+    page.handleCrmwSearch();
+    await pendingLoad;
+
+    assert.deepEqual(requests[0], ['/api/v1/crmwPoolAdjust/queryCrmwPage', {
+        securityCode: '', securityShortName: '', issuer: '示例', pageIndex: 1, pageSize: 5
+    }]);
+    assert.equal(page.crmwTableData[0], voucher);
+    assert.equal(page.crmwPagination.total, 1);
+    assert.match(html, /v-model\.trim="crmwSearchForm\.issuer" placeholder="发行人"[^>]*@keyup\.enter\.native="handleCrmwSearch"/);
+    const voucherTable = html.match(/<el-table ref="crmwTable"[\s\S]*?<\/el-table>/)[0];
+    assert.match(voucherTable, /prop="issuer" label="发行人"/);
+    assert.match(voucherTable, /prop="innerIssuerRating" label="主体内评分"/);
+
+    page.handleCrmwReset();
+    await pendingLoad;
+
+    assert.equal(page.crmwSearchForm.issuer, '');
+    assert.deepEqual(requests[1], [requests[0][0], { ...requests[0][1], issuer: '' }]);
+});
+
+test('CRMW 调库、详情和审核页只读展示凭证自身的发行人和主体内评分', () => {
+    for (const name of ['crmw_pool_adjust', 'crmw_pool_adjust_detail', 'crmw_pool_adjust_approve']) {
+        const { html } = harness(name);
+        const voucherDetails = html.match(/<!-- CRMW基本信息 -->[\s\S]*?<\/el-descriptions>/)[0];
+        assert.match(voucherDetails, /v-model\.trim="crmwDetail\.issuer" size="small" disabled/);
+        assert.match(voucherDetails, /label="主体内评分">\s*<el-input v-model\.trim="crmwDetail\.innerIssuerRating" size="small" disabled/);
+    }
+});
+
 test('公司请求拒绝凭证详情时提示该异常，并用列表行回显', async () => {
     const { page } = harness('crmw_pool_adjust');
     const row = { windCode: 'dm001', shortName: '凭证一' };
