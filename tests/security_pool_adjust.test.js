@@ -133,6 +133,8 @@ for (const nextCode of ['BOND1', 'BOND2']) {
         assert.equal(page.releaseRules, 'no', '任何详情请求完成前已恢复默认值');
         await loading;
         assert.equal(page.bondDetail.windCode, nextCode);
+        const detail = requests.slice(start).find(request => request.url.endsWith('/querySecurityDetail'));
+        assert.equal(detail.body.newAdjustment, true);
         const initial = requests.slice(start).find(request => request.url.endsWith('/queryAdjustPoolList') && request.body.adjustDirection === 'in');
         assert.ok(initial);
         assert.equal(initial.body.releaseRules, false);
@@ -140,6 +142,14 @@ for (const nextCode of ['BOND1', 'BOND2']) {
         assert.equal(page.adjustInTree[0].id, 1, '首次展示使用默认规则查询到的池');
     });
 }
+
+test('带调库日志的入口按原日志查询证券详情', async () => {
+    const { page, requests } = harness('?adjustLogId=123');
+    await page.handleAdjust({ windCode: 'BOND1' });
+    const detail = requests.find(request => request.url.endsWith('/querySecurityDetail'));
+    assert.equal(detail.body.adjustLogId, '123');
+    assert.equal(detail.body.newAdjustment, undefined);
+});
 
 // URL 匹配到列表记录及未匹配时的直达分支都经过详情初始化。
 for (const rows of [[{ windCode: 'BOND3' }], []]) {
