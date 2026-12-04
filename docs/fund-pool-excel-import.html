@@ -363,7 +363,7 @@
 <header>
     <div class="wrap"><p class="kicker">ZNTY RRS · MODULE DATA MAP</p>
         <h1>基金池 Excel 导入</h1>
-        <p class="desc">上传七列基金模板，由服务解析目标池、校验原始行、扩展关联调整并选择一般流程提交；支持导入前清空目标池。</p>
+        <p class="desc">上传七列基金模板，校验原始行并按所选流程提交。独立「清空目标池」可整池调出。</p>
         <div class="stats"><span class="stat">15 项表/表组</span><span class="stat">6 个模块接口</span><span class="stat">依据当前代码实现</span></div>
     </div>
 </header>
@@ -378,13 +378,13 @@
     </nav>
     <section class="panel" id="overview">
         <h2>业务流程总览</h2>
-        <p class="sub">上传七列基金模板，由服务解析目标池、校验原始行、扩展关联调整并选择一般流程提交；支持导入前清空目标池。</p>
+        <p class="sub">上传七列基金模板，校验原始行并按所选流程提交。独立「清空目标池」可整池调出。</p>
         <div class="flow">
-            <div class="step"><b>1. 设置导入参数</b><span>选择调入调出、关联调整、清空目标池和共用原因建议。</span></div>
+            <div class="step"><b>1. 设置导入参数</b><span>选择调入或调出、关联调整和共用原因建议。</span></div>
             <div class="step"><b>2. 下载并上传模板</b><span>填写七列模板，上传 xls/xlsx，保留原始单元格和行号。</span></div>
-            <div class="step"><b>3. 校验导入任务</b><span>校验原始行、池权限、基金规则和跨行冲突，生成清空差额。</span></div>
-            <div class="step"><b>4. 确认一般流程</b><span>查看整组结果，为通过项选择服务允许的一般流程。</span></div>
-            <div class="step"><b>5. 提交审批申请</b><span>先提交清空组再提交导入组；最终审批通过后才改变池状态。</span></div>
+            <div class="step"><b>3. 校验导入任务</b><span>校验原始行、池权限、基金规则和跨行冲突。</span></div>
+            <div class="step"><b>4. 确认审批流程</b><span>查看整组结果，为通过项选择一般或批量审批流程。</span></div>
+            <div class="step"><b>5. 提交调库</b><span>批量流程可按配置直通，需审批的项目在审批通过后生效。</span></div>
         </div>
     </section>
     <section class="panel" id="logic-1">
@@ -394,9 +394,9 @@
         <div class="logic">
             <article class="card"><h3>导入类型与选项</h3>
                 <ul>
-                    <li>支持调入 / 调出；可选择是否包含联动互斥项，“清空目标池”只允许调入时勾选。</li>
-                    <li>调整原因和建议各最多1000字；启用清空需另填清空出池共用的基金评分、投资类型和领导审批三项。</li>
-                    <li>上传后方向、选项和清空资料锁定；导入行只读。需要改变参数时重置任务并重新上传。</li>
+                    <li>支持调入、调出和联动互斥。整池调出使用「清空目标池」按钮。</li>
+                    <li>调整原因和建议各最多 1000 字。独立清空使用弹窗内的评分、投资类型和风管领导审批。</li>
+                    <li>上传后方向和联动互斥设置锁定，导入行只读。需要改变参数时重置任务并重新上传。</li>
                     <li>模板下载 <code>POST /api/v1/commonFile/downloadTemplate</code>，<code>templateCode=fund_pool_import</code>。</li>
                 </ul>
             </article>
@@ -404,7 +404,7 @@
                 <ul>
                     <li>七列依次为父投资池、子投资池、基金名称、基金代码、基金评分、基金投资类型、分管领导审批；第二页为填写说明及下拉提示。</li>
                     <li>只解析首个工作表，支持 <code>.xls / .xlsx</code>，文件不超过 5MB，最多 20000 个非空数据行，保留真实 Excel 行号。导入明细和校验结果每批最多写入 1000 条。</li>
-                    <li>下载区展示父子池填写示例。两列均必填，目标池须已启用、有上级且没有启用的子池。父池名称填直接上一级，例如「兴易多策略1号」，子池名称填目标池，例如「兴易多策略1号基础基金库」。匹配多个池时校验失败。基金代码及名称按权威主档校验。</li>
+                    <li>下载区展示父子池填写示例。请选择启用的末级池。有上级时，父池名称填直接上一级，子池名称填目标池，例如「兴易多策略1号 / 兴易多策略1号基础基金库」。没有上级时，两列都填目标池名称。匹配多个池时校验失败。基金代码及名称按权威主档校验。</li>
                     <li>非法原值仍保留；数值单元格使用真实值，不按显示格式四舍五入后通过评分精度校验。</li>
                 </ul>
             </article>
@@ -412,14 +412,14 @@
     </section>
     <section class="panel" id="logic-2">
         <h2>校验与提交</h2>
-        <p class="sub">服务端任务与校验快照是提交依据，客户端仅回传一般流程选择。</p>
+        <p class="sub">服务端任务与校验快照是提交依据，客户端提交校验版本、勾选范围和改选的审批流程。</p>
         <span class="api">POST /api/v1/fundPoolExcelImport/queryItemPage · checkImport · queryTask · submitImport · cancelImport</span>
         <div class="logic">
             <article class="card"><h3>导入明细与调库校验</h3>
                 <ul>
                     <li>每次支持 20,000 个非空 Excel 数据行，校验按整批运行。校验结果支持按调整对象名称、调整对象代码、投资池名称查询，并可叠加可调整、不可调整和有调整提示筛选。「有调整提示」只展示仍可调整且有提示的项目。</li>
                     <li>校验结果按当前批次和校验版本查询。版本按北京时间记录到毫秒，校验明细表可保存备注。</li>
-                    <li>导入明细、调库校验结果和提交弹窗默认每页 5 条，最多可选每页 4000 条，显示总条数，支持翻页、调整页大小和跳页。提交弹窗也支持按以上三个条件查询，查询仅筛选展示的已选项。两个查询区会自动去掉输入的首尾空格，提交项显示实际投资池名称及调入或调出方向，点击卡片右上角的「查看流程」可展开候选流程。页面跨页保留适用的勾选和流程选择，并按整批提交。</li>
+                    <li>导入明细、调库校验结果和提交弹窗默认每页 5 条，最多可选每页 4000 条，显示总条数，支持翻页、调整页大小和跳页。提交弹窗也支持按以上三个条件查询，查询仅筛选展示的已选项。两个查询区会自动去掉输入的首尾空格，提交项显示实际投资池名称及调入或调出方向，点击卡片右上角的「查看流程」可展开候选流程。校验后默认选中整批可调整项。支持全选、取消全选和「选中本页」，翻页或筛选会保留勾选和流程选择。提交数量以实际勾选项为准。</li>
                     <li>复用 <code>FundPoolAdjustService.checkExcelImportAdjust</code> 的基金通用规则，并同时校验 <code>excel_importable</code> 与 <code>adjustable</code> 池权限。</li>
                     <li>三项基金调库字段逐行校验；单个源行的手工项与关联项整组通过或失败，未勾关联选项时仅保留主项。</li>
                     <li>不同源行涉及同基金、同池即产生跨源冲突，方向相反也失败；所有相关组标记失败，不静默合并。冲突提示最多列5个来源并显示总数。</li>
@@ -428,23 +428,29 @@
             </article>
             <article class="card"><h3>提交、流程与权限</h3>
                 <ul>
-                    <li>申请标记“Excel导入 / Excel清空”，主项使用目标池对应的一般流程，关联项沿用主项流程，不注入快速或批量流程。</li>
+                    <li>正式基金退市、市场不匹配、容量、开放日或冻结期等规则显示调整提示，仍可勾选。已在目标池的调入和在途冲突会阻断对应来源组。已停用的临时代码、无效数据、无权限、要求报告和没有可用流程的项目仍不可调整。</li>
+                    <li>提交确认页会显示随已选主项审批的来源名称和代码。只勾选配套项时显示其默认流程，由首条选中项发起。</li>
+                    <li>重复的原始行仅保留首行。实际提交来源均回写成功状态和首条调库日志 ID，包含只提交配套项的来源。</li>
+                    <li>父子池两列均须填写。目标池没有上级时，两列都写目标池名称。</li>
+                    <li>独立「清空目标池」支持池树筛选、跨页勾选、显示在池基金数量和二次确认。后端严格校验全部成员及配套项，再使用专用直通流程。基金清空另须填写评分、投资类型和风管领导审批。</li>
+                    <li>后端集中匹配基金主档、目标池、在池和在途记录；整批复核通过后，分批写入申请日志和初始审批步骤。</li>
+                    <li>申请标记“Excel导入 / Excel清空”。目标池配置了可用的批量流程时，按方向默认推荐批量入库或出库流程，并保留可用的一般流程。关联项沿用主项流程。</li>
                     <li>提交依据服务端保存的任务、原始行和校验结果；客户端选择 <code>selectedFlowId</code> 及其关联键、类型，共用原因建议允许在提交时更新。</li>
-                    <li>每个源行独立 <code>FUND</code> 申请批次；先清空组后导入组，所有申请先复核再创建流程。</li>
-                    <li>允许只提交通过组或仅提交清空组；提交过程中任一失败整体事务回滚。任务加锁，已提交任务不能重复校验、取消或提交。</li>
+                    <li>每个源行独立 <code>FUND</code> 申请批次；所有申请先复核再创建流程。</li>
+                    <li>允许只提交通过组。提交过程中任一失败整批回滚。任务加锁，已提交任务不能重复校验、取消或提交。</li>
                 </ul>
             </article>
         </div>
     </section>
     <section class="panel" id="logic-3">
         <h2>清空目标池与任务存储</h2>
-        <p class="sub">清空由有效池状态与模板保留集合求差额，产生出池申请，不直接删除池成员。</p>
+        <p class="sub">独立清空按所选池的当前成员进行校验并直通出库。</p>
         <div class="logic">
-            <article class="card"><h3>清空差额与保留集合</h3>
+            <article class="card"><h3>旧批次的清空差集</h3>
                 <ul>
                     <li>保留集合使用全部“已解析到目标池且代码非空”的原始行；即使三项调库字段无效，仍保留对应代码，避免误清。</li>
                     <li>对 <code>audit_status=20</code>、未删除的目标池成员求差，跳过目标池已有在途申请的基金。</li>
-                    <li>每个清空组使用共用三项资料并执行完整出池校验；清空出池不会立即释放容量，导入仍按实际有效成员数校验。</li>
+                    <li>每个清空组使用共用三项资料并执行完整出池校验。待审批的清空项在审批通过前不改变池状态。</li>
                 </ul>
             </article>
             <article class="card"><h3>任务主从表与字段</h3>
@@ -467,14 +473,14 @@
             <tr><td class="name">sys_imp_tmp_detl</td><td>原始行、真实行号、解析基金和目标池、校验摘要。</td><td><span class="tag r">查询</span><span class="tag w">新增</span><span class="tag u">更新</span></td><td>上传解析生成，分页展示；校验更新解析和结果字段，保留非法原值。</td></tr>
             <tr><td class="name">rrs_fundinfo</td><td>基金主档、名称、类型与只读基础信息。</td><td><span class="tag r">查询</span></td><td>查询候选基金、打开详情、校验和提交时重新读取权威主档。</td></tr>
             <tr><td class="name">dict_security_type</td><td>基金品种字典；限定 category_type=fund 且未删除。</td><td><span class="tag r">查询</span></td><td>品种下拉、基金大类校验与品种名称展示。</td></tr>
-            <tr><td class="name">ip_investment_pool</td><td>投资池层级、基金范围、容量、锁池、报告限制及一般流程配置。</td><td><span class="tag r">查询</span></td><td>加载池树或目标池、回填完整池路径、执行调入调出校验。</td></tr>
+            <tr><td class="name">ip_investment_pool</td><td>投资池层级、基金范围、容量、锁池、报告限制及审批流程配置。</td><td><span class="tag r">查询</span></td><td>加载池树或目标池、回填完整池路径、执行调入调出校验。</td></tr>
             <tr><td class="name">ip_pool_permission</td><td>用户及角色的可调库、可 Excel 导入权限。</td><td><span class="tag r">查询</span></td><td>查询可操作池和提交申请时校验池权限；导入另校验 excel_importable。</td></tr>
             <tr><td class="name">ip_pool_relation</td><td>池联动、互斥关系。</td><td><span class="tag r">查询</span></td><td>校验时扩展关联调整项，提交时核验完整调整组。</td></tr>
             <tr><td class="name">ip_pool_open_day</td><td>投资池开放日区间。</td><td><span class="tag r">查询</span></td><td>基金调入受开放日限制的投资池时校验。</td></tr>
-            <tr><td class="name">ip_pool_status_fund</td><td>基金当前有效在池状态及入池时间。</td><td><span class="tag r">查询</span><span class="tag w">新增</span><span class="tag u">更新</span></td><td>申请阶段读取 audit_status=20、is_deleted=0；最终审批通过后新增调入状态或软删除调出状态。</td></tr>
-            <tr><td class="name">ip_adjust_log_fund</td><td>手工及关联调整日志、基金调库字段、批次与一般流程信息。</td><td><span class="tag r">查询</span><span class="tag w">新增</span><span class="tag u">更新</span></td><td>提交生成 FUND 批次、状态 00；审批更新状态；驳回修改阶段更新调整原因和建议。</td></tr>
-            <tr><td class="name">ip_adjust_step_fund</td><td>基金批次节点、处理人及处理记录。</td><td><span class="tag r">查询</span><span class="tag w">新增</span><span class="tag u">更新</span></td><td>提交建立开始、发起和待处理步骤；审批推进、会签、驳回与重提时读写。</td></tr>
-            <tr><td class="name">wf_flow_definition / wf_flow_version / wf_flow_node / wf_flow_edge</td><td>一般流程定义、已发布版本、节点与连线。</td><td><span class="tag r">查询</span></td><td>选择一般流程并生成申请流程快照；本模块不提供快速或批量流程选项。</td></tr>
+            <tr><td class="name">ip_pool_status_fund</td><td>基金当前有效在池状态及入池时间。</td><td><span class="tag r">查询</span><span class="tag w">新增</span><span class="tag u">更新</span></td><td>校验时读取 audit_status=20、is_deleted=0 的记录。批量直通或人工审批通过后新增调入状态或软删除调出状态。</td></tr>
+            <tr><td class="name">ip_adjust_log_fund</td><td>手工及关联调整日志、基金调库字段、批次与所选流程信息。</td><td><span class="tag r">查询</span><span class="tag w">新增</span><span class="tag u">更新</span></td><td>提交生成 FUND 批次。待审批状态为 00，直通通过状态为 20。驳回修改阶段可更新调整原因和建议。</td></tr>
+            <tr><td class="name">ip_adjust_step_fund</td><td>基金批次节点、处理人及处理记录。</td><td><span class="tag r">查询</span><span class="tag w">新增</span><span class="tag u">更新</span></td><td>按实际路由记录开始、发起及后续步骤。直通项记录到结束，其他项目在审批时继续更新。</td></tr>
+            <tr><td class="name">wf_flow_definition / wf_flow_version / wf_flow_node / wf_flow_edge</td><td>流程定义、已发布版本、节点与连线。</td><td><span class="tag r">查询</span></td><td>按池配置匹配一般和批量流程，提交时复核有效版本并生成申请流程快照。</td></tr>
             <tr><td class="name">wf_node_approval_config / wf_node_approval_handler</td><td>一般审批节点策略与配置处理人。</td><td><span class="tag r">查询</span></td><td>读取发布版本的审批配置和处理人，识别人工、自动及 O32 策略，生成或推进步骤。</td></tr>
             <tr><td class="name">ais_inv_analysis.t_sys_user / t_sys_role / t_sys_user_role</td><td>AIS 用户、角色与用户角色关系。</td><td><span class="tag r">查询</span></td><td>解析池权限和节点处理人。表名省略同组后两表的库名前缀。</td></tr>
             <tr><td class="name">rrs_temp_fund_code</td><td>基金临时代码登记。</td><td><span class="tag r">查询</span></td><td>按 temporary 状态识别临时基金，将其 O32 节点转人工待处理。</td></tr>
@@ -486,7 +492,7 @@
         <ul class="notes">
             <li>基金导入与证券导入共用任务主从表，通过 biz_type 隔离；申请仍只写基金日志和步骤表。</li>
             <li>管理员1的导入权限口径与证券导入保持一致；服务仍复核池状态和基金业务规则。</li>
-            <li>提交仅创建00申请；清空和导入均须基金最终审批通过后才改变池状态。</li>
+            <li>一般流程和需要人工审批的批量流程提交后状态为 00。批量流程发起后直接结束时，提交状态为 20，并同时更新池状态。</li>
             <li>任务取消与审批终止是不同操作：已提交任务不能以取消导入方式撤销审批申请。</li>
             <li>三字段精度、枚举和基金通用规则见 <a class="back" href="fund-pool-adjust-tables.html">基金池调整申请</a>。</li>
         </ul>

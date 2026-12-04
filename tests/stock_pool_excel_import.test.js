@@ -36,9 +36,9 @@ test('四列只读预览、两种主项流程和菜单文档入口完整', () =>
     const { page } = harness();
     assert.equal(page.templateColumns.length, 4);
     const guide = html.match(/<el-alert class="pool-template-guide"[^>]*>([\s\S]*?)<\/el-alert>\s*<el-upload/)[1];
-    assert.match(guide, /两列都要填。目标池须已启用、有上级，且下面没有启用的子池/);
-    assert.match(guide, /父池名称<\/strong>填直接上一级.*公司股票库/);
-    assert.match(guide, /子池名称<\/strong>填目标池.*基础库/);
+    assert.match(guide, /请选择启用的末级池（下面没有启用的子池）/);
+    assert.match(guide, /<br><strong>目标池有上级<\/strong>：父池名称填直接上一级，子池名称填目标池.*「公司股票库 \/ 基础库」/);
+    assert.match(guide, /<br><strong>目标池没有上级<\/strong>：<strong class="pool-template-rule">父池名称和子池名称都填写目标池名称<\/strong>/);
     assert.match(html, /prop="stockName"/); assert.match(html, /prop="stockCode"/);
     assert.equal((html.match(/label="Excel行号" prop="rowNo"/g) || []).length, 2);
     assert.doesNotMatch(html, /v-model(?:\.trim)?="row\.(stockScore|stockInvestmentType|needRiskLeaderApproval)/);
@@ -52,12 +52,15 @@ test('四列只读预览、两种主项流程和菜单文档入口完整', () =>
 
 test('上传传递固定选项并锁定参数，已提交批次不上传', async () => {
     const { page } = harness(); const requests = [];
-    Object.assign(page.form, { clearTarget: true, allowLinkMutex: false });
+    Object.assign(page.form, { direction: 'out', allowLinkMutex: false });
     page.apiPost = async (url, body) => { requests.push({ url, body }); return { impId: 'I1', saveRslt: '0', items: { records: [], total: 0 } }; };
     await page.processSelectedFile(new File(['xls'], '股票.xlsx'));
     assert.equal(requests.length, 1); assert.match(requests[0].url, /stockPoolExcelImport\/uploadExcel$/);
     const body = JSON.parse(await requests[0].body.get('request').text());
-    assert.equal(body.clearTarget, true); assert.equal(body.allowLinkMutex, false);
+    assert.equal(body.direction, 'out'); assert.equal(body.allowLinkMutex, false);
+    assert.equal(Object.hasOwn(body, 'clearTarget'), false);
+    assert.doesNotMatch(html, /首先清空目标池/);
+    assert.match(html, /@click="openClearPoolDialog">清空目标池/);
     assert.equal(requests[0].body.get('originalFileNameListJson'), '["股票.xlsx"]');
     assert.equal(page.parametersLocked, true); assert.equal(page.loading, false);
     page.task.saveRslt = '1'; await page.processSelectedFile(new File(['new'], 'new.xlsx'));
@@ -93,6 +96,42 @@ test('清空与手工项都要求可选流程，不允许孤立联动项提交',
     page.openSubmitDialog(); assert.equal(page.flowDialogVisible, false);
     checked(page, [item({ itemTag: 'linkage' })]); assert.equal(page.canSubmit, false);
     checked(page); page.openSubmitDialog(); assert.equal(page.flowDialogVisible, true);
+});
+
+test('独立清空仅提交表格所选池，取消后保留选中项', async () => {
+    const { page } = harness();
+    const calls = [];
+    page.apiPost = async (url, body) => { calls.push({ url, body }); return [101] };
+    page.clearPoolDialogVisible = true;
+    page.clearPoolSearchIds = [34];
+    page.clearPoolSelection = [{ id: 12, memberCount: 3 }];
+    page.$confirm = async () => { throw new Error('cancel') };
+    await page.submitClearPools();
+    assert.equal(calls.length, 0);
+    assert.equal(page.clearPoolSelection.length, 1);
+    assert.equal(page.clearPoolDialogVisible, true);
+    page.$confirm = async (message) => { assert.match(message, /在池成员 3 条/) };
+    await page.submitClearPools();
+    assert.deepEqual([...calls[0].body.poolIds], [12]);
+    assert.equal(calls[0].url, '/api/v1/stockPoolExcelImport/clearPools');
+    assert.equal(page.clearPoolDialogVisible, false);
+});
+
+test('整批可调整且有提示时显示警告，提示项仍默认勾选', async () => {
+    const { page, messages } = harness();
+    checked(page);
+    const warning = '市场不在投资池允许范围内';
+    page.apiPost = async () => ({
+        impId: page.impId, checkDone: true, chkRslt: '1', saveRslt: '0',
+        hasAdjustTips: true, chkDscr: '全部可调整，存在调整提示',
+        checkItems: [item({ warnings: [warning] })]
+    });
+
+    await page.handleCheck();
+
+    assert.deepEqual(messages, [{ type: 'warning', text: '全部可调整，存在调整提示' }]);
+    assert.equal(page.canSubmit, true);
+    assert.equal(page.checkItems[0].adjustmentHints[0], warning);
 });
 
 test('重新校验失败清除旧快照，不能继续提交', async () => {
@@ -134,3 +173,85 @@ test('成功清空解锁参数；已提交批次仅清空页面不调用取消',
     await page.handleReset(); assert.equal(calls.length, 1); assert.match(calls[0], /cancelImport$/); assert.equal(page.parametersLocked, false); assert.equal(page.checkItems.length, 0);
     checked(page); page.task.saveRslt = '1'; await page.handleReset(); assert.equal(calls.length, 1); assert.equal(page.impId, '');
 });
+
+test('分页勾选保留跨页范围，提交只发送实际范围', async () => {
+    const { page } = harness()
+    page.applyTask({ impId: 'I1', checkDone: true, saveRslt: '0', checkVersion: 'V1', checkPassCount: 3, checkPrimaryCount: 3 })
+    const first = item({ checkResultId: '11' })
+    const second = item({ checkResultId: '12', sourceItemId: 20 })
+    const failed = item({ checkResultId: '13', canAdjust: false })
+    page.checkItems = page.normalizeCheckItems([first, failed])
+    assert.equal(page.allCheckItemsSelected, true)
+    page.setPagedCheckSelected('11', false)
+    assert.equal(page.selectedCheckCount, 2)
+    assert.equal(page.allCheckItemsSelected, false)
+    page.setAllCheckItemsSelected(false)
+    assert.equal(page.canSubmit, false)
+    page.setPagedPageSelected(true)
+    page.checkItems = page.normalizeCheckItems([second])
+    page.setPagedPageSelected(true)
+    const requests = []
+    page.apiPost = async (url, body) => {
+        requests.push({ url, body })
+        if (url.endsWith('/queryCheckPage')) return { records: [second], total: 2 }
+        return { checkVersion: 'V1', saveRslt: '1', logIds: [1, 2] }
+    }
+
+    await page.openSubmitDialog()
+    assert.equal(requests[0].body.flowConfirmation, true)
+    assert.equal(requests[0].body.selectAllResults, false)
+    assert.deepEqual(Array.from(requests[0].body.selectionResultIds), ['11', '12'])
+    await page.confirmFlowSelection()
+    assert.match(requests[1].url, /submitImport$/)
+    assert.equal(requests[1].body.checkVersion, 'V1')
+    assert.equal(requests[1].body.selectAllResults, false)
+    assert.deepEqual(Array.from(requests[1].body.selectionResultIds), ['11', '12'])
+})
+
+test('有调整提示的配套项仍可勾选，确认弹窗显示默认流程', async () => {
+    assert.match(html, /label="tips">有调整提示/)
+    assert.match(html, /!row\.canAdjust && row\.failReasons/)
+    assert.match(html, /沿用默认流程 {{ row\.sourceDefaultFlowName }}/)
+    const { page } = harness()
+    page.applyTask({ impId: 'I1', checkDone: true, saveRslt: '0', checkVersion: 'V1', checkPassCount: 2, checkPrimaryCount: 1 })
+    const companion = item({ checkResultId: '12', itemTag: 'linkage', flowOptions: [],
+        warnings: ['命中弹性限制池'], failReasons: ['另一个提示'], sourceDefaultFlowName: '来源默认流程' })
+    const blocked = item({ checkResultId: '13', canAdjust: false, failReasons: ['已在目标池'] })
+    page.checkItems = page.normalizeCheckItems([companion, blocked])
+    assert.deepEqual(Array.from(page.checkItems[0].adjustmentHints), ['另一个提示', '命中弹性限制池'])
+    assert.equal(page.checkItems[1].adjustmentHints.length, 0)
+    page.setAllCheckItemsSelected(false)
+    page.setPagedPageSelected(true)
+    assert.equal(page.selectedCheckCount, 1)
+    const requests = []
+    page.apiPost = async (url, body) => {
+        requests.push({ url, body })
+        if (url.endsWith('/queryCheckPage')) return { records: [companion], total: 1 }
+        throw '模拟复核失败'
+    }
+
+    await page.openSubmitDialog()
+    assert.equal(page.dialogManualItems.length, 0)
+    assert.equal(page.dialogCompanionItems[0].sourceDefaultFlowName, '来源默认流程')
+    await page.confirmFlowSelection()
+    assert.deepEqual(Array.from(requests[1].body.selectionResultIds), ['12'])
+    assert.equal(page.flowDialogVisible, true)
+    assert.equal(page.selectedCheckCount, 1)
+})
+
+test('批量候选显示对应方向并保留一般流程供改选', () => {
+    const { page } = harness()
+    const row = item()
+    const normal = { ...row.flowOptions[0], recommended: false }
+    const batch = { ...normal, flowType: 'batchInbound', flowName: '批量入库审批', recommended: true }
+    const [checked] = page.normalizeCheckItems([{ ...row, flowOptions: [batch, normal] }])
+    assert.equal(page.flowTypeLabel('normalInbound'), '标准调入')
+    assert.equal(page.flowTypeLabel('normalOutbound'), '标准调出')
+    assert.equal(page.flowTypeLabel('batchInbound'), '批量调入')
+    assert.equal(page.flowTypeLabel('batchOutbound'), '批量调出')
+    assert.equal(page.flowTypeClass('batchOutbound'), 'batch')
+    assert.equal(page.selectedRowFlowOption(checked).flowType, 'batchInbound')
+    checked.selectedFlowOptionKey = checked.flowOptions[1].optionKey
+    page.handleRowFlowChange(checked)
+    assert.equal(checked.selectedFlowType, 'normalInbound')
+})

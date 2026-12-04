@@ -32,7 +32,7 @@
                         <div class="field field-inline field-col"><span class="field-label">导入类型</span><el-tag size="small" type="info">基金</el-tag></div>
                         <div class="field field-inline field-col">
                             <span class="field-label"><span class="req">*</span>调整方向</span>
-                            <el-radio-group v-model="form.direction" size="small" class="dir-group" :disabled="parametersLocked" @change="onDirectionChange">
+                            <el-radio-group v-model="form.direction" size="small" class="dir-group" :disabled="parametersLocked">
                                 <el-radio-button label="in">调入</el-radio-button><el-radio-button label="out">调出</el-radio-button>
                             </el-radio-group>
                         </div>
@@ -40,29 +40,10 @@
                     <div class="field field-inline">
                         <span class="field-label">导入选项</span>
                         <div class="option-inline">
-                            <span v-if="form.direction === 'in'" class="clear-wrap">
-                                <el-checkbox v-model="form.clearTarget" size="small" :disabled="parametersLocked">首先清空目标池</el-checkbox>
-                                <el-tooltip placement="top" content="把目标池中不在本批名单内的基金按出库申请调出，使用下方统一的清空调库信息"><i class="el-icon-info clear-tip-icon"></i></el-tooltip>
-                            </span>
                             <el-checkbox v-model="form.allowLinkMutex" size="small" :disabled="parametersLocked">允许联动与互斥调整</el-checkbox>
+                            <el-button size="small" type="danger" plain :disabled="busy || clearPoolLoading || clearPoolSubmitting"
+                                       @click="openClearPoolDialog">清空目标池</el-button>
                         </div>
-                    </div>
-                    <div v-if="form.direction === 'in' && form.clearTarget" class="clear-fund-fields">
-                        <div class="field field-inline">
-                            <span class="field-label"><span class="req">*</span>清空评分</span>
-                            <el-input v-model.trim="form.clearFundScore" size="small" placeholder="请输入数字" :disabled="parametersLocked"></el-input>
-                        </div>
-                        <div class="field field-inline">
-                            <span class="field-label"><span class="req">*</span>清空投资类型</span>
-                            <el-select v-model="form.clearFundInvestmentType" size="small" placeholder="请选择" :disabled="parametersLocked">
-                                <el-option v-for="item in investmentTypeOptions" :key="item.value" :label="item.label" :value="item.value"></el-option>
-                            </el-select>
-                        </div>
-                        <div class="field field-inline">
-                            <span class="field-label"><span class="req">*</span>清空领导审批</span>
-                            <el-radio-group v-model="form.clearNeedRiskLeaderApproval" size="small" :disabled="parametersLocked"><el-radio :label="1">是</el-radio><el-radio :label="0">否</el-radio></el-radio-group>
-                        </div>
-                        <div class="clear-fund-tip">仅用于自动生成的清空出库项；Excel 导入行使用各行填写的调库信息。</div>
                     </div>
                     <div class="field field-row field-last">
                         <div class="field field-inline field-reason field-col"><span class="field-label">调整原因</span><el-input type="textarea" v-model="form.adjustReason" :rows="3" maxlength="1000" show-word-limit placeholder="选填，本批调整原因" resize="none" :disabled="busy || isSubmitted"></el-input></div>
@@ -80,9 +61,9 @@
                         <span v-if="impId && isAdmin" class="file-chip batch-chip"><i class="el-icon-s-order"></i>{{ impId }}</span>
                     </div>
                     <el-alert class="pool-template-guide" title="父池名称和子池名称怎么填" type="info" :closable="false" show-icon>
-                        两列都要填。目标池须已启用、有上级，且下面没有启用的子池。
-                        <br><strong>父池名称</strong>填直接上一级，例如「兴易多策略1号」。
-                        <br><strong>子池名称</strong>填目标池，例如「兴易多策略1号基础基金库」。
+                        请选择启用的末级池（下面没有启用的子池）。
+                        <br><strong>目标池有上级</strong>：父池名称填直接上一级，子池名称填目标池，例如「兴易多策略1号 / 兴易多策略1号基础基金库」。
+                        <br><strong>目标池没有上级</strong>：<strong class="pool-template-rule">父池名称和子池名称都填写目标池名称</strong>。
                     </el-alert>
                     <el-upload class="upload-area" drag action="#" :auto-upload="false" :show-file-list="false" accept=".xls,.xlsx" :limit="1" :file-list="fileList" :on-change="handleFileChange" :on-exceed="handleFileExceed" :disabled="isUploadDisabled">
                         <i class="el-icon-upload upload-icon"></i><div class="upload-text">将<strong>基金</strong> Excel 拖到此处，或 <em>点击选择</em></div>
@@ -147,13 +128,32 @@
                                 <el-button size="small" icon="el-icon-refresh" @click="resetCheckSearch()">重置</el-button>
                             </el-form>
                             <div class="filter-actions">
+                                <el-button v-if="usesPagedChecks" size="small"
+                                           :disabled="busy || checkPageLoading || isSubmitted || !validCheckItems.length"
+                                           @click="setPagedPageSelected(true)">选中本页</el-button>
                                 <el-button size="small" icon="el-icon-delete" :disabled="busy" @click="handleReset">清空</el-button>
                                 <el-button size="small" type="primary" plain icon="el-icon-circle-check" :disabled="!impId || busy || isSubmitted" :loading="checking" @click="handleCheck">重新校验</el-button>
-                                <el-tooltip :content="submitDisabledTip" :disabled="canSubmit" placement="top"><span><el-button size="small" type="primary" icon="el-icon-check" :disabled="!canSubmit" :loading="submitting" @click="openSubmitDialog">提交<span v-if="validCheckCount" class="btn-count">{{ validCheckCount }}</span></el-button></span></el-tooltip>
+                                <el-tooltip :content="submitDisabledTip" :disabled="canSubmit" placement="top"><span><el-button size="small" type="primary" icon="el-icon-check" :disabled="!canSubmit" :loading="submitting" @click="openSubmitDialog">提交<span v-if="selectedCheckCount" class="btn-count">{{ selectedCheckCount }}</span></el-button></span></el-tooltip>
                             </div>
                         </div>
                         <div class="table-wrap table-wrap-check">
                             <el-table :data="checkItems" v-loading="checkPageLoading" border stripe size="small" :empty-text="task.checkDone ? '暂无符合条件的校验结果' : '请先在「导入明细」中点击「校验」'" height="100%" style="width:100%;" :header-cell-style="{ background: '#F7F8FA' }" :row-class-name="getAdjustReviewRowClass">
+                                <el-table-column v-if="usesPagedChecks" width="48" align="center" class-name="check-selection-column"
+                                                 label-class-name="check-selection-column">
+                                    <template slot="header" slot-scope="scope">
+                                        <el-checkbox :value="allCheckItemsSelected"
+                                                     :indeterminate="selectedCheckCount > 0 && !allCheckItemsSelected"
+                                                     :disabled="busy || isSubmitted || !checkPassedTotal"
+                                                     aria-label="全选可调整项"
+                                                     @change="setAllCheckItemsSelected"></el-checkbox>
+                                    </template>
+                                    <template slot-scope="{ row }">
+                                        <el-checkbox :value="row.canAdjust && isPagedCheckSelected(row.checkResultId)"
+                                                     :disabled="busy || isSubmitted || !row.canAdjust"
+                                                     :aria-label="'勾选调库项 ' + (row.fundCode || '')"
+                                                     @change="setPagedCheckSelected(row.checkResultId, $event)"></el-checkbox>
+                                    </template>
+                                </el-table-column>
                                 <el-table-column label="序号" width="50" align="center"><template slot-scope="{ $index }">{{ (usesPagedChecks ? (checkPage.pageIndex - 1) * checkPage.pageSize : 0) + $index + 1 }}</template></el-table-column>
                                 <el-table-column label="Excel行号" prop="rowNo" width="96" align="right"></el-table-column>
                                 <el-table-column label="基金简称" min-width="140" show-overflow-tooltip><template slot-scope="{ row }">{{ row.fundShortName || row.fundCode || '' }}</template></el-table-column>
@@ -174,11 +174,24 @@
                                 </el-table-column>
                                 <el-table-column label="调整说明" min-width="280">
                                     <template slot-scope="{ row }">
-                                        <div v-if="!row.canAdjust && row.failReasons && row.failReasons.length" class="fail-reason-block"><div class="fail-reason-title">未通过（共 {{ row.failReasons.length }} 项）</div><ol class="fail-reason-list"><li v-for="(reason, ri) in row.failReasons" :key="ri">{{ reason }}</li></ol></div>
-                                        <span v-else class="fail-reason-pass">{{ row.adjustmentNote || '' }}<span v-if="row.warnings && row.warnings.length">（警告：{{ row.warnings.join('；') }}）</span></span>
+                                        <div v-if="!row.canAdjust && row.failReasons && row.failReasons.length" class="fail-reason-block">
+                                            <div class="fail-reason-title">未通过（共 {{ row.failReasons.length }} 项）</div>
+                                            <ol class="fail-reason-list"><li v-for="(reason, index) in row.failReasons" :key="index">{{ reason }}</li></ol>
+                                        </div>
+                                        <div v-else-if="row.adjustmentHints.length" class="fail-reason-block adjust-hint-block">
+                                            <div class="fail-reason-title">调整提示（共 {{ row.adjustmentHints.length }} 项）</div>
+                                            <ol class="fail-reason-list"><li v-for="(reason, index) in row.adjustmentHints" :key="index">{{ reason }}</li></ol>
+                                        </div>
+                                        <span v-else class="fail-reason-pass">{{ row.adjustmentNote || '' }}</span>
                                     </template>
                                 </el-table-column>
-                                <el-table-column label="校验结果" width="120" fixed="right" align="center"><template slot-scope="{ row }"><el-tag size="mini" :type="row.canAdjust ? 'success' : 'danger'">{{ row.canAdjust ? '可调整' : '不可调整' }}</el-tag></template></el-table-column>
+                                <el-table-column label="校验结果" width="150" fixed="right" align="center">
+                                    <template slot-scope="{ row }">
+                                        <span class="check-result-label" :class="row.canAdjust ? 'is-pass' : 'is-fail'">
+                                            <span class="check-result-dot"></span>{{ row.canAdjust ? '可调整' : '不可调整' }}
+                                        </span>
+                                    </template>
+                                </el-table-column>
                             </el-table>
                         </div>
                         <div v-if="usesPagedChecks" class="pagination-wrap">
@@ -194,8 +207,85 @@
         </section>
     </div>
     <!-- 通过的手工项与清空项逐项确认流程 -->
+    <el-dialog title="清空目标池" :visible.sync="clearPoolDialogVisible" width="820px"
+               custom-class="clear-pool-dialog asset-clear-dialog" top="8vh" :close-on-click-modal="false"
+               :close-on-press-escape="!clearPoolSubmitting" :show-close="!clearPoolSubmitting">
+        <div class="clear-pool-search">
+            <div class="clear-pool-field">
+                <label for="fund_pool_excel_import_clear_pool_filter">投资池</label>
+                <el-popover v-model="clearPoolTreeVisible" placement="bottom-start" width="340" :append-to-body="false">
+                    <el-input v-model.trim="clearPoolTreeKeyword" size="small" clearable prefix-icon="el-icon-search"
+                              placeholder="搜索投资池名称" @input="$refs.clearPoolTree.filter($event)"></el-input>
+                    <el-tree ref="clearPoolTree" class="clear-pool-tree" :data="clearPoolTree" node-key="id"
+                             :props="{ label: 'poolName' }" show-checkbox check-strictly
+                             :filter-node-method="filterClearPoolNode" @check="updateClearPoolFilter"></el-tree>
+                    <div class="clear-pool-tree-actions">
+                        <el-button size="mini" @click="clearPoolTreeVisible = false">完成</el-button>
+                    </div>
+                    <el-button id="fund_pool_excel_import_clear_pool_filter" slot="reference" size="small"
+                               class="clear-pool-filter-trigger" icon="el-icon-folder-opened"
+                               :disabled="clearPoolLoading || clearPoolSubmitting">
+                        {{ clearPoolSearchIds.length ? '已选 ' + clearPoolSearchIds.length + ' 个池' : '请选择投资池' }}
+                        <i class="el-icon-arrow-down clear-pool-filter-arrow"></i>
+                    </el-button>
+                </el-popover>
+            </div>
+            <div class="clear-pool-actions">
+                <el-button type="primary" size="small" icon="el-icon-search" :disabled="clearPoolLoading || clearPoolSubmitting"
+                           @click="searchClearPools">查询</el-button>
+                <el-button size="small" icon="el-icon-refresh" :disabled="clearPoolLoading || clearPoolSubmitting"
+                           @click="resetClearPoolSearch">重置</el-button>
+            </div>
+        </div>
+        <div class="asset-clear-fund-fields">
+            <label><span class="req">*</span>基金评分
+                <el-input v-model.trim="standaloneClearFund.score" :disabled="clearPoolSubmitting" size="small" placeholder="请输入数字"></el-input>
+            </label>
+            <label><span class="req">*</span>基金投资类型
+                <el-select v-model="standaloneClearFund.investmentType" :disabled="clearPoolSubmitting" size="small" placeholder="请选择">
+                    <el-option v-for="item in investmentTypeOptions" :key="item.value" :label="item.label" :value="item.value"></el-option>
+                </el-select>
+            </label>
+            <label><span class="req">*</span>风管领导审批
+                <el-select v-model="standaloneClearFund.leaderApproval" :disabled="clearPoolSubmitting" size="small" placeholder="请选择">
+                    <el-option label="否" :value="0"></el-option>
+                    <el-option label="是" :value="1"></el-option>
+                </el-select>
+            </label>
+        </div>
+        <el-table ref="clearPoolTable" class="clear-pool-table" :data="pagedClearPools" row-key="id"
+                  size="small" border stripe :max-height="360" v-loading="clearPoolLoading || clearPoolSubmitting"
+                  empty-text="暂无符合条件的投资池" @selection-change="clearPoolSelection = $event">
+            <el-table-column type="selection" reserve-selection width="52" align="center"></el-table-column>
+            <el-table-column label="序号" width="50" align="center">
+                <template slot-scope="{ $index }">{{ (clearPoolPagination.pageIndex - 1) * clearPoolPagination.pageSize + $index + 1 }}</template>
+            </el-table-column>
+            <el-table-column prop="poolFullName" label="投资池名称" min-width="180" show-overflow-tooltip>
+                <template slot-scope="{ row }">{{ row.poolFullName || row.poolName || '' }}</template>
+            </el-table-column>
+            <el-table-column prop="memberCount" label="在池基金数量" width="128" align="right"></el-table-column>
+        </el-table>
+        <div class="clear-pool-pagination">
+            <el-pagination background layout="total, sizes, prev, pager, next, jumper"
+                           :current-page.sync="clearPoolPagination.pageIndex" :page-size="clearPoolPagination.pageSize"
+                           :page-sizes="[10, 20, 30, 50]" :total="filteredClearPools.length"
+                           :disabled="clearPoolLoading || clearPoolSubmitting"
+                           @size-change="handleClearPoolSizeChange"></el-pagination>
+        </div>
+        <div slot="footer" class="clear-pool-footer">
+            <span class="clear-pool-selection">
+                {{ clearPoolSelection.length ? '已勾选 ' + clearPoolSelection.length + ' 个池，确认后直通出库' : '尚未勾选投资池' }}
+            </span>
+            <div class="clear-pool-actions">
+                <el-button size="small" :disabled="clearPoolSubmitting" @click="clearPoolDialogVisible = false">取消</el-button>
+                <el-button size="small" type="danger" :loading="clearPoolSubmitting"
+                           :disabled="clearPoolLoading || !clearPoolSelection.length" @click="submitClearPools">确认清空</el-button>
+            </div>
+        </div>
+    </el-dialog>
+
     <el-dialog :visible.sync="flowDialogVisible" width="760px" custom-class="flow-dialog" :close-on-click-modal="false" :show-close="false">
-        <span slot="title" class="flow-dialog-title"><span class="flow-dialog-title-text">选择调库流程</span><span class="flow-dialog-submit-hint" v-if="validCheckCount">本次提交 {{ usesPagedChecks ? validCheckCount : validManualCheckItems.length }} 项</span></span>
+        <span slot="title" class="flow-dialog-title"><span class="flow-dialog-title-text">选择调库流程</span><span class="flow-dialog-submit-hint" v-if="selectedCheckCount">本次提交 {{ selectedCheckCount }} 项</span></span>
         <el-form v-if="usesPagedChecks" class="check-search flow-check-search" size="small"
                  :disabled="submitting || flowPageLoading" @submit.native.prevent="searchCheckResults(true)">
             <el-input size="small" v-model.trim="flowSearch.checkObjectName" placeholder="调整对象名称" aria-label="调整对象名称" clearable></el-input>
@@ -233,7 +323,8 @@
                 <div class="flow-option-head">
                     <span class="flow-option-name flow-pool-name">{{ row.fundShortName || row.fundCode }}（{{ row.fundCode }}）</span>
                     <el-tag size="mini" :type="row.adjustDirection === 'in' ? 'success' : 'danger'">{{ directionLabel(row.adjustDirection) }}</el-tag>
-                    <span class="flow-placeholder muted">随主项审批</span>
+                    <span v-if="row.sourceDefaultFlowName" class="flow-placeholder">沿用默认流程 {{ row.sourceDefaultFlowName }}</span>
+                    <span v-else class="flow-placeholder muted">随来源主项审批 <strong v-if="row.sourcePrimaryLabel">{{ row.sourcePrimaryLabel }}</strong></span>
                 </div>
                 <div v-if="row.poolName"><span class="flow-target-pool">{{ row.poolName }}</span></div>
             </div>
@@ -246,7 +337,7 @@
                            layout="total, sizes, prev, pager, next, jumper" :disabled="flowPageLoading" @current-change="handleFlowPageChange" @size-change="handleFlowSizeChange">
             </el-pagination>
         </div>
-        <span slot="footer"><el-button size="small" :disabled="submitting" @click="flowDialogVisible = false">取消</el-button><el-button type="primary" size="small" :disabled="!canSubmit" :loading="submitting" @click="confirmFlowSelection">确认</el-button></span>
+        <span slot="footer"><el-button size="small" :disabled="submitting" @click="flowDialogVisible = false">取消</el-button><el-button type="primary" size="small" :disabled="!canSubmit || flowPageLoading" :loading="submitting" @click="confirmFlowSelection">确认</el-button></span>
     </el-dialog>
 </div>
 
@@ -265,11 +356,7 @@
                 loading: false, checking: false, submitting: false, // 串行处理上传、校验与提交
                 form: {
                     direction: 'in',
-                    clearTarget: false,
                     allowLinkMutex: true,
-                    clearFundScore: '',
-                    clearFundInvestmentType: '',
-                    clearNeedRiskLeaderApproval: '',
                     adjustReason: '',
                     adjustAdvice: ''
                 }, // 整批参数
@@ -286,10 +373,45 @@
                     pageSize: 5,
                     total: 0
                 }, // 导入明细分页
+                clearPoolDialogVisible: false, // 是否显示清空弹窗
+                clearPoolLoading: false, // 是否正在加载目标池
+                clearPoolSubmitting: false, // 是否正在确认或提交清空
+                clearPoolRows: [], // 可清空的目标池及在池数量
+                clearPoolSelection: [], // 表格勾选的目标池，翻页时保留
+                clearPoolTree: [], // 筛选弹窗展示的池树
+                clearPoolTreeNodes: {}, // 按池 ID 读取父节点
+                clearPoolTreeVisible: false, // 是否显示池树筛选
+                clearPoolTreeKeyword: '', // 池树搜索词
+                clearPoolSearchIds: [], // 池树中勾选的查询条件
+                clearPoolFilterIds: [], // 点击查询后生效的池 ID
+                clearPoolPagination: { pageIndex: 1, pageSize: 10 }, // 清空弹窗的列表分页
+                standaloneClearFund: { score: '', investmentType: '', leaderApproval: null }, // 清空基金需要填写的资料
                 currentUserId: user.userId, currentUserName: user.userName // 操作人
             }
         },
         computed: {
+            // 树节点作为查询条件，实际清空只读取表格勾选
+            filteredClearPools() {
+                if (!this.clearPoolFilterIds.length) return this.clearPoolRows
+                const ids = new Set(this.clearPoolFilterIds.map(String))
+                return this.clearPoolRows.filter(row => {
+                    let id = row.id
+                    while (id != null) {
+                        if (ids.has(String(id))) return true
+                        const node = this.clearPoolTreeNodes[id]
+                        id = node && node.parentId
+                    }
+                    return false
+                })
+            },
+
+            // 分页只改变列表展示，表格保留已勾选的池
+            pagedClearPools() {
+                const { pageIndex, pageSize } = this.clearPoolPagination
+                const offset = (pageIndex - 1) * pageSize
+                return this.filteredClearPools.slice(offset, offset + pageSize)
+            },
+
             // 顶栏日期。
             currentDateText() {
                 return moment().format('YYYY-MM-DD')
@@ -323,9 +445,13 @@
             validManualCheckItems() {
                 return this.validCheckItems.filter(row => this.isManualItem(row))
             },
-            // 可提交总条数包含主项及其联动、互斥项。
-            validCheckCount() {
-                return this.usesPagedChecks ? this.checkPassedTotal : this.validCheckItems.length
+            // 统计跨页勾选的主项及其配套调整项
+            selectedCheckCount() {
+                return this.usesPagedChecks ? this.pagedSelectedCount : this.validCheckItems.length
+            },
+            // 表头勾选表示整批可调整项均已选中
+            allCheckItemsSelected() {
+                return this.checkPassedTotal > 0 && this.selectedCheckCount === this.checkPassedTotal
             },
             // 每个主项必须选择已有且可选的流程候选。
             allValidRowsHaveFlow() {
@@ -334,7 +460,7 @@
             },
             // 仅校验完成、未提交且流程完备的批次允许提交。
             canSubmit() {
-                return !!this.impId && !this.busy && !!this.task.checkDone && !this.isSubmitted && this.validCheckCount > 0 && this.allValidRowsHaveFlow
+                return !!this.impId && !this.busy && !!this.task.checkDone && !this.isSubmitted && !this.checkPageLoading && this.selectedCheckCount > 0 && this.allValidRowsHaveFlow
             },
             // 禁用提交时提示缺少的前置步骤。
             submitDisabledTip() {
@@ -347,9 +473,10 @@
                 if (!this.task.checkDone) {
                     return '请先点击校验'
                 }
-                if (!this.validCheckCount) {
+                if (!(this.usesPagedChecks ? this.checkPassedTotal : this.validCheckItems.length)) {
                     return '没有可提交的校验结果'
                 }
+                if (!this.selectedCheckCount) return '请先勾选要提交的调库项'
                 if (!this.allValidRowsHaveFlow) {
                     return '请为所有可提交的手工及清空项选择审批流程'
                 }
@@ -370,6 +497,116 @@
             }
         },
         methods: {
+
+            // 读取可清空池的实际成员数和用于筛选的池树
+            async openClearPoolDialog() {
+                this.clearPoolDialogVisible = true
+                this.clearPoolLoading = true
+                this.clearPoolRows = []
+                this.clearPoolSelection = []
+                this.clearPoolTree = []
+                this.clearPoolTreeNodes = {}
+                this.standaloneClearFund = { score: '', investmentType: '', leaderApproval: null }
+                this.resetClearPoolSearch()
+                try {
+                    const [rows, pools] = await Promise.all([
+                        this.apiPost('/api/v1/fundPoolExcelImport/queryClearPoolList', { currentUserId: this.currentUserId }),
+                        this.apiPost('/api/v1/common/queryPoolTreeList', { includeVarietyCodes: ['fund'] })
+                    ])
+                    const nodes = {}
+                    const roots = []
+                    for (const row of pools || []) nodes[row.id] = { ...row, children: [] }
+                    for (const node of Object.values(nodes)) {
+                        const parent = nodes[node.parentId]
+                        if (parent) parent.children.push(node)
+                        else roots.push(node)
+                    }
+                    this.clearPoolRows = rows || []
+                    this.clearPoolTreeNodes = nodes
+                    this.clearPoolTree = roots
+                    await this.$nextTick()
+                    if (this.$refs.clearPoolTable) this.$refs.clearPoolTable.clearSelection()
+                } catch (error) {
+                    this.$message.error({ message: error, duration: 10000, showClose: true })
+                    this.clearPoolDialogVisible = false
+                } finally {
+                    this.clearPoolLoading = false
+                }
+            },
+
+            // 按树节点名称过滤池树
+            filterClearPoolNode(keyword, node) {
+                return !keyword || (node.poolFullName || node.poolName || '').includes(keyword)
+            },
+
+            // 缓存待应用的树筛选条件
+            updateClearPoolFilter(node, { checkedKeys }) {
+                this.clearPoolSearchIds = checkedKeys
+            },
+
+            // 应用条件并返回第一页
+            searchClearPools() {
+                this.clearPoolFilterIds = this.clearPoolSearchIds.slice()
+                this.clearPoolPagination.pageIndex = 1
+                this.clearPoolTreeVisible = false
+            },
+
+            // 清空筛选条件并保留表格勾选
+            resetClearPoolSearch() {
+                this.clearPoolTreeKeyword = ''
+                this.clearPoolSearchIds = []
+                const tree = this.$refs && this.$refs.clearPoolTree
+                if (tree) {
+                    tree.setCheckedKeys([])
+                    tree.filter('')
+                }
+                this.searchClearPools()
+            },
+
+            // 调整每页条数时回到第一页
+            handleClearPoolSizeChange(pageSize) {
+                this.clearPoolPagination = { pageIndex: 1, pageSize }
+            },
+
+            // 显示直接生效的影响，确认后仅提交表格勾选的池
+            async submitClearPools() {
+                const poolIds = this.clearPoolSelection.map(row => row.id)
+                if (!poolIds.length || this.clearPoolSubmitting) return
+                const { score, investmentType, leaderApproval } = this.standaloneClearFund
+                if (!score || !investmentType || leaderApproval == null) {
+                    this.$message.warning('请填写基金评分、基金投资类型和风管领导审批')
+                    return
+                }
+                const payload = {
+                    poolIds,
+                    currentUserId: this.currentUserId,
+                    currentUserName: this.currentUserName,
+                    clearFundScore: score,
+                    clearFundInvestmentType: investmentType,
+                    clearNeedRiskLeaderApproval: leaderApproval
+                }
+                this.clearPoolSubmitting = true
+                try {
+                    try {
+                        const memberCount = this.clearPoolSelection.reduce((total, row) => total + Number(row.memberCount || 0), 0)
+                        await this.$confirm(
+                            '已勾选 ' + poolIds.length + ' 个投资池，当前在池成员 ' + memberCount + ' 条。校验通过后直接出库，联动和互斥同时生效。',
+                            '确认清空目标池',
+                            { type: 'warning', confirmButtonText: '确认清空', cancelButtonText: '取消', closeOnClickModal: false }
+                        )
+                    } catch (error) {
+                        // 取消确认时保留目前的勾选
+                        return
+                    }
+                    const ids = await this.apiPost('/api/v1/fundPoolExcelImport/clearPools', payload)
+                    this.clearPoolDialogVisible = false
+                    this.$message.success(ids.length ? '已生效 ' + ids.length + ' 条调库记录' : '所选池无在池成员')
+                } catch (error) {
+                    this.$message.error({ message: error, duration: 10000, showClose: true })
+                } finally {
+                    this.clearPoolSubmitting = false
+                }
+            },
 
             // 流程 ID 是主键，直接按 ID 建描述索引
             async loadFlowDescriptions() {
@@ -403,30 +640,9 @@
             directionLabel(value) {
                 return value === 'in' ? '调入' : (value === 'out' ? '调出' : value || '')
             },
-            // 调出不允许清空目标池。
-            onDirectionChange(direction) {
-                if (direction === 'out') {
-                    this.form.clearTarget = false
-                }
-            },
-            // 校验上传参数，清空评分不限定范围。
+            // 校验本批导入方向
             validateImportParameters() {
-                if (this.form.direction !== 'in' && this.form.direction !== 'out') {
-                    return '请选择调整方向'
-                }
-                if (this.form.direction !== 'in' || !this.form.clearTarget) {
-                    return ''
-                }
-                if (!this.hasValue(this.form.clearFundScore) || !Number.isFinite(Number(this.form.clearFundScore))) {
-                    return '请输入合法数字的清空评分'
-                }
-                if (!this.investmentTypeOptions.some(item => item.value === this.form.clearFundInvestmentType)) {
-                    return '请选择清空投资类型'
-                }
-                if (this.form.clearNeedRiskLeaderApproval !== 0 && this.form.clearNeedRiskLeaderApproval !== 1) {
-                    return '请选择清空领导审批'
-                }
-                return ''
+                return this.form.direction === 'in' || this.form.direction === 'out' ? '' : '请选择调整方向'
             },
             // 下载后端维护的基金模板。
             async handleDownloadTemplate() {
@@ -497,14 +713,9 @@
                         // 成功取消后清除旧结果，保留本批参数。
                         this.clearTaskDataKeepForm()
                     }
-                    const clearing = this.form.direction === 'in' && this.form.clearTarget
                     const request = {
                         direction: this.form.direction,
-                        clearTarget: clearing,
                         allowLinkMutex: !!this.form.allowLinkMutex,
-                        clearFundScore: clearing ? Number(this.form.clearFundScore) : null,
-                        clearFundInvestmentType: clearing ? this.form.clearFundInvestmentType : null,
-                        clearNeedRiskLeaderApproval: clearing ? this.form.clearNeedRiskLeaderApproval : null,
                         adjustReason: this.form.adjustReason || null,
                         adjustAdvice: this.form.adjustAdvice || null,
                         currentUserId: this.currentUserId,
@@ -567,15 +778,6 @@
                 if (data.advice != null) {
                     this.form.adjustAdvice = data.advice
                 }
-                if (data.clearFundScore != null) {
-                    this.form.clearFundScore = String(data.clearFundScore)
-                }
-                if (data.clearFundInvestmentType != null) {
-                    this.form.clearFundInvestmentType = data.clearFundInvestmentType
-                }
-                if (data.clearNeedRiskLeaderApproval != null) {
-                    this.form.clearNeedRiskLeaderApproval = Number(data.clearNeedRiskLeaderApproval)
-                }
                 if (data.items) {
                     this.tableData = data.items.records || []
                     this.pagination.total = data.items.total || 0
@@ -584,7 +786,7 @@
                 }
                 if (data.checkVersion) this.checkItems = []
                 if (Array.isArray(data.checkItems)) {
-                    // 同步后端校验快照与默认推荐流程。
+                    // 同步后端校验快照与默认推荐流程
                     this.checkItems = this.normalizeCheckItems(data.checkItems)
                 }
             },
@@ -664,6 +866,7 @@
                 if (!this.impId || this.busy || this.isSubmitted) {
                     return
                 }
+                // 1. 清除旧校验结果和勾选状态，防止提交旧版本
                 this.checking = true
                 this.flowDialogVisible = false
                 this.checkItems = []
@@ -673,6 +876,7 @@
                 }
                 this.$set(this.task, 'checkDone', false)
                 try {
+                    // 2. 请求服务端重新校验整批导入数据
                     const data = await this.apiPost('/api/v1/fundPoolExcelImport/checkImport', {
                         impId: this.impId,
                         pagedCheckResults: true,
@@ -683,12 +887,16 @@
                     })
                     this.filterChkRslt = ''
                     this.pagination.pageIndex = 1
-                    // 采用后端本次校验快照。
+                    // 3. 采用新校验版本并读取第一页结果
                     this.applyTask(data)
                     this.activeResultTab = 'check'
                     if (this.usesPagedChecks) await this.loadCheckResults()
                     if (String(data && data.chkRslt) === '1') {
-                        this.$message.success('校验全部通过')
+                        if (data.hasAdjustTips) {
+                            this.$message.warning(data.chkDscr || '全部可调整，存在调整提示')
+                        } else {
+                            this.$message.success('校验全部通过')
+                        }
                     } else {
                         this.$message.warning((data && data.chkDscr) || '存在校验失败项')
                     }
@@ -698,25 +906,35 @@
                     this.checking = false
                 }
             },
-            // 打开所有通过主项的流程确认弹窗。
+            // 全选或取消整批可调整项，保留已经改选的流程
+            setAllCheckItemsSelected(selected) {
+                this.checkSelectAll = selected
+                this.checkSelectionIds = new Set()
+            },
+            // 打开已选调库项的流程确认弹窗
             openSubmitDialog() {
                 if (this.canSubmit) {
                     this.flowDialogVisible = true
-                    if (this.usesPagedChecks) return this.handleFlowPageChange(1)
+                    if (this.usesPagedChecks) {
+                        this.flowPageRows = []
+                        return this.resetCheckSearch(true)
+                    }
                 }
             },
-            // 提交已有校验快照及其候选流程，不修改业务字段。
+            // 提交已有校验快照及其候选流程，不修改业务字段
             async confirmFlowSelection() {
-                if (!this.canSubmit) {
+                if (!this.canSubmit || this.flowPageLoading) {
                     return
                 }
+                // 1. 整理当前版本的勾选范围及流程改选
                 const checkItems = this.usesPagedChecks ? [] : this.validCheckItems.map(row => {
                     const item = Object.assign({}, row)
                     delete item.selectedFlowOptionKey
+                    delete item.adjustmentHints
                     delete item.groupColorIndex
                     delete item.flowOptions
                     if (this.isManualItem(row)) {
-                        // 仅从校验快照中已有且可选的流程候选写入三字段。
+                        // 从本行可选流程中取 ID、流程键和类型
                         const option = this.selectedRowFlowOption(row)
                         item.selectedFlowId = option.flowId
                         item.selectedFlowKey = option.flowKey
@@ -724,10 +942,10 @@
                     }
                     return item
                 })
-                const submittedCount = this.validCheckCount
+                const submittedCount = this.selectedCheckCount
                 this.submitting = true
-                this.flowDialogVisible = false
                 try {
+                    // 2. 提交选中项，复核失败时保留弹窗及勾选
                     const data = await this.apiPost('/api/v1/fundPoolExcelImport/submitImport', Object.assign({
                         impId: this.impId,
                         adjustReason: this.form.adjustReason,
@@ -735,7 +953,8 @@
                         currentUserId: this.currentUserId,
                         currentUserName: this.currentUserName,
                     }, this.usesPagedChecks ? this.pagedSelectionRequest() : { checkItems }))
-                    // 保存状态采用服务端响应，防止重复提交。
+                    this.flowDialogVisible = false
+                    // 3. 用服务端保存状态更新结果页，防止重复提交
                     this.applyTask(data)
                     if (this.usesPagedChecks) await this.loadCheckResults()
                     const count = data && Array.isArray(data.logIds) ? data.logIds.length : submittedCount
@@ -760,11 +979,7 @@
                     }
                     // 仅成功取消或已提交后清除页面数据。
                     this.clearTaskDataKeepForm()
-                    this.form.clearTarget = false
                     this.form.allowLinkMutex = true
-                    this.form.clearFundScore = ''
-                    this.form.clearFundInvestmentType = ''
-                    this.form.clearNeedRiskLeaderApproval = ''
                 } catch (e) {
                     // 取消失败时不丢失批次
                     this.$message.error({ message: e, duration: 10000, showClose: true })
@@ -780,7 +995,7 @@
             sourceKey(row) {
                 return row.fundCode + '_' + (row.sourceItemId != null ? row.sourceItemId : row.adjustGroupKey || row.rowNo || row.targetPoolId)
             },
-            // 格式化流程候选与默认推荐选项。
+            // 整理调整提示和流程候选，优先保留已选流程
             normalizeCheckItems(list) {
                 const groupIndexes = new Map()
                 return list.map((row, rowIndex) => {
@@ -797,6 +1012,8 @@
                         groupIndexes.set(group, groupIndexes.size % 5)
                     }
                     const next = Object.assign({}, row, {
+                        adjustmentHints: row.canAdjust
+                            ? Array.from(new Set((row.failReasons || []).concat(row.warnings || []))) : [],
                         flowOptions: options,
                         selectedFlowOptionKey: selected ? selected.optionKey : '',
                         groupColorIndex: groupIndexes.get(group)
@@ -823,16 +1040,18 @@
             resolveFlowDisplayName(option) {
                 return option.flowName || (this.flowTypeLabel(option.flowType) + '流程')
             },
-            // 流程类型复用基金单笔字典。
+            // 审批流程标签沿用证券池 Excel 导入的显示方式
             flowTypeLabel(type) {
                 return {
                     whitelistInbound: '白名单',
                     simpleInbound: '简易',
-                    normalInbound: '默认调入',
+                    normalInbound: '标准调入',
                     specialInbound: '特殊审批',
                     upgradeInbound: '上调',
                     downgradeInbound: '下调',
-                    normalOutbound: '调出'
+                    normalOutbound: '标准调出',
+                    batchInbound: '批量调入',
+                    batchOutbound: '批量调出'
                 }[type] || '一般'
             },
             // 流程类型样式复用基金单笔。
@@ -844,11 +1063,14 @@
                     specialInbound: 'special',
                     upgradeInbound: 'upgrade',
                     downgradeInbound: 'downgrade',
-                    normalOutbound: 'outbound'
+                    normalOutbound: 'outbound',
+                    batchInbound: 'batch',
+                    batchOutbound: 'batch'
                 }[type] || 'normal'
             },
             // 流程卡片标签颜色复用基金单笔。
             getFlowOptionTagType(option) {
+                if (option.flowType === 'batchInbound' || option.flowType === 'batchOutbound') return ''
                 return option.flowType === 'whitelistInbound' || option.flowType === 'simpleInbound' ? 'success' : (option.flowType === 'specialInbound' || option.flowType === 'downgradeInbound' ? 'warning' : 'info')
             },
             // 流程弹窗行类名与证券导入一致。
