@@ -16,14 +16,13 @@ function harness() {
         RrsAuth: { getCurrentUser: () => ({ userId: '1', userName: '测试用户' }) }
     };
     const context = vm.createContext({ Vue: function(config) { options = config; }, window, URLSearchParams });
-    vm.runInContext(fs.readFileSync(path.join(__dirname, '../js/excel-import-check-pagination.js'), 'utf8'), context);
     for (const match of html.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/g)) {
         if (match[1].trim()) vm.runInContext(match[1], context);
     }
-    const mixin = options.mixins[0];
-    const page = { ...mixin.data(), ...options.data(), $options: options, $nextTick() {}, $set(object, key, value) { object[key] = value; } };
-    Object.entries({ ...mixin.methods, ...options.methods }).forEach(([key, method]) => { page[key] = method.bind(page); });
-    Object.entries({ ...mixin.computed, ...options.computed }).forEach(([key, method]) => {
+    const page = { $options: options, $nextTick() {}, $set(object, key, value) { object[key] = value; } };
+    Object.entries(options.methods).forEach(([key, method]) => { page[key] = method.bind(page); });
+    Object.assign(page, options.data.call(page));
+    Object.entries(options.computed).forEach(([key, method]) => {
         Object.defineProperty(page, key, { get: method.bind(page) });
     });
     page.$message = { success() {}, warning(message) { assert.fail(message); } };
@@ -71,6 +70,36 @@ test('只勾选两个关联市场时，确认弹窗展示默认流程并只提�
     page.apiPost = async (url, request) => { submitted = request.checkItems; return { ...task, saveRslt: '1' }; };
     await page.confirmFlowSelection();
     assert.deepEqual(Array.from(submitted, row => row.securityCode), ['A.SH', 'A.SZ']);
+});
+
+test('CRMW 确认页用跨页勾选范围查询并显示配套项来源', async () => {
+    const page = harness();
+    const main = { ...manual(), checkResultId: '101' };
+    const companion = {
+        ...main, checkResultId: '102', securityCode: 'A.SH', itemTag: 'related', flowOptions: [],
+        sourceCheckPrimary: { ...main, crmwName: '测试凭证', securityName: '标的证券', selected: false }
+    };
+    const calls = [];
+    page.applyTask({ impId: 'CRMW_PAGED', checkDone: true, saveRslt: '0', checkVersion: 'V1', checkPassCount: 2 });
+    page.apiPost = async (url, body) => {
+        calls.push({ url, body });
+        return { records: body.flowConfirmation || body.pageIndex === 2 ? [companion] : [main], total: 1 };
+    };
+
+    await page.loadCheckResults();
+    page.setCheckItemSelected(page.checkItems[0], false);
+    await page.handleCheckPageChange(2);
+    await page.openSubmitDialog();
+
+    const query = calls.find(call => call.body.flowConfirmation);
+    assert.equal(query.url, '/api/v1/crmwPoolExcelImport/queryCheckPage');
+    assert.equal(query.body.checkVersion, 'V1');
+    assert.equal(query.body.selectAllResults, true);
+    assert.deepEqual(Array.from(query.body.selectionResultIds), ['101']);
+    const [group] = page.selectedCompanionFlowGroups;
+    assert.equal(group.primaryLabel, '测试凭证（C.IB） / 标的证券（108008901.IB）');
+    assert.equal(group.flow.flowId, 107);
+    assert.equal(group.rows[0].securityCode, 'A.SH');
 });
 
 test('两张表优先展示组合标识和业务操作列', () => {
