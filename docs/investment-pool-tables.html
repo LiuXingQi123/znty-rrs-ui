@@ -2,539 +2,226 @@
 <html lang="zh-CN">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width,initial-scale=1">
-    <title>投资池维护｜表与业务逻辑</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>投资池维护｜配置、关系、权限与边界速查</title>
     <style>
         body.docs-page-investment-pool-tables {
-            --primary: #2743A4;
-            --primary-light: #E9ECF6;
             --bg: #f4f7fb;
-            --panel: #ffffff;
+            --surface: #ffffff;
+            --surface-soft: #f8fafc;
             --text: #1f2937;
-            --regular: #475467;
             --muted: #64748b;
             --line: #dbe4ef;
-            --success: #15803d;
-            --success-bg: #eaf8ef;
-            --warn: #b45309;
-            --warn-bg: #fff4df;
-            --danger: #b42318;
-            --danger-bg: #fff0ee;
-            --shadow: 0 12px 32px rgba(31, 42, 68, 0.08)
+            --line-soft: #e8eef6;
+            --primary: #2743a4;
+            --primary-dark: #1f3683;
+            --primary-soft: #e9ecf6;
+            --green: #15803d;
+            --green-soft: #eaf8ef;
+            --orange: #b45309;
+            --orange-soft: #fff4df;
+            --red: #b42318;
+            --red-soft: #fff0ee;
+            --gray: #475467;
+            --gray-soft: #f1f5f9;
+            --shadow: 0 10px 28px rgba(31, 42, 68, 0.06);
         }
-
-        body.docs-page-investment-pool-tables, body.docs-page-investment-pool-tables * {
-            box-sizing: border-box
-        }
-
-        html {
-            scroll-behavior: smooth
-        }
-
+        body.docs-page-investment-pool-tables,
+        body.docs-page-investment-pool-tables * { box-sizing: border-box; }
+        html { scroll-behavior: smooth; }
         body.docs-page-investment-pool-tables {
-            margin: 0;
-            background: var(--bg);
-            color: var(--text);
-            font: 14px/1.65 "Microsoft YaHei", "PingFang SC", Arial, sans-serif
+            margin: 0; color: var(--text); background: var(--bg);
+            font-family: "PingFang SC", "Microsoft YaHei", Arial, sans-serif;
+            font-size: 13.5px; line-height: 1.65;
         }
-
-        .docs-page-investment-pool-tables .wrap {
-            width: min(1760px, calc(100% - 32px));
-            margin: 0 auto
+        .docs-page-investment-pool-tables .hero { color: #fff; background: linear-gradient(125deg, #1f3683 0%, #2743a4 58%, #4d6ca0 100%); }
+        .docs-page-investment-pool-tables .hero-inner,
+        .docs-page-investment-pool-tables .page { width: min(1760px, calc(100% - 32px)); margin: 0 auto; }
+        .docs-page-investment-pool-tables .hero-inner { padding: 24px 0 22px; }
+        .docs-page-investment-pool-tables .eyebrow { margin: 0 0 4px; font-size: 12px; font-weight: 700; letter-spacing: 0.12em; opacity: 0.82; }
+        .docs-page-investment-pool-tables h1 { margin: 0; font-size: clamp(24px, 2.6vw, 32px); line-height: 1.25; }
+        .docs-page-investment-pool-tables .hero-description { max-width: 1020px; margin: 8px 0 0; color: rgba(255, 255, 255, 0.88); font-size: 13.5px; }
+        .docs-page-investment-pool-tables .summary-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; max-width: 1040px; margin-top: 14px; }
+        .docs-page-investment-pool-tables .summary-item { padding: 9px 13px; border: 1px solid rgba(255, 255, 255, 0.22); border-radius: 10px; background: rgba(255, 255, 255, 0.1); backdrop-filter: blur(6px); }
+        .docs-page-investment-pool-tables .summary-label { display: block; font-size: 11.5px; opacity: 0.82; }
+        .docs-page-investment-pool-tables .summary-value { display: block; margin-top: 2px; font-size: 13.5px; font-weight: 700; }
+        .docs-page-investment-pool-tables .page { padding: 20px 0 48px; }
+        .docs-page-investment-pool-tables .quick-nav {
+            position: sticky; top: 8px; z-index: 20; display: flex; flex-wrap: nowrap; gap: 6px;
+            margin-bottom: 18px; padding: 8px 10px; overflow-x: auto; border: 1px solid var(--line);
+            border-radius: 12px; background: rgba(255, 255, 255, 0.96); box-shadow: 0 6px 18px rgba(31, 42, 68, 0.07);
         }
-
-        .docs-page-investment-pool-tables header {
-            padding: 28px 0 24px;
-            color: #fff;
-            background: linear-gradient(125deg, #1F3683 0%, #2743A4 58%, #4D6CA0 100%);
-            border: 0
-        }
-
-        .docs-page-investment-pool-tables .kicker {
-            margin: 0 0 4px;
-            color: #fff;
-            font-size: 12px;
-            font-weight: 700;
-            letter-spacing: .14em;
-            opacity: .82
-        }
-
-        .docs-page-investment-pool-tables h1 {
-            margin: 0;
-            font-size: clamp(26px, 3vw, 36px);
-            line-height: 1.25
-        }
-
-        .docs-page-investment-pool-tables header p.desc {
-            max-width: 900px;
-            margin: 8px 0 0;
-            color: rgba(255, 255, 255, .86);
-            font-size: 14px
-        }
-
-        .docs-page-investment-pool-tables .stats {
-            display: grid;
-            grid-template-columns: repeat(3, minmax(0, 1fr));
-            gap: 10px;
-            max-width: 760px;
-            margin-top: 16px
-        }
-
-        .docs-page-investment-pool-tables .stat {
-            padding: 10px 14px;
-            color: #fff;
-            border: 1px solid rgba(255, 255, 255, .22);
-            border-radius: 12px;
-            background: rgba(255, 255, 255, .1);
-            font-weight: 700;
-            backdrop-filter: blur(8px)
-        }
-
-        .docs-page-investment-pool-tables main {
-            padding: 28px 0 56px
-        }
-
-        .docs-page-investment-pool-tables .nav {
-            position: sticky;
-            top: 10px;
-            z-index: 10;
-            display: flex;
-            gap: 8px;
-            margin-bottom: 24px;
-            padding: 10px;
-            overflow-x: auto;
-            background: rgba(255, 255, 255, .94);
-            border: 1px solid var(--line);
-            border-radius: 12px;
-            box-shadow: 0 6px 18px rgba(31, 42, 68, .07)
-        }
-
-        .docs-page-investment-pool-tables .nav a {
-            flex: none;
-            padding: 7px 12px;
-            color: #344054;
-            text-decoration: none;
-            border-radius: 8px
-        }
-
-        .docs-page-investment-pool-tables .nav a:hover {
-            color: var(--primary);
-            background: var(--primary-light)
-        }
-
-        .docs-page-investment-pool-tables .panel {
-            margin-bottom: 24px;
-            padding: 26px;
-            background: var(--panel);
-            border: 1px solid var(--line);
-            border-radius: 16px;
-            box-shadow: var(--shadow);
-            scroll-margin-top: 78px
-        }
-
-        .docs-page-investment-pool-tables h2 {
-            margin: 0 0 6px;
-            font-size: 22px
-        }
-
-        .docs-page-investment-pool-tables .sub {
-            margin: 0 0 20px;
-            color: var(--muted);
-            font-size: 14px
-        }
-
-        .docs-page-investment-pool-tables .flow {
-            display: grid;
-            grid-template-columns: repeat(5, minmax(0, 1fr));
-            gap: 30px
-        }
-
-        .docs-page-investment-pool-tables .step {
-            min-height: 150px;
-            padding: 18px;
-            border: 1px solid var(--line);
-            border-top: 4px solid var(--primary);
-            border-radius: 12px;
-            background: #f8fafc
-        }
-
-        .docs-page-investment-pool-tables .step b {
-            display: block;
-            margin-bottom: 8px;
-            color: var(--primary);
-            font-size: 15px
-        }
-
-        .docs-page-investment-pool-tables .step span {
-            color: var(--regular)
-        }
-
-        .docs-page-investment-pool-tables .logic {
-            display: grid;
-            grid-template-columns: repeat(2, minmax(0, 1fr));
-            gap: 16px
-        }
-
-        .docs-page-investment-pool-tables .card {
-            padding: 18px;
-            border: 1px solid var(--line);
-            border-radius: 12px;
-            background: #f8fafc
-        }
-
-        .docs-page-investment-pool-tables .card h3 {
-            margin: 0 0 10px;
-            color: #123d83;
-            font-size: 16px
-        }
-
-        .docs-page-investment-pool-tables .card ul,.docs-page-investment-pool-tables .card ol {
-            margin: 0;
-            padding-left: 20px
-        }
-
-        .docs-page-investment-pool-tables .card li + li {
-            margin-top: 6px
-        }
-
-        .docs-page-investment-pool-tables .api {
-            display: inline-block;
-            margin: 0 0 16px;
-            padding: 5px 9px;
-            color: #0f4cba;
-            background: var(--primary-light);
-            border: 1px solid #c7d7f5;
-            border-radius: 4px;
-            font: 13px Consolas, monospace
-        }
-
-        .docs-page-investment-pool-tables .table-wrap {
-            overflow-x: auto;
-            border: 1px solid var(--line);
-            border-radius: 12px
-        }
-
-        .docs-page-investment-pool-tables table {
-            width: 100%;
-            min-width: 960px;
-            border-collapse: collapse
-        }
-
-        .docs-page-investment-pool-tables th,.docs-page-investment-pool-tables td {
-            padding: 13px 14px;
-            border-bottom: 1px solid var(--line);
-            text-align: left;
-            vertical-align: top
-        }
-
-        .docs-page-investment-pool-tables th {
-            background: #f1f5f9;
-            color: var(--regular);
-            font-size: 13px;
-            white-space: nowrap
-        }
-
-        .docs-page-investment-pool-tables tr:last-child td {
-            border-bottom: 0
-        }
-
-        .docs-page-investment-pool-tables tbody tr:hover {
-            background: #f8fbff
-        }
-
-        .docs-page-investment-pool-tables code,.docs-page-investment-pool-tables .name {
-            font-family: Consolas, monospace
-        }
-
-        .docs-page-investment-pool-tables .name {
-            color: #183A83;
-            font-weight: 700
-        }
-
-        .docs-page-investment-pool-tables .tag {
-            display: inline-block;
-            margin: 1px 3px 1px 0;
-            padding: 2px 8px;
-            border-radius: 999px;
-            font-size: 12px;
-            font-weight: 700;
-            white-space: nowrap
-        }
-
-        .docs-page-investment-pool-tables .r {
-            color: var(--primary);
-            background: var(--primary-light)
-        }
-
-        .docs-page-investment-pool-tables .w {
-            color: var(--success);
-            background: var(--success-bg)
-        }
-
-        .docs-page-investment-pool-tables .u {
-            color: var(--warn);
-            background: var(--warn-bg)
-        }
-
-        .docs-page-investment-pool-tables .d {
-            color: var(--danger);
-            background: var(--danger-bg)
-        }
-
-        .docs-page-investment-pool-tables .note {
-            margin-top: 18px;
-            padding: 14px 16px;
-            color: #5c4508;
-            border: 1px solid #f1d58b;
-            border-left: 4px solid #d1a777;
-            border-radius: 8px;
-            background: #fff9e8
-        }
-
-        .docs-page-investment-pool-tables .notes {
-            margin: 0;
-            padding-left: 20px
-        }
-
-        .docs-page-investment-pool-tables .notes li + li {
-            margin-top: 5px
-        }
-
-        .docs-page-investment-pool-tables .back {
-            color: var(--primary);
-            text-decoration: none
-        }
-
-        .docs-page-investment-pool-tables footer {
-            padding: 0 0 28px;
-            color: var(--muted);
-            text-align: center
-        }
-
-        @media (max-width: 1050px) {
-            .docs-page-investment-pool-tables .stats {
-                grid-template-columns: repeat(2, minmax(0, 1fr))
-            }
-
-            .docs-page-investment-pool-tables .flow,.docs-page-investment-pool-tables .logic {
-                grid-template-columns: 1fr
-            }
-
-            .docs-page-investment-pool-tables .step {
-                min-height: 0
-            }
-        }
-
+        .docs-page-investment-pool-tables .quick-nav a { flex: 0 0 auto; padding: 6px 11px; color: #344054; border-radius: 8px; font-size: 13px; font-weight: 500; text-decoration: none; white-space: nowrap; }
+        .docs-page-investment-pool-tables .quick-nav a:hover { color: var(--primary); background: var(--primary-soft); }
+        .docs-page-investment-pool-tables .quick-nav a.nav-key { color: var(--primary); font-weight: 700; }
+        .docs-page-investment-pool-tables .section { margin-top: 20px; padding: 22px 24px; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); box-shadow: var(--shadow); scroll-margin-top: 68px; }
+        .docs-page-investment-pool-tables .section:first-of-type { margin-top: 0; }
+        .docs-page-investment-pool-tables .section-title { margin: 0 0 4px; color: var(--text); font-size: 19px; font-weight: 700; line-height: 1.35; }
+        .docs-page-investment-pool-tables .section-subtitle { margin: 0 0 14px; color: var(--muted); font-size: 13px; }
+        .docs-page-investment-pool-tables .table-wrap { overflow-x: auto; border: 1px solid var(--line); border-radius: 10px; background: #fff; }
+        .docs-page-investment-pool-tables table { width: 100%; border-collapse: collapse; font-size: 13px; line-height: 1.65; }
+        .docs-page-investment-pool-tables th,
+        .docs-page-investment-pool-tables td { padding: 10px 12px; border-bottom: 1px solid var(--line-soft); text-align: left; vertical-align: top; }
+        .docs-page-investment-pool-tables th { color: #242933; background: #f7f8fa; font-weight: 600; white-space: nowrap; }
+        .docs-page-investment-pool-tables tbody tr:last-child td { border-bottom: 0; }
+        .docs-page-investment-pool-tables tbody tr:hover { background: #f8fbff; }
+        .docs-page-investment-pool-tables code { padding: 1px 5px; color: #0f4cba; border-radius: 4px; background: var(--primary-soft); font-family: Consolas, "SFMono-Regular", monospace; font-size: 12px; word-break: break-word; }
+        .docs-page-investment-pool-tables .loc { display: inline-block; margin-top: 3px; color: var(--muted); font-family: Consolas, "SFMono-Regular", monospace; font-size: 11.5px; word-break: break-all; }
+        .docs-page-investment-pool-tables .badge { display: inline-block; margin: 1px 4px 1px 0; padding: 1px 7px; border-radius: 999px; font-size: 11.5px; font-weight: 700; white-space: nowrap; }
+        .docs-page-investment-pool-tables .b-block { color: var(--red); background: var(--red-soft); }
+        .docs-page-investment-pool-tables .b-warn { color: var(--orange); background: var(--orange-soft); }
+        .docs-page-investment-pool-tables .b-info { color: var(--primary); background: var(--primary-soft); }
+        .docs-page-investment-pool-tables .b-off { color: var(--gray); background: var(--gray-soft); }
+        .docs-page-investment-pool-tables .note-warn { margin-top: 12px; padding: 11px 14px; color: #5c4508; border: 1px solid #f1d58b; border-left: 4px solid #d97706; border-radius: 8px; background: #fff9e8; font-size: 13px; }
+        .docs-page-investment-pool-tables .note-warn ul { margin: 5px 0 0; padding-left: 18px; }
+        .docs-page-investment-pool-tables details.fold-box { margin-top: 14px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface-soft); }
+        .docs-page-investment-pool-tables details.fold-box summary { padding: 11px 14px; color: var(--primary-dark); font-size: 13.5px; font-weight: 700; cursor: pointer; user-select: none; }
+        .docs-page-investment-pool-tables details.fold-box .fold-body { padding: 0 14px 14px; }
+        .docs-page-investment-pool-tables footer { padding: 10px 0 24px; color: var(--muted); font-size: 12.5px; text-align: center; }
+        @media (max-width: 1100px) { .docs-page-investment-pool-tables .summary-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
         @media (max-width: 680px) {
-            .docs-page-investment-pool-tables .wrap {
-                width: calc(100% - 24px)
-            }
-
-            .docs-page-investment-pool-tables header {
-                padding: 24px 0 20px
-            }
-
-            .docs-page-investment-pool-tables .stats {
-                grid-template-columns: 1fr
-            }
-
-            .docs-page-investment-pool-tables .panel {
-                padding: 19px;
-                border-radius: 12px
-            }
+            .docs-page-investment-pool-tables .hero-inner, .docs-page-investment-pool-tables .page { width: min(100% - 20px, 1760px); }
+            .docs-page-investment-pool-tables .section { padding: 16px; }
+            .docs-page-investment-pool-tables .summary-grid { grid-template-columns: 1fr; }
         }
-
         @media print {
-            .docs-page-investment-pool-tables .nav {
-                display: none
-            }
-
-            .docs-page-investment-pool-tables .panel {
-                break-inside: avoid
-            }
+            body.docs-page-investment-pool-tables { background: #fff; }
+            .docs-page-investment-pool-tables .quick-nav { display: none; }
+            .docs-page-investment-pool-tables .section { box-shadow: none; break-inside: avoid; }
         }
     </style>
 </head>
 <body class="docs-page docs-page-investment-pool-tables">
-<header>
-    <div class="wrap"><p class="kicker">ZNTY RRS · MODULE DATA MAP</p>
-        <h1>投资池维护</h1>
-        <p class="desc">维护投资池树、基础配置、审批流程快照、池间关系、自动规则和人员权限，并为所有调库模块提供业务边界。锁池与调入冻结期可维护并被运行时消费；开放日开关 / 行业 / 基金评分字段仍隐藏；删除不做调库引用检查。</p>
-        <div class="stats"><span class="stat">12 项表/表组</span><span class="stat">12 个主要接口</span><span
-                class="stat">依据当前代码实现</span></div>
-    </div>
-</header>
-<main class="wrap">
-    <nav class="nav"><a href="#overview">流程总览</a><a href="#logic-1">池树、详情与基础配置</a><a href="#logic-2">关系、规则、权限与删除</a><a
-            href="#tables">涉及表</a><a href="#notes">规则说明</a><a href="module-tables-index.html">文档目录</a></nav>
-    <section class="panel" id="overview"><h2>业务流程总览</h2>
-        <p class="sub">从页面操作到数据库读写的主要路径。</p>
-        <div class="flow">
-            <div class="step"><b>1. 加载池树</b><span>查询未删除投资池和启用流程。</span></div>
-            <div class="step"><b>2. 查看详情</b><span>加载基础配置、关系、自动规则和权限。</span></div>
-            <div class="step"><b>3. 新增/编辑</b><span>新增顶级或子池，或保存基础配置。</span></div>
-            <div class="step"><b>4. 关系与权限</b><span>全量替换池关系、自动规则和权限。</span></div>
-            <div class="step"><b>5. 删除节点</b><span>递归逻辑删除节点、后代及关联配置并记事件。</span></div>
+    <header class="hero">
+        <div class="hero-inner">
+            <p class="eyebrow">ZNTY RRS · RRS 配置 · 投资池核心配置手册</p>
+            <h1>投资池维护｜基础配置、9 类关系、权限与未开放边界速查</h1>
+            <p class="hero-description">维护投资池树结构、6 类审批流程绑定、9 类池间关系、定时任务自动规则绑定（<code>ip_pool_auto_rule</code> → <code>sys_scheduled_task</code>）及 3 类角色/用户权限；4 张主配置表全量写 <code>*_evt</code> 审计流水。</p>
+            <div class="summary-grid">
+                <div class="summary-item"><span class="summary-label">核心页面 / 服务</span><span class="summary-value">investment_pool.html · InvestmentPoolService</span></div>
+                <div class="summary-item"><span class="summary-label">四大配置维度</span><span class="summary-value">基础+6流程 · 9类关系 · 定时任务绑定 · 3类权限</span></div>
+                <div class="summary-item"><span class="summary-label">核心未开放边界</span><span class="summary-value">无池启停 · open_day_adjust 仅库表改 · 删池不检在途</span></div>
+                <div class="summary-item"><span class="summary-label">接口 / 涉及表</span><span class="summary-value">12 专有接口 · 4主+4审计+5关联只读表</span></div>
+            </div>
         </div>
-    </section>
-    <section class="panel" id="logic-1"><h2>池树、详情与基础配置</h2>
-        <p class="sub">主表维护树结构和六组审批流程快照（标准调入/调出、简易调入/调出、批量调入/调出）。</p><p class="sub">六组审批流程下拉的已选值支持悬停查看流程描述：页面从 <code>queryFlowOptionList</code> 已返回的 <code>description</code> 取值，选项行同时展示流程名与描述。</p><span class="api">POST /api/v1/investmentPool/queryPoolList · queryPoolDetail · editPoolConfig · addRootPool · addChildPool · queryFlowOptionList · addSeedPoolList</span>
-        <div class="logic">
-            <article class="card"><h3>查询与详情</h3>
-                <ul>
-                    <li>树查询读取全部未删除池并按外部/内部排序；左侧「投资池树」默认全部收起，搜索时仍按过滤结果展开匹配节点。</li>
-                    <li>详情附加九类池关系、自动调入/调出规则和三类权限。</li>
-                    <li>流程下拉来自 active 的 <code>wf_flow_definition</code>。股票/股票产品树默认绑 <code>stock:*</code> 一般/快速/批量入出库，基金树绑 <code>fund:*</code>，与债券流程分开。</li>
-                </ul>
-            </article>
-            <article class="card"><h3>新增与编辑</h3>
-                <ul>
-                    <li>顶级池可复制模板；子池强制继承父池类型并可复制模板/父配置。</li>
-                    <li>新增/编辑须填写 <code>pool_code</code>（可创建下拉，选项前端写死：左侧编码右侧名称，如 <code>credit_bond_root</code>/信用债大库；也可手输；未删除范围内唯一）。</li>
-                    <li><code>pool_type</code> 可编辑（非空，仅更新当前节点，不级联子树）；风险池四元 <code>forbidden/observe/blacklist/restricted</code>。</li>
-                    <li>基础编辑更新名称、<code>pool_code</code>、容量、排序、<code>lock_flag</code>（锁定不可调入出）、<code>frozen_period_in</code>（入池后 N 天不可调出）及六组 flow 快照等。</li>
-                    <li>投资市场选项通过 <code>POST /api/v1/common/queryMarketCodeList</code>（入参 <code>{}</code>）读取，与同券关联筛选及保存校验共用后端 <code>MarketCode</code>，前端仅映射名称，不维护第二份可选市场范围。</li>
-                    <li>投资市场保存前由后端逐项校验，支持 <code>SSE/SZSE/NIB/BSE/COMPANY/OTC/HKEX/QDII/JWCW/UNKNOWN/OTHER</code> 共 11 个编码。非法编码、大小写或空格不一致、空字符串及 null 元素会阻断保存并提示数组下标和原值；未传列表或空列表仍保存为 <code>[]</code>。</li>
-                    <li>银行间统一使用 <code>NIB</code>，与证券主档 <code>market</code> 及临时代码登记市场一致；<code>CIBM</code>、<code>IB</code> 不是合法市场编码。证券代码的 <code>.IB</code> 后缀不变，恒生导出对应数字编码 <code>4</code>。存量池配置中的 <code>CIBM</code> 需改为 <code>NIB</code>，代码更新不会自动迁移现有数据库。</li>
-                    <li><strong>维护接口未开放</strong>：<code>openDayAdjust</code> / <code>industryCode</code> / <code>fundRateLimit</code> 仅 BO/库表有字段，<code>InvestmentPoolReq</code> 与维护页不可写（开放日开关须库表/脚本；行业与基金评分配置同理）。</li>
-                    <li>新增、修改均写 <code>ip_investment_pool_evt</code>。</li>
-                </ul>
-            </article>
-        </div>
-    </section>
-    <section class="panel" id="logic-2"><h2>关系、规则、权限与删除</h2>
-        <p class="sub">配置保存采用先记录删除事件、逻辑删除旧数据、再新增新数据的全量替换方式。</p><span class="api">POST /api/v1/investmentPool/editPoolRelation · editPoolPermission · deletePoolNode</span>
-        <div class="logic">
-            <article class="card"><h3>关系与自动规则</h3>
-                <ul>
-                    <li>关系覆盖 source、限制、联动、互斥和弹性禁投。</li>
-                    <li>自动规则保存定时任务主键 <code>rule_id</code>、<code>task_code</code> 与任务名称快照。</li>
-                    <li>页面选择器读取全部定时任务 <code>/api/v1/scheduledTask/queryTaskList</code>，表格只展示任务名称、任务说明。</li>
-                    <li>自动调库任务扫描池 = 扩展参数 <code>poolIds</code> ∪ 本池绑定了该任务的配置。</li>
-                </ul>
-            </article>
-            <article class="card"><h3>权限与递归删除</h3>
-                <ul>
-                    <li>权限支持 viewable、adjustable、excel_importable，处理人可为用户或角色。</li>
-                    <li>删除节点递归收集全部后代，并清理其关系、被引用关系、规则和权限。</li>
-                    <li>所有删除为逻辑删除，同时写对应事件表。</li>
-                    <li><strong>不检查</strong>在途 <code>ip_adjust_log</code> / 当前 <code>ip_pool_status</code>（及 CRMW 状态表）是否仍引用被删 poolId，直接软删（P0 缺口）。</li>
-                </ul>
-            </article>
-        </div>
-    </section>
-    <section class="panel" id="tables"><h2>涉及表、用途与触发场景</h2>
-        <p class="sub">读写口径包含页面初始化、主业务接口及其正常后续流程。</p>
-        <div class="table-wrap">
-            <table>
-                <thead>
-                <tr>
-                    <th>表名</th>
-                    <th>用途</th>
-                    <th>读写</th>
-                    <th>触发场景</th>
-                </tr>
-                </thead>
-                <tbody>
-                <tr>
-                    <td><span class="name">ip_investment_pool</span></td>
-                    <td>投资池树和基础/流程配置主表</td>
-                    <td><span class='tag r'>查询</span> <span class='tag w'>新增</span> <span
-                            class='tag u'>更新/逻辑删除</span></td>
-                    <td>树、详情、新增、编辑、删除</td>
-                </tr>
-                <tr>
-                    <td><span class="name">ip_investment_pool_evt</span></td>
-                    <td>投资池变更事件</td>
-                    <td><span class='tag w'>新增</span></td>
-                    <td>新增、修改、删除审计</td>
-                </tr>
-                <tr>
-                    <td><span class="name">ip_pool_relation</span></td>
-                    <td>来源、限制、联动、互斥关系</td>
-                    <td><span class='tag r'>查询</span> <span class='tag w'>新增</span> <span
-                            class='tag u'>逻辑删除</span></td>
-                    <td>详情、全量替换、模板复制</td>
-                </tr>
-                <tr>
-                    <td><span class="name">ip_pool_relation_evt</span></td>
-                    <td>池关系事件</td>
-                    <td><span class='tag w'>新增</span></td>
-                    <td>关系新增和删除审计</td>
-                </tr>
-                <tr>
-                    <td><span class="name">ip_pool_auto_rule</span></td>
-                    <td>自动调入/调出定时任务绑定（rule_id / task_code / 名称快照）</td>
-                    <td><span class='tag r'>查询</span> <span class='tag w'>新增</span> <span
-                            class='tag u'>逻辑删除</span></td>
-                    <td>详情、全量替换、模板复制</td>
-                </tr>
-                <tr>
-                    <td><span class="name">ip_pool_auto_rule_evt</span></td>
-                    <td>自动规则事件</td>
-                    <td><span class='tag w'>新增</span></td>
-                    <td>规则新增和删除审计</td>
-                </tr>
-                <tr>
-                    <td><span class="name">ip_pool_permission</span></td>
-                    <td>查看、调整、Excel导入权限</td>
-                    <td><span class='tag r'>查询</span> <span class='tag w'>新增</span> <span
-                            class='tag u'>逻辑删除</span></td>
-                    <td>详情、权限保存、模板复制</td>
-                </tr>
-                <tr>
-                    <td><span class="name">ip_pool_permission_evt</span></td>
-                    <td>权限配置事件</td>
-                    <td><span class='tag w'>新增</span></td>
-                    <td>权限新增和删除审计</td>
-                </tr>
-                <tr>
-                    <td><span class="name">wf_flow_definition</span></td>
-                    <td>可绑定的 active 审批流程</td>
-                    <td><span class='tag r'>查询</span></td>
-                    <td>六类流程下拉和快照保存</td>
-                </tr>
-                <tr>
-                    <td><span class="name">ais_inv_analysis.t_sys_role / t_sys_user / t_sys_user_role</span></td>
-                    <td>权限配置的角色、用户和关联</td>
-                    <td><span class='tag r'>查询</span></td>
-                    <td>人员选择器与子角色展开</td>
-                </tr>
-                <tr>
-                    <td><span class="name">rule_category / rule_definition</span></td>
-                    <td>自动规则分类和启用规则</td>
-                    <td><span class='tag r'>查询</span></td>
-                    <td>规则选择器初始化</td>
-                </tr>
-                <tr>
-                    <td><span class="name">rule_param / rule_param_option</span></td>
-                    <td>规则参数和选项</td>
-                    <td><span class='tag r'>查询</span></td>
-                    <td>规则选择器展示完整参数</td>
-                </tr>
-                </tbody>
-            </table>
-        </div>
-    </section>
-    <section class="panel" id="notes"><h2>关键规则与当前实现说明</h2>
-        <ul class="notes">
-            <li>投资池表没有物理外键，父子与配置引用由业务代码维护。</li>
-            <li>调库运行时硬拦截：<code>lock_flag=1</code> 不可调入出；<code>frozen_period_in</code> 控制调出冻结（按 entry_time，回退 audit/crte；四链路均阻断）；<code>open_day_adjust=1</code> 时校验 <code>ip_pool_open_day</code> 区间（见开放日维护页）。</li>
-            <li>开放日开关 / 行业码 / 基金评分阈值：库表与 BO 有字段，维护页与 Req <strong>未开放</strong>；配了开放日区间但开关未开则永不校验。行业：<code>inCheckIndustry</code> 在 <code>checkCommonIn</code> 中整段注释。基金评分：仅 check 阶段可读 <code>fundRateLimit</code>，submit 不带 fundRate。</li>
-            <li>删除节点无运行中流程/在池引用拦截，直接递归逻辑删除配置（含关系/权限/规则）。</li>
-            <li>容量 <code>max_capacity</code> 保存时不校验当前在池数；最终落池阶段复核当前在池数量并累计同批调入。</li>
-            <li><code>pool_code</code> 新增/编辑均校验未删除范围内唯一；同父级 <code>pool_name</code> 仍无唯一校验。</li>
-            <li>页面没有启停入口；编辑基础配置不会更新 status。</li>
-            <li>自动调入/调出绑定定时任务（<code>ip_pool_auto_rule.task_code</code>）；自动调库扫描池 = 扩展参数 poolIds ∪ 本池绑定配置。</li>
-            <li>流程 Id/Key/Name 在池表保存快照，流程改名不会自动刷新旧池配置。</li>
-            <li>关系类型含来源池（<code>source</code>）、调入/调出限制池（<code>in_restrict/out_restrict</code>）、调入/调出联动池（<code>in_linked/out_linked</code>）、调入/调出互斥池（<code>in_mutex/out_mutex</code>）、调入/调出弹性禁投池（<code>in_soft_restrict/out_soft_restrict</code>，警告不阻断）。</li>
-            <li>六类流程绑定：标准/简易/批量 × 调入/调出；批量未配置即直通。研报限制 none/any/internal 并验证真实附件来源。</li>
-        </ul>
-        <div class="note">本页依据当前 Controller、Service、Mapper
-            XML、需求文档和前端调用链整理；后续代码规则变化时应同步维护。
-        </div>
-    </section>
-    <p><a class="back" href="module-tables-index.html">← 返回模块文档目录</a></p></main>
-<footer>znty-rrs-ui/docs · 静态业务数据文档</footer>
+    </header>
+
+    <main class="page">
+        <nav class="quick-nav" aria-label="页面导航">
+            <a href="#config" class="nav-key">1. 基础配置、6流程与未开放字段</a>
+            <a href="#relations-auto" class="nav-key">2. 9 类池关系与定时任务绑定</a>
+            <a href="#perm-delete" class="nav-key">3. 3 类权限与级联删除边界</a>
+            <a href="#tables">4. 接口与表清单</a>
+            <a href="module-tables-index.html">文档目录</a>
+        </nav>
+
+        <section id="config" class="section">
+            <h2 class="section-title">1. 基础配置、6 类流程快照与未开放维护字段</h2>
+            <p class="section-subtitle">区分页面可编辑字段与仅存在数据库表结构、只能通过 SQL 维护的字段。</p>
+
+            <div class="table-wrap">
+                <table aria-label="投资池配置维度">
+                    <thead>
+                        <tr>
+                            <th style="width: 22%;">分类</th>
+                            <th style="width: 78%;">当前源码真实逻辑</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr><td><strong>页面可维护基础字段</strong></td><td><code>poolName</code>、<code>poolCode</code>（未删唯一且 ≤64）、<code>poolType</code>（仅改本节点不级联子树）、<code>marketCodes</code>（严格校验 11 项 <code>MarketCode</code>）、<code>varietyCodes</code>、<code>hsPoolName</code>（恒生池名）、<code>maxCapacity</code>（保存时不校验当前在池数）、<code>lockFlag</code>（0/1）、<code>frozenPeriodIn</code>（≥0 天）、<code>in/outReportRestriction</code>、<code>outerSort/innerSort</code>、<code>description</code>。</td></tr>
+                        <tr><td><strong>6 类审批流程快照</strong></td><td><code>inFlow</code>、<code>outFlow</code>、<code>simpleInFlow</code>、<code>simpleOutFlow</code>、<code>batchInFlow</code>、<code>batchOutFlow</code>（各冗余存 <code>id/key/name</code> 快照，流程改名不自动刷新）。前端拉取下拉及悬停描述实际调用 <code>/api/v1/flows/queryFlowList</code>（后端 <code>queryFlowOptionList</code> 未查 <code>description</code>）。</td></tr>
+                        <tr><td><strong>未开放页面维护的字段</strong><br><span class="badge b-warn">仅库表/SQL 维护</span></td><td>· <strong>池启停 <code>status</code>：</strong>无启停按钮和接口，<code>editPoolConfig</code> 不更新 <code>status</code>；<br>· <strong>开放日开关 <code>open_day_adjust</code></strong> 以及 <code>grade_astrict</code> / <code>industry_code</code> / <code>industry_exponent</code> / <code>fund_rate_limit</code>：<code>editPoolConfig</code> 与 <code>copyBaseConfig</code> 均不读写。</td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </section>
+
+        <section id="relations-auto" class="section">
+            <h2 class="section-title">2. 9 类池间关系与定时任务自动规则绑定</h2>
+            <p class="section-subtitle">自动规则已与规则引擎 <code>rule_definition</code> 完全解耦，现直接绑定 <code>sys_scheduled_task</code>。</p>
+
+            <div class="table-wrap">
+                <table aria-label="池关系与自动规则">
+                    <thead>
+                        <tr>
+                            <th style="width: 22%;">配置项</th>
+                            <th style="width: 78%;">源码口径</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr><td><strong>9 类池关系（<code>RelationType</code>）</strong></td><td><code>source</code>（来源池） · <code>in_restrict / out_restrict</code>（调入/调出限制） · <code>in_linked / out_linked</code>（调入/调出联动） · <code>in_mutex / out_mutex</code>（调入/调出互斥） · <code>in_soft_restrict / out_soft_restrict</code>（调入/调出弹性禁投，仅警告）。保存为全量替换：写 <code>DELETE</code> 事件 → 软删旧行 → 插新行并写 <code>INSERT</code> 事件。</td></tr>
+                        <tr><td><strong>自动规则绑定（<code>ip_pool_auto_rule</code>）</strong></td><td>前端调 <code>/api/v1/scheduledTask/queryTaskList</code> 选择定时任务；<code>rule_type</code> 为 <code>auto_in / auto_out</code>，<code>rule_id = sys_scheduled_task.id</code>（回填 <code>task_code</code> 与 <code>rule_desc</code>）。各自动调库任务扫描池 = 参数 <code>poolIds</code> ∪ 绑定池。</td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </section>
+
+        <section id="perm-delete" class="section">
+            <h2 class="section-title">3. 3 类权限（管理员边界）与级联删除风险</h2>
+            <p class="section-subtitle">排查「为什么某管理员账号仍受池权限限制」或「删池对在途数据的影响」时必查此节。</p>
+
+            <div class="table-wrap">
+                <table aria-label="权限与删除边界">
+                    <thead>
+                        <tr>
+                            <th style="width: 22%;">机制</th>
+                            <th style="width: 78%;">当前源码实况</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr><td><strong>3 类权限（<code>ip_pool_permission</code>）</strong></td><td><code>viewable</code>（可查看）、<code>adjustable</code>（可调整）、<code>excel_importable</code>（Excel 导入），主体支持 <code>user</code> / <code>role</code>（全量替换写 <code>_evt</code>）。<br><strong>关键边界：</strong><code>queryPermittedPoolIdsByUser</code> 仅硬编码 <code>ADMIN_USER_ID = "1"</code> 免鉴权，<strong>未使用 <code>AdminUserIdUtil</code>（<code>10000~10100</code> 管理员不免池权限）</strong>。</td></tr>
+                        <tr><td><strong>级联删除（<code>deletePoolNode</code>）</strong></td><td>递归收集全部后代节点，级联软删自身关系、<strong>他池引用本池的关系</strong>、自动规则、权限与池节点并全量写 <code>*_evt DELETE</code>；<strong>不做在途 <code>ip_adjust_log</code> 或在池 <code>ip_pool_status(_crmw)</code> 引用拦截</strong>。</td></tr>
+                        <tr><td><strong>新增与种子初始化</strong></td><td><code>addRootPool</code> / <code>addChildPool</code> 支持 <code>templatePoolId</code> 或 <code>inheritParentConfig</code> 复制配置；<code>addSeedPoolList</code> 空库幂等初始化信用债 1~5 级、转债库、境外债、CRMW 种子池。</td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </section>
+
+        <section id="tables" class="section">
+            <h2 class="section-title">4. 接口清单与涉及数据库表</h2>
+            <p class="section-subtitle">专有 Controller 共 12 个接口，移除旧文档中已废弃的 <code>rule_*</code> 表，补齐 <code>sys_scheduled_task</code>。</p>
+
+            <div class="table-wrap">
+                <table aria-label="投资池维护接口">
+                    <thead>
+                        <tr>
+                            <th style="width: 24%;">Controller / 来源</th>
+                            <th style="width: 76%;">POST 路径（前缀 <code>/api/v1/</code>）</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr><td><code>InvestmentPoolController</code>（12 个）</td><td><code>investmentPool/queryPoolList</code> · <code>queryPoolDetail</code> · <code>editPoolConfig</code> · <code>editPoolRelation</code> · <code>addRootPool</code> · <code>addChildPool</code> · <code>deletePoolNode</code> · <code>queryFlowOptionList</code> · <code>addSeedPoolList</code> · <code>queryRoleList</code> · <code>queryUserList</code> · <code>editPoolPermission</code></td></tr>
+                        <tr><td>页面跨模块调用</td><td><code>flows/queryFlowList</code>（取流程及 <code>description</code>） · <code>scheduledTask/queryTaskList</code>（取自动任务选项）</td></tr>
+                    </tbody>
+                </table>
+            </div>
+
+            <details class="fold-box" open>
+                <summary>展开 / 收起：完整数据库读写表清单（13 张）</summary>
+                <div class="fold-body">
+                    <div class="table-wrap">
+                        <table aria-label="投资池维护涉及表">
+                            <thead>
+                                <tr>
+                                    <th style="width: 34%;">数据表</th>
+                                    <th style="width: 14%;">读写类型</th>
+                                    <th style="width: 52%;">用途</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <tr><td><code>ip_investment_pool</code> + <code>ip_investment_pool_evt</code></td><td><span class="badge b-warn">读 / 写</span></td><td>投资池主表与审计事件表。</td></tr>
+                                <tr><td><code>ip_pool_relation</code> + <code>ip_pool_relation_evt</code></td><td><span class="badge b-warn">读 / 写</span></td><td>9 类池间关系配置与审计表。</td></tr>
+                                <tr><td><code>ip_pool_auto_rule</code> + <code>ip_pool_auto_rule_evt</code></td><td><span class="badge b-warn">读 / 写</span></td><td>定时任务自动规则绑定与审计表。</td></tr>
+                                <tr><td><code>ip_pool_permission</code> + <code>ip_pool_permission_evt</code></td><td><span class="badge b-warn">读 / 写</span></td><td>3 类用户/角色权限配置与审计表。</td></tr>
+                                <tr><td><code>sys_scheduled_task</code> / <code>wf_flow_definition</code> / <code>ais_inv_analysis.t_sys_role/t_sys_user/t_sys_user_role</code></td><td><span class="badge b-off">只读</span></td><td>定时任务下拉、启用流程下拉及角色/用户树查询。</td></tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </details>
+        </section>
+    </main>
+
+    <footer>智慧风控平台业务文档 · 投资池维护 · 按当前前后端源码核对生成</footer>
 </body>
 </html>

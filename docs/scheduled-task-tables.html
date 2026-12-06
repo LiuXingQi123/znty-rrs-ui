@@ -2,870 +2,371 @@
 <html lang="zh-CN">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width,initial-scale=1">
-    <title>定时任务管理｜表与业务逻辑</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>定时任务管理｜20 项内置任务与调度锁速查</title>
     <style>
         body.docs-page-scheduled-task-tables {
-            --primary: #2743A4;
-            --primary-light: #E9ECF6;
             --bg: #f4f7fb;
-            --panel: #ffffff;
+            --surface: #ffffff;
+            --surface-soft: #f8fafc;
             --text: #1f2937;
-            --regular: #475467;
             --muted: #64748b;
             --line: #dbe4ef;
-            --success: #15803d;
-            --success-bg: #eaf8ef;
-            --warn: #b45309;
-            --warn-bg: #fff4df;
-            --danger: #b42318;
-            --danger-bg: #fff0ee;
-            --shadow: 0 12px 32px rgba(31, 42, 68, 0.08)
+            --line-soft: #e8eef6;
+            --primary: #2743a4;
+            --primary-dark: #1f3683;
+            --primary-soft: #e9ecf6;
+            --green: #15803d;
+            --green-soft: #eaf8ef;
+            --orange: #b45309;
+            --orange-soft: #fff4df;
+            --red: #b42318;
+            --red-soft: #fff0ee;
+            --purple: #6941c6;
+            --purple-soft: #f2edff;
+            --gray: #475467;
+            --gray-soft: #f1f5f9;
+            --shadow: 0 10px 28px rgba(31, 42, 68, 0.06);
         }
-
-        body.docs-page-scheduled-task-tables, body.docs-page-scheduled-task-tables * {
-            box-sizing: border-box
-        }
-
-        html {
-            scroll-behavior: smooth
-        }
-
+        body.docs-page-scheduled-task-tables,
+        body.docs-page-scheduled-task-tables * { box-sizing: border-box; }
+        html { scroll-behavior: smooth; }
         body.docs-page-scheduled-task-tables {
-            margin: 0;
-            background: var(--bg);
-            color: var(--text);
-            font: 14px/1.65 "Microsoft YaHei", "PingFang SC", Arial, sans-serif
+            margin: 0; color: var(--text); background: var(--bg);
+            font-family: "PingFang SC", "Microsoft YaHei", Arial, sans-serif;
+            font-size: 13.5px; line-height: 1.65;
         }
-
-        .docs-page-scheduled-task-tables .wrap {
-            width: min(1760px, calc(100% - 32px));
-            margin: 0 auto
+        .docs-page-scheduled-task-tables .hero { color: #fff; background: linear-gradient(125deg, #1f3683 0%, #2743a4 58%, #4d6ca0 100%); }
+        .docs-page-scheduled-task-tables .hero-inner,
+        .docs-page-scheduled-task-tables .page { width: min(1760px, calc(100% - 32px)); margin: 0 auto; }
+        .docs-page-scheduled-task-tables .hero-inner { padding: 24px 0 22px; }
+        .docs-page-scheduled-task-tables .eyebrow { margin: 0 0 4px; font-size: 12px; font-weight: 700; letter-spacing: 0.12em; opacity: 0.82; }
+        .docs-page-scheduled-task-tables h1 { margin: 0; font-size: clamp(24px, 2.6vw, 32px); line-height: 1.25; }
+        .docs-page-scheduled-task-tables .hero-description { max-width: 1040px; margin: 8px 0 0; color: rgba(255, 255, 255, 0.88); font-size: 13.5px; }
+        .docs-page-scheduled-task-tables .summary-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; max-width: 1060px; margin-top: 14px; }
+        .docs-page-scheduled-task-tables .summary-item { padding: 9px 13px; border: 1px solid rgba(255, 255, 255, 0.22); border-radius: 10px; background: rgba(255, 255, 255, 0.1); backdrop-filter: blur(6px); }
+        .docs-page-scheduled-task-tables .summary-label { display: block; font-size: 11.5px; opacity: 0.82; }
+        .docs-page-scheduled-task-tables .summary-value { display: block; margin-top: 2px; font-size: 13.5px; font-weight: 700; }
+        .docs-page-scheduled-task-tables .page { padding: 20px 0 48px; }
+        .docs-page-scheduled-task-tables .quick-nav {
+            position: sticky; top: 8px; z-index: 20; display: flex; flex-wrap: nowrap; gap: 6px;
+            margin-bottom: 18px; padding: 8px 10px; overflow-x: auto; border: 1px solid var(--line);
+            border-radius: 12px; background: rgba(255, 255, 255, 0.96); box-shadow: 0 6px 18px rgba(31, 42, 68, 0.07);
         }
-
-        .docs-page-scheduled-task-tables header {
-            padding: 28px 0 24px;
-            color: #fff;
-            background: linear-gradient(125deg, #1F3683 0%, #2743A4 58%, #4D6CA0 100%);
-            border: 0
-        }
-
-        .docs-page-scheduled-task-tables .kicker {
-            margin: 0 0 4px;
-            color: #fff;
-            font-size: 12px;
-            font-weight: 700;
-            letter-spacing: .14em;
-            opacity: .82
-        }
-
-        .docs-page-scheduled-task-tables h1 {
-            margin: 0;
-            font-size: clamp(26px, 3vw, 36px);
-            line-height: 1.25
-        }
-
-        .docs-page-scheduled-task-tables header p.desc {
-            max-width: 900px;
-            margin: 8px 0 0;
-            color: rgba(255, 255, 255, .86);
-            font-size: 14px
-        }
-
-        .docs-page-scheduled-task-tables .stats {
-            display: grid;
-            grid-template-columns: repeat(3, minmax(0, 1fr));
-            gap: 10px;
-            max-width: 760px;
-            margin-top: 16px
-        }
-
-        .docs-page-scheduled-task-tables .stat {
-            padding: 10px 14px;
-            color: #fff;
-            border: 1px solid rgba(255, 255, 255, .22);
-            border-radius: 12px;
-            background: rgba(255, 255, 255, .1);
-            font-weight: 700;
-            backdrop-filter: blur(8px)
-        }
-
-        .docs-page-scheduled-task-tables main {
-            padding: 28px 0 56px
-        }
-
-        .docs-page-scheduled-task-tables .nav {
-            position: sticky;
-            top: 10px;
-            z-index: 10;
-            display: flex;
-            gap: 8px;
-            margin-bottom: 24px;
-            padding: 10px;
-            overflow-x: auto;
-            background: rgba(255, 255, 255, .94);
-            border: 1px solid var(--line);
-            border-radius: 12px;
-            box-shadow: 0 6px 18px rgba(31, 42, 68, .07)
-        }
-
-        .docs-page-scheduled-task-tables .nav a {
-            flex: none;
-            padding: 7px 12px;
-            color: #344054;
-            text-decoration: none;
-            border-radius: 8px
-        }
-
-        .docs-page-scheduled-task-tables .nav a:hover {
-            color: var(--primary);
-            background: var(--primary-light)
-        }
-
-        .docs-page-scheduled-task-tables .panel {
-            margin-bottom: 24px;
-            padding: 26px;
-            background: var(--panel);
-            border: 1px solid var(--line);
-            border-radius: 16px;
-            box-shadow: var(--shadow);
-            scroll-margin-top: 78px
-        }
-
-        .docs-page-scheduled-task-tables h2 {
-            margin: 0 0 6px;
-            font-size: 22px
-        }
-
-        .docs-page-scheduled-task-tables .sub {
-            margin: 0 0 20px;
-            color: var(--muted);
-            font-size: 14px
-        }
-
-        .docs-page-scheduled-task-tables .flow {
-            display: grid;
-            grid-template-columns: repeat(5, minmax(0, 1fr));
-            gap: 30px
-        }
-
-        .docs-page-scheduled-task-tables .step {
-            min-height: 150px;
-            padding: 18px;
-            border: 1px solid var(--line);
-            border-top: 4px solid var(--primary);
-            border-radius: 12px;
-            background: #f8fafc
-        }
-
-        .docs-page-scheduled-task-tables .step b {
-            display: block;
-            margin-bottom: 8px;
-            color: var(--primary);
-            font-size: 15px
-        }
-
-        .docs-page-scheduled-task-tables .step span {
-            color: var(--regular)
-        }
-
-        .docs-page-scheduled-task-tables .logic {
-            display: grid;
-            grid-template-columns: repeat(2, minmax(0, 1fr));
-            gap: 16px
-        }
-
-        .docs-page-scheduled-task-tables .card {
-            padding: 18px;
-            border: 1px solid var(--line);
-            border-radius: 12px;
-            background: #f8fafc
-        }
-
-        .docs-page-scheduled-task-tables .card h3 {
-            margin: 0 0 10px;
-            color: #123d83;
-            font-size: 16px
-        }
-
-        .docs-page-scheduled-task-tables .card ul,
-        .docs-page-scheduled-task-tables .card ol {
-            margin: 0;
-            padding-left: 20px
-        }
-
-        .docs-page-scheduled-task-tables .card li + li {
-            margin-top: 6px
-        }
-
-        .docs-page-scheduled-task-tables .api {
-            display: inline-block;
-            margin: 0 0 16px;
-            padding: 5px 9px;
-            color: #0f4cba;
-            background: var(--primary-light);
-            border: 1px solid #c7d7f5;
-            border-radius: 4px;
-            font: 13px Consolas, monospace
-        }
-
-        .docs-page-scheduled-task-tables .table-wrap {
-            overflow-x: auto;
-            border: 1px solid var(--line);
-            border-radius: 12px
-        }
-
-        .docs-page-scheduled-task-tables table {
-            width: 100%;
-            min-width: 960px;
-            border-collapse: collapse
-        }
-
+        .docs-page-scheduled-task-tables .quick-nav a { flex: 0 0 auto; padding: 6px 11px; color: #344054; border-radius: 8px; font-size: 13px; font-weight: 500; text-decoration: none; white-space: nowrap; }
+        .docs-page-scheduled-task-tables .quick-nav a:hover { color: var(--primary); background: var(--primary-soft); }
+        .docs-page-scheduled-task-tables .quick-nav a.nav-key { color: var(--primary); font-weight: 700; }
+        .docs-page-scheduled-task-tables .section { margin-top: 20px; padding: 22px 24px; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); box-shadow: var(--shadow); scroll-margin-top: 68px; }
+        .docs-page-scheduled-task-tables .section:first-of-type { margin-top: 0; }
+        .docs-page-scheduled-task-tables .section-title { margin: 0 0 4px; color: var(--text); font-size: 19px; font-weight: 700; line-height: 1.35; }
+        .docs-page-scheduled-task-tables .section-subtitle { margin: 0 0 14px; color: var(--muted); font-size: 13px; }
+        .docs-page-scheduled-task-tables .table-wrap { overflow-x: auto; border: 1px solid var(--line); border-radius: 10px; background: #fff; }
+        .docs-page-scheduled-task-tables table { width: 100%; border-collapse: collapse; font-size: 12.8px; line-height: 1.6; }
+        .docs-page-scheduled-task-tables table.wide-table { min-width: 1200px; }
         .docs-page-scheduled-task-tables th,
-        .docs-page-scheduled-task-tables td {
-            padding: 13px 14px;
-            border-bottom: 1px solid var(--line);
-            text-align: left;
-            vertical-align: top
-        }
-
-        .docs-page-scheduled-task-tables th {
-            background: #f1f5f9;
-            color: var(--regular);
-            font-size: 13px;
-            white-space: nowrap
-        }
-
-        .docs-page-scheduled-task-tables tr:last-child td {
-            border-bottom: 0
-        }
-
-        .docs-page-scheduled-task-tables tbody tr:hover {
-            background: #f8fbff
-        }
-
-        .docs-page-scheduled-task-tables code,
-        .docs-page-scheduled-task-tables .name {
-            font-family: Consolas, monospace
-        }
-
-        .docs-page-scheduled-task-tables .name {
-            color: #183A83;
-            font-weight: 700
-        }
-
-        .docs-page-scheduled-task-tables .tag {
-            display: inline-block;
-            margin: 1px 3px 1px 0;
-            padding: 2px 8px;
-            border-radius: 999px;
-            font-size: 12px;
-            font-weight: 700;
-            white-space: nowrap
-        }
-
-        .docs-page-scheduled-task-tables .r {
-            color: var(--primary);
-            background: var(--primary-light)
-        }
-
-        .docs-page-scheduled-task-tables .w {
-            color: var(--success);
-            background: var(--success-bg)
-        }
-
-        .docs-page-scheduled-task-tables .u {
-            color: var(--warn);
-            background: var(--warn-bg)
-        }
-
-        .docs-page-scheduled-task-tables .d {
-            color: var(--danger);
-            background: var(--danger-bg)
-        }
-
-        .docs-page-scheduled-task-tables .note {
-            margin-top: 18px;
-            padding: 14px 16px;
-            color: #5c4508;
-            border: 1px solid #f1d58b;
-            border-left: 4px solid #d1a777;
-            border-radius: 8px;
-            background: #fff9e8
-        }
-
-        .docs-page-scheduled-task-tables .notes {
-            margin: 0;
-            padding-left: 20px
-        }
-
-        .docs-page-scheduled-task-tables .notes li + li {
-            margin-top: 5px
-        }
-
-        .docs-page-scheduled-task-tables .back {
-            color: var(--primary);
-            text-decoration: none
-        }
-
-        @media (max-width: 1050px) {
-            .docs-page-scheduled-task-tables .stats {
-                grid-template-columns: repeat(2, minmax(0, 1fr))
-            }
-
-            .docs-page-scheduled-task-tables .flow,
-            .docs-page-scheduled-task-tables .logic {
-                grid-template-columns: 1fr
-            }
-
-            .docs-page-scheduled-task-tables .step {
-                min-height: 0
-            }
-        }
-
+        .docs-page-scheduled-task-tables td { padding: 9px 11px; border-bottom: 1px solid var(--line-soft); text-align: left; vertical-align: top; }
+        .docs-page-scheduled-task-tables th { color: #242933; background: #f7f8fa; font-weight: 600; white-space: nowrap; }
+        .docs-page-scheduled-task-tables tbody tr:last-child td { border-bottom: 0; }
+        .docs-page-scheduled-task-tables tbody tr:hover { background: #f8fbff; }
+        .docs-page-scheduled-task-tables code { padding: 1px 5px; color: #0f4cba; border-radius: 4px; background: var(--primary-soft); font-family: Consolas, "SFMono-Regular", monospace; font-size: 11.8px; word-break: break-word; }
+        .docs-page-scheduled-task-tables .loc { display: inline-block; margin-top: 2px; color: var(--muted); font-family: Consolas, "SFMono-Regular", monospace; font-size: 11px; word-break: break-all; }
+        .docs-page-scheduled-task-tables .badge { display: inline-block; margin: 1px 4px 1px 0; padding: 1px 7px; border-radius: 999px; font-size: 11px; font-weight: 700; white-space: nowrap; }
+        .docs-page-scheduled-task-tables .b-block { color: var(--red); background: var(--red-soft); }
+        .docs-page-scheduled-task-tables .b-warn { color: var(--orange); background: var(--orange-soft); }
+        .docs-page-scheduled-task-tables .b-ok { color: var(--green); background: var(--green-soft); }
+        .docs-page-scheduled-task-tables .b-info { color: var(--primary); background: var(--primary-soft); }
+        .docs-page-scheduled-task-tables .b-purple { color: var(--purple); background: var(--purple-soft); }
+        .docs-page-scheduled-task-tables .b-off { color: var(--gray); background: var(--gray-soft); }
+        .docs-page-scheduled-task-tables .note-warn { margin-top: 12px; padding: 11px 14px; color: #5c4508; border: 1px solid #f1d58b; border-left: 4px solid #d97706; border-radius: 8px; background: #fff9e8; font-size: 13px; }
+        .docs-page-scheduled-task-tables .note-warn ul { margin: 5px 0 0; padding-left: 18px; }
+        .docs-page-scheduled-task-tables details.fold-box { margin-top: 14px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface-soft); }
+        .docs-page-scheduled-task-tables details.fold-box summary { padding: 11px 14px; color: var(--primary-dark); font-size: 13.5px; font-weight: 700; cursor: pointer; user-select: none; }
+        .docs-page-scheduled-task-tables details.fold-box .fold-body { padding: 0 14px 14px; }
+        .docs-page-scheduled-task-tables footer { padding: 10px 0 24px; color: var(--muted); font-size: 12.5px; text-align: center; }
+        @media (max-width: 1100px) { .docs-page-scheduled-task-tables .summary-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
         @media (max-width: 680px) {
-            .docs-page-scheduled-task-tables .wrap {
-                width: calc(100% - 24px)
-            }
-
-            .docs-page-scheduled-task-tables header {
-                padding: 24px 0 20px
-            }
-
-            .docs-page-scheduled-task-tables .stats {
-                grid-template-columns: 1fr
-            }
-
-            .docs-page-scheduled-task-tables .panel {
-                padding: 19px;
-                border-radius: 12px
-            }
+            .docs-page-scheduled-task-tables .hero-inner, .docs-page-scheduled-task-tables .page { width: min(100% - 20px, 1760px); }
+            .docs-page-scheduled-task-tables .section { padding: 16px; }
+            .docs-page-scheduled-task-tables .summary-grid { grid-template-columns: 1fr; }
         }
-
         @media print {
-            .docs-page-scheduled-task-tables .nav {
-                display: none
-            }
-
-            .docs-page-scheduled-task-tables .panel {
-                break-inside: avoid
-            }
+            body.docs-page-scheduled-task-tables { background: #fff; }
+            .docs-page-scheduled-task-tables .quick-nav { display: none; }
+            .docs-page-scheduled-task-tables .section { box-shadow: none; break-inside: avoid; }
         }
     </style>
 </head>
 <body class="docs-page docs-page-scheduled-task-tables">
-<header>
-    <div class="wrap">
-        <p class="kicker">ZNTY RRS · MODULE DATA MAP</p>
-        <h1>定时任务管理</h1>
-        <p class="desc">在「RRS配置」下可视化维护任务配置（名称、说明、Cron、启停、扩展参数），支持手动执行与执行历史；业务实现与库表配置分离，扩展参数统一为 JSON。<strong>不同 taskCode 之间无编排</strong>，有池状态依赖必须靠 cron 先后（见需求 29 第 4.1 / 4.2 节）。</p>
-        <div class="stats">
-            <span class="stat">3 张核心表</span>
-            <span class="stat">8 个主要接口</span>
-            <span class="stat">12 个内置任务</span>
+    <header class="hero">
+        <div class="hero-inner">
+            <p class="eyebrow">ZNTY RRS · RRS 配置 · 动态任务调度与全量清单手册</p>
+            <h1>定时任务管理｜20 项内置任务、Cron 依赖与两级锁速查</h1>
+            <p class="hero-description">动态管理全部 <strong>20 个已注册 <code>RrsScheduledTask</code></strong>（修正旧文档过时的「12 个内置任务」）：采用本机 <code>synchronized</code> + MySQL <code>GET_LOCK</code> 两级锁互斥；<strong>任务间无编排器，池状态先后依赖完全通过 Cron 错峰实现</strong>。</p>
+            <div class="summary-grid">
+                <div class="summary-item"><span class="summary-label">核心页面 / 调度器</span><span class="summary-value">scheduled_task.html · DynamicTaskScheduler（4 线程）</span></div>
+                <div class="summary-item"><span class="summary-label">已注册内置任务数</span><span class="summary-value">20 个（Demo SQL 全部默认 schedule_enabled=0）</span></div>
+                <div class="summary-item"><span class="summary-label">防重与编排机制</span><span class="summary-value">本机锁 + MySQL GET_LOCK · 无跨任务编排器</span></div>
+                <div class="summary-item"><span class="summary-label">接口 / 核心表</span><span class="summary-value">8 个接口 · 3 张任务主/审计/运行日志表</span></div>
+            </div>
         </div>
-    </div>
-</header>
-<main class="wrap"><p>恒生全量及增量按实际在池记录或调库日志的代码和所属市场输出。正式证券市场通过统一服务直接读取主档 <code>market</code>（与 Wind <code>EXCHMARKET</code> 一致，银行间使用 NIB），临时代码取登记市场，不将同一记录展开为所有同券市场代码；表头、恒生编码和代码去后缀规则保持一致。</p>
-    <nav class="nav">
-        <a href="#overview">流程总览</a>
-        <a href="#logic-1">配置与调度</a>
-        <a href="#logic-2">执行与历史</a>
-        <a href="#logic-3">内置任务</a>
-        <a href="#tables">涉及表</a>
-        <a href="#notes">规则说明</a>
-        <a href="module-tables-index.html">文档目录</a>
-    </nav>
+    </header>
 
-    <section class="panel" id="overview">
-        <h2>业务流程总览</h2>
-        <p class="sub">从页面操作到调度挂载、业务执行与历史落库的主要路径。</p>
-        <div class="flow">
-            <div class="step"><b>1. 维护配置</b><span>新增/编辑/删除任务行：名称、说明、Cron、启停、param_json。</span></div>
-            <div class="step"><b>2. 写库与审计</b><span>落 sys_scheduled_task，并写 sys_scheduled_task_evt（oprt_type=INSERT/UPDATE/DELETE）。</span></div>
-            <div class="step"><b>3. 动态挂载</b><span>已启用且已有 RrsScheduledTask 实现时挂载 DynamicTaskScheduler。</span></div>
-            <div class="step"><b>4. 执行业务</b><span>手动或 Cron 触发；同 taskCode 串行；不同任务无编排，有依赖须靠 cron 先后（先到期、再改主体、最后同步债）。</span></div>
-            <div class="step"><b>5. 历史与摘要</b><span>更新主表最近执行摘要，并插入 sys_scheduled_task_run_log。</span></div>
-        </div>
-    </section>
+    <main class="page">
+        <nav class="quick-nav" aria-label="页面导航">
+            <a href="#scheduler-lock" class="nav-key">1. 调度引擎与两级互斥锁</a>
+            <a href="#all-tasks" class="nav-key">2. 全部 20 项内置任务全景表</a>
+            <a href="#batch-rules" class="nav-key">3. 批次号规则与 Cron 错峰原则</a>
+            <a href="#tables">4. 接口与表清单</a>
+            <a href="module-tables-index.html">文档目录</a>
+        </nav>
 
-    <section class="panel" id="logic-1">
-        <h2>配置维护与动态调度</h2>
-        <p class="sub">配置只认库表；代码侧只注册 taskCode 与 execute 实现。</p>
-        <span class="api">POST /api/v1/scheduledTask/queryTaskPage · queryTaskList · queryTask · addTask · editTask · deleteTask</span>
-        <div class="logic">
-            <article class="card">
-                <h3>列表与详情</h3>
-                <ul>
-                    <li>仅查未删除的 <code>sys_scheduled_task</code>，不按代码种子写库。</li>
-                    <li>列表分页：<code>queryTaskPage</code>（关键字匹配名称/编码，可按调度启停筛选），默认每页 20 条。</li>
-                    <li>任务名称列最小宽度为 400px，名称过长时可悬停查看全文。</li>
-                    <li>展示字段含 cron、启停、param_json、最近执行摘要。</li>
-                    <li><code>codeRegistered</code>：Spring 是否已注册同编码 <code>RrsScheduledTask</code>。</li>
-                    <li><code>paramHelp</code>：已注册实现时由 <code>getParamHelp()</code> 提供；后端以 <code>[[TOOLTIP]]</code> 前缀标记仅悬浮展示的行，配置页正文显示其余内容，标题旁提示图标展示参数示例、配置含义和字段说明。</li>
-                    <li>参数说明提到 Demo 风险池 15（债券禁止库）、16（观察池）、17（黑名单质押库）、23（重点观察名单）中的任一池时，池 ID 对照展示全部四项。18（CRMW库）在参数说明提到时单独列出。实际扫描范围以任务配置为准。</li>
-                </ul>
-            </article>
-            <article class="card">
-                <h3>新增 / 修改 / 删除</h3>
-                <ul>
-                    <li>新增：任务编码须字母开头，仅含字母、数字、下划线，长度 2～50 位且唯一；写主表 + 审计 INSERT；满足条件则挂载调度。</li>
-                    <li>修改：编码不可改；更新名称/说明/cron/启停/参数；审计 UPDATE；按最新值重挂或取消。</li>
-                    <li>删除：逻辑删除并关闭调度；审计 DELETE；取消已挂载 Future。</li>
-                    <li>无业务实现也可先建配置；执行时才校验是否已注册实现。</li>
-                </ul>
-            </article>
-        </div>
-    </section>
+        <section id="scheduler-lock" class="section">
+            <h2 class="section-title">1. 动态调度引擎与两级防重锁机制</h2>
+            <p class="section-subtitle"><code>DynamicTaskScheduler</code>（线程池 4、前缀 <code>rrs-scheduled-</code>）+ <code>JobLockService</code> 保障多实例不并发重入。</p>
 
-    <section class="panel" id="logic-2">
-        <h2>执行、过程日志与历史</h2>
-        <p class="sub">手动与定时共用同一执行入口与落库逻辑。</p>
-        <span class="api">POST /api/v1/scheduledTask/executeTask · queryRunLogPage</span>
-        <div class="logic">
-            <article class="card">
-                <h3>执行</h3>
-                <ul>
-                    <li>须有库表配置 + <code>RrsScheduledTask</code> 实现，否则业务失败提示。</li>
-                    <li>触发方式：manual（页面）/ cron（调度器）；操作人定时为系统。</li>
-                    <li>同 taskCode 在本机串行，并通过 MySQL 命名锁实现跨实例互斥；cron 未获锁仅跳过，手动执行未获锁返回“任务正在其他节点执行”。</li>
-                    <li>Cron 回调取得任务锁后读取数据库中的最新开关。任务已关闭、配置不存在或读取失败时跳过，只记应用日志，执行历史和最近执行结果保留。已经开始的任务继续执行。</li>
-                    <li>扩展参数非法（非 JSON、缺必填字段等）记失败，不记成功 0 条。</li>
-                    <li>自动调库批次按实际主调整对象、主目标池和方向生成。主体调整及主体关系池变动使用 <code>COMP</code>，独立同步的旗下债券使用 <code>BOND</code>，单独证券及其互斥项按证券代码使用 <code>BOND</code>，CRMW 按凭证与标的证券组合使用 <code>CRMW</code>。历史 <code>AUTO</code> 批次保留原编号。</li>
-                    <li>过程日志不展示批次号；批次号仍写入业务调库日志和池状态，用于历史关联。</li>
-                </ul>
-            </article>
-            <article class="card">
-                <h3>过程日志与历史</h3>
-                <ul>
-                    <li>业务侧用 <code>TaskDetailLog</code> 采集过程行（带 <code>yyyy-MM-dd HH:mm:ss</code> 前缀）。</li>
-                    <li>系统全部定时任务每次执行均输出以“扫描条件：”开头的日志，记录实际目标表、池范围、时间窗口和关键过滤条件；空壳任务明确当前未扫描业务表。</li>
-                    <li>债券维护与提醒任务按“任务开始 → 扫描条件/范围 → 扫描完成 → 处理明细 → 任务结束”输出；结束行包含候选、成功、跳过、失败或通知状态及耗时。</li>
-                    <li>成功和异常路径均有明确结束标识；通知通道未接入时显示“待接入”，不显示为已发送。</li>
-                    <li>结果写入 <code>ScheduledTaskResult.detailLog</code>，落库 <code>run_log.detail_log</code>。</li>
-                    <li>同时更新主表 last_run_* 摘要字段。</li>
-                    <li>历史分页：<code>queryRunLogPage</code>；页面可点「过程日志」查看全文。</li>
-                </ul>
-            </article>
-        </div>
-    </section>
+            <div class="table-wrap">
+                <table aria-label="调度引擎与两级锁">
+                    <thead>
+                        <tr>
+                            <th style="width: 22%;">机制</th>
+                            <th style="width: 78%;">当前源码真实实现</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr><td><strong>启动挂载与即时生效</strong></td><td>应用启动 <code>@PostConstruct</code> 仅加载 <code>schedule_enabled=1</code> 且已注册 Bean 的任务（Spring 6 段 Cron，默认时区）；新增/编辑/删任务时即时挂接或取消 <code>ScheduledFuture</code>，并写 <code>sys_scheduled_task_evt</code>。</td></tr>
+                        <tr><td><strong>两级互斥锁</strong><br><span class="loc">JobLockService</span></td><td>1. <strong>本机串行：</strong><code>runLocks.computeIfAbsent(taskCode)</code> <code>synchronized</code>；<br>2. <strong>跨实例锁：</strong>在同一 JDBC 连接上执行 MySQL <code>GET_LOCK('rrs_scheduled_' + taskCode, 0)</code> / <code>RELEASE_LOCK</code>（不等待）。<br>未获锁时：Cron 触发静默跳过（不写日志）；手动点击 <code>executeTask</code> 抛错「任务正在其他节点执行」。</td></tr>
+                        <tr><td><strong>手动执行 &amp; 日志落表</strong></td><td>关闭调度（<code>schedule_enabled=0</code>）后仍可手动立即执行（不校验任务间依赖顺序）。Cron 获锁后会二次回查最新 <code>schedule_enabled</code>；执行后回写主表 <code>last_run_*</code> 并插 <code>sys_scheduled_task_run_log</code>（<code>message</code> 截断 1000 字，<code>detail_log</code> 截断 80000 字）。</td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </section>
 
-    <section class="panel" id="logic-3">
-        <h2>内置任务与扩展参数</h2>
-        <p class="sub">Demo 预置任务默认关闭调度。「任务说明」按条说明执行时间、处理范围、判断条件和执行结果，可在「定时任务管理 → 配置」中修改，最多 500 字。扩展参数使用 JSON 对象，具体字段以各任务的参数说明为准。</p>
-        <div class="logic">
-            <article class="card">
-                <h3>执行顺序（只约束 cron）</h3>
-                <ul>
-                    <li>不同 taskCode 无编排、无全局锁，先后全靠 cron；列表 id 不要求与顺序一致。</li>
-                    <li>临时代码替换每天 04:40、08:40、09:40、13:40、18:40、22:40 执行；22:00 债券类型变更 → 22:40 临时代码替换 → 23:00 到期债/股出 → 23:05 CRMW 到期出 → 23:10 外评出主体 → 23:15 外评入主体 → 独立债券任务根据生效主体状态同步。</li>
-                    <li><code>wind_code_sync</code> 会修改普通池、CRMW 和在途申请，Demo 每小时第 2/12/22/32/42/52 分钟运行，与整点及五分钟调库错开；三项恒生池 Excel 导出任务仍只读。</li>
-                    <li>页面「立即执行」不校验顺序。完整规则见需求 29 第 4.1 / 4.2 节。</li>
-                </ul>
-            </article>
-            <article class="card">
-                <h3>债券临时代码替换（仅债券） bond_temp_code_replace</h3>
-                <ul>
-                    <li>每天 04:40、08:40、09:40、13:40、18:40、22:40 执行（Cron：<code>0 40 4,8,9,13,18,22 * * ?</code>），对应老系统 <code>BondTempCodeReplaceJob</code>。</li>
-                    <li>扫描 <code>rrs_temp_security_code</code> 中仍为 temporary、且已由外部数据补齐正式 <code>security_code</code> 的记录；不自行猜测映射。</li>
-                    <li>普通池及 CRMW 标的复用人工整组转正：按正式码的 ISIN 查询全部同券市场代码，逐码记账、统一出入池。在途主项换码并补关联项/快照，沿用原审批；已在池临时退出，正式组未在池时整体进入。CRMW 在同一凭证下逐标的市场代码处理，凭证自身不扩展；即时出入库调整人为系统，流程中原发起人保留。</li>
-                    <li>业务校验仅三类：信用债大库及各级库的独立在途、市场、池关系。调入互斥按目标池配置逐码补配套调出，不反向推断关系；流程中沿用原批次等待审批，已在池转换随本次即时生效，已有同批调出不重复生成。容量、池启停、业务锁定、报告、评级和冻结期不重新阻断转正；主数据、相关池整组状态、去重、写入行数和事务保护保留。</li>
-                    <li>成功后状态置 updated、<code>oprt_source=job</code>；失败记录保留 temporary 供重试。</li>
-                    <li>Excel 来源的普通池及 CRMW 组合池记录也按原规则转正。</li>
-                    <li>成功转换固定向 <code>rrs_temp_security_code_update_log</code> 写一条旧新码映射，<code>replace_table_name=rrs_temp_security_code</code>、<code>replace_record_id=登记ID</code>；无业务引用也写，有业务引用时另存原有逐记录明细。日志插入须影响 1 行，否则整次回滚。</li>
-                    <li>本任务调整原因及失败提示中的投资池使用名称，不显示池 ID；不额外拼接层级全名，历史日志不改写。</li>
-                    <li>这是独立任务，不调用、不修改 <code>wind_code_sync</code>。</li>
-                </ul>
-            </article>
-            <article class="card">
-                <h3>基金临时代码替换（仅基金） fund_temp_code_replace</h3>
-                <ul>
-                    <li>每天 04:45、08:45、09:45、13:45、18:45、22:45 执行（Cron：<code>0 45 4,8,9,13,18,22 * * ?</code>），与债券临时代码替换错开 5 分钟。</li>
-                    <li>扫描 <code>rrs_temp_fund_code</code> 中 <code>is_deleted=0</code>、<code>status=temporary</code> 且已由外部数据补齐正式 <code>fund_code</code> 的记录。</li>
-                    <li>逐条复用人工基金转正式事务：校验正式基金有效、未被其他临时代码关联、在 <code>ip_adjust_log_fund</code> 无历史记录，并校验目标池存在、市场匹配、在途方向与池关系；不重查容量、池启停和冻结期。</li>
-                    <li>在途申请替换代码沿用原审批；已在池记录按系统统一口径（<code>adjuster_id=0</code>、清空流程字段、共用换码批次号）执行临时出池与正式入池并复制原附件，按调入互斥处理配套调出。</li>
-                    <li>成功后置 <code>status=updated</code>、<code>oprt_source=job</code> 并写 <code>rrs_temp_fund_code_update_log</code>；单条失败回滚保留 temporary 供重试，不影响其余候选。</li>
-                </ul>
-            </article>
-            <article class="card">
-                <h3>债券类型变更（仅债券） bond_security_type_change</h3>
-                <ul>
-                    <li>每天 22:00 执行（Cron：<code>0 0 22 * * ?</code>），对应老系统 <code>BondStypeChangeJob</code>。</li>
-                    <li>以 <code>rrs_securityinfo.security_type</code> 为准，在池状态只处理新旧类型都属于有效债券大类的差异。</li>
-                    <li>同步 <code>ip_pool_status</code>、<code>ip_pool_status_crmw</code> 的证券类型及当前关联的 <code>ip_adjust_log</code>。</li>
-                    <li>主档最新类型属于有效债券大类且与流水类型不同时，按证券代码补齐已审批通过且未删除的调入和调出流水。池状态已经一致或证券已出池时仍可同步，执行摘要单列补齐的流水条数。</li>
-                    <li>CRMW 凭证自身类型 <code>crmw_stype</code> 和提交时保存的证券快照继续保留。</li>
-                    <li>Excel 来源的池状态和调库流水也参与类型同步。</li>
-                </ul>
-            </article>
+        <section id="all-tasks" class="section">
+            <h2 class="section-title">2. 全部 20 项已注册 <code>RrsScheduledTask</code> 全景清单</h2>
+            <p class="section-subtitle">与 <code>rrs_scheduled_task_demo_data.sql</code> 20 行一一对应；按每日时间轴/依赖顺序完整列出。</p>
 
-            <article class="card">
-                <h3>恒生池全量数据导出（不含已到期） hs_pool_full_excel_export</h3>
-                <ul>
-                    <li>每天 01:10 执行（Cron：<code>0 10 1 * * ?</code>）</li>
-                    <li>打开配置时，「扩展参数」会补齐缺失的字段 <code>{"poolIds":[],"exportEmptyPool":true,"exportPoolWithoutHsName":false,"outputDir":null}</code>，已有的值优先。<code>poolIds</code> 省略或为空时从全部叶子池中筛选。<code>exportEmptyPool</code> 设为 <code>false</code> 时跳过无数据的池。</li>
-                    <li><code>exportPoolWithoutHsName</code> 省略或设为 <code>false</code> 时，跳过恒生池名称为 NULL、空字符串或纯空白的池。执行历史的过程日志会列出被跳过的投资池 ID、名称及原因。设为 <code>true</code> 时，这些池使用投资池完整名称生成 Sheet。筛选后若未生成任何 Sheet，保留「（空池）」表头页。</li>
-                    <li>导出当前已生效的非主体证券和 CRMW。普通证券排除主档状态为 <code>D</code> 的记录。独立 CRMW 组合按在池状态导出。</li>
-                    <li>恒生池名称可用竖线拆分多个 Sheet；同名 Sheet 合并并记录警告。市场输出恒生编码，按实际状态或日志代码所属市场输出，不展开同券其他市场。</li>
-                    <li><code>outputDir</code> 可指定输出根目录，为 <code>null</code> 或省略时使用系统配置。主文件固定为 <code>yyyyMMdd/hs_pool_full.xlsx</code>。同日覆盖前，将旧主文件归档到同日 <code>bak</code> 目录，历史文件名带时间戳，同秒重名时追加序号。完成日志只在归档时显示历史备份路径。FTP 暂未接入。</li>
-                </ul>
-            </article>
-            <article class="card">
-                <h3>恒生池全量数据导出（含已到期） hs_pool_full_including_expired_excel_export</h3>
-                <ul>
-                    <li>每天 01:20 执行（Cron：<code>0 20 1 * * ?</code>）</li>
-                    <li>参数与不含已到期全量任务一致，包括 <code>poolIds</code>、<code>exportEmptyPool</code>、<code>exportPoolWithoutHsName</code>、<code>outputDir</code>。</li>
-                    <li>导出当前已生效的非主体证券和 CRMW；普通证券包含仍在池的已到期数据，独立 CRMW 组合不校验摘牌日。</li>
-                    <li>对应老系统 <code>ExportStatusToHsJob2</code>，主文件固定为 <code>yyyyMMdd/hs_pool_full_including_expired.xlsx</code>。</li>
-                    <li>Sheet、实际代码市场、日期目录和 bak 备份规则与不含已到期全量任务一致；FTP 暂未接入。</li>
-                </ul>
-            </article>
-            <article class="card">
-                <h3>主体观察名单同步（仅主体） company_observer_pool_sync</h3>
-                <ul>
-                    <li>每天 06:00 执行。Demo 参数 <code>{"observePoolId":16,"keyObservePoolId":23}</code>，类型 2 对应观察池，类型 3 对应重点观察名单。省略或填 <code>null</code> 时不管理该类池，至少配置一个正整数池 ID，两类池不能相同。</li>
-                    <li>读取 AIS 主体观察名单。类型变更、类型 1、类型为空或名单移除时退出原池，先出后入。缺少主体编码时跳过并计数。</li>
-                    <li>按配置执行主体联动、互斥及反向限制池配套调出。调入校验来源池，进出校验对应限制池。命中弹性禁投池时记警告，涉及 Excel 入池保护的调整跳过。</li>
-                    <li>调整直接生效并写入调库日志。参数、名单、池关系校验或写入失败时整轮回滚。旗下债券由独立任务同步。</li>
-                </ul>
-            </article>
-            <article class="card">
-                <h3>质押黑名单库每日增量提醒 pledge_blacklist_daily_increment_reminder</h3>
-                <ul>
-                    <li>每天 09:00 执行（Cron：<code>0 0 9 * * ?</code>），对应老系统 <code>BlackPoolRemindJob</code>。</li>
-                    <li>参数 <code>{"poolIds":[17]}</code>。首次从当天 00:00:00 扫描，之后以上次成功执行开始时间为下界，以本次开始时间为上界。审核时间须达到下界且早于上界。</li>
-                    <li>读取指定池在时间窗口内审批通过的债券、主体调入调出流水。债券须关联证券主档、状态不为 D，且摘牌日为 NULL 或晚于当天。</li>
-                    <li>读取增量候选后，任务按流水 ID 排除 Excel 导入、同批配套及 Excel 主体跟随产生的调入和调出流水。</li>
-                    <li>当前生成提醒候选和过程日志；通知通道尚未接入，任务摘要明确显示“未发送”，不会伪报成功。</li>
-                </ul>
-            </article>
-            <article class="card">
-                <h3>主体库内债券主体不在池债邮件提醒（仅债券） bond_issuer_not_in_company_pool_reminder</h3>
-                <ul>
-                    <li>每天 09:00 执行（Cron：<code>0 0 9 * * ?</code>），对应老系统 <code>RemindLimitPoolToNewBondJob</code>。</li>
-                    <li>同池参数：<code>{"poolIds":[15]}</code>；跨池参数：<code>{"mappings":[{"bondPoolId":17,"companyPoolId":15}]}</code>。</li>
-                    <li>扫描债券池中已生效、但发行主体未在对应主体池生效的债券。普通债和 ABS 参与，排除 CRMW 及受 Excel 入池保护的在池记录。</li>
-                    <li>主体主数据缺失也作为候选暴露；当前只写过程日志，邮件/站内信投递统一预留在 <code>ScheduledReminderDeliveryService</code>。</li>
-                </ul>
-            </article>
-            <article class="card">
-                <h3>恒生池增量数据导出 hs_pool_increment_excel_export</h3>
-                <ul>
-                    <li>每 6 分钟执行一次（Cron：<code>0 */6 * * * ?</code>）</li>
-                    <li>「扩展参数」会展示 <code>initialStartTime</code>，未填写时显示 <code>null</code>。首次执行前须按 <code>yyyy-MM-dd HH:mm:ss</code> 填写，作为下界。后续以上次成功执行开始时间为下界，以本次开始时间为上界。审核时间须大于下界且不晚于上界。</li>
-                    <li>导出窗口内审批通过的普通非主体证券及 CRMW 调入调出事件，排除已失效的临时代码，不要求证券当前仍在池。交易日和非交易日均执行。</li>
-                    <li>调出操作类型写“删除”，调入及备注留空。按每条事件的实际市场输出恒生市场编码，证券代码去掉市场后缀。</li>
-                    <li>主文件固定为 <code>yyyyMMdd/hs_pool_increment.xlsx</code>。<code>poolIds</code>、<code>exportEmptyPool</code>、<code>exportPoolWithoutHsName</code>、<code>outputDir</code> 和 <code>bak</code> 备份规则与全量任务一致。任务成功时间作为下轮水位，业务调库日志不更新。</li>
-                </ul>
-            </article>
-            <article class="card">
-                <h3>到期证券自动出池 security_expired_auto_out</h3>
-                <ul>
-                    <li>每天 23:00 执行（Cron：<code>0 0 23 * * ?</code>）</li>
-                    <li>参数：<code>{"poolIds":[15],"maturityOffsetDays":1}</code> 或 <code>{"poolIds":[10,15],"maturityOffsetDays":3}</code>；<code>poolIds</code> 可选，与投资池关系配置中绑定本任务的池取并集。</li>
-                    <li>证券主档 <code>security_status = 'D'</code> 直接进入到期候选。其余证券的摘牌日 <code>delist_date</code>（<code>yyyyMMdd</code>）须有值且严格早于数据库当前日期减去 <code>maturityOffsetDays</code> 天。偏移天数省略时为 1，即摘牌日早于昨天（T-2）。偏移天数可填 int 范围内的整数，包含 0 和负数。</li>
-                    <li>扫描 <code>ip_pool_status</code> 中已生效且未删除的债券，包含 ABS、CRMW。按证券代码关联 <code>rrs_securityinfo</code>，读取证券主档状态和摘牌日。<code>ip_pool_status_crmw</code> 中的凭证与标的组合由 CRMW 到期任务扫描。</li>
-                    <li>先按在池记录 ID 剔除 Excel 保护项，再跳过当前在调出限制池、已提前出池或缺少证券编码的记录。仅软删除成功才写业务调库记录并计入实际出池。</li>
-                    <li>扫描候选时同时判断配置的调出限制池。执行结果按“扫描候选、实际出池、未处理”汇总，并按目标池列出数量；过程日志逐行说明未处理证券及原因，例如“证券【110001】：当前已不在目标池，本轮不处理”。</li>
-                    <li>只处理一类对象的任务在名称末尾显示「（仅主体）」或「（仅债券）」，已有配置也会按任务编码补上标注。</li>
-                    <li>定时任务生成的调库日志只写调整原因，调整建议保持为空；人工调库及人工临时代码转正不受影响。新生成的调库记录在调整原因开头用 <code>【任务名称：任务名称】</code> 标注来源，优先使用定时任务管理页配置的名称。旗下债券、联动和互斥记录沿用同一名称，并保留各自的判断依据，例如 <code>【任务名称：到期证券自动出池】（摘牌日：2026-09-01；出池口径：摘牌日早于当前日期减去 1 天）</code>。主体旗下债券任务同时展示发行主体与主体所在/未在池，关系池联动出池展示调入池与被调出池，临时代码替换定时任务展示临时代码与正式代码。</li>
-                </ul>
-            </article>
-            <article class="card">
-                <h3>CRMW到期自动出池 crmw_expired_auto_out</h3>
-                <ul>
-                    <li>每天 23:05 执行（Cron：<code>0 5 23 * * ?</code>）</li>
-                    <li>对应老 IP_RULE <code>AdjustRuleCrmwDueOutPool</code></li>
-                    <li>参数：<code>{"poolIds":[18],"maturityOffsetDays":1}</code>。<code>poolIds</code> 可选，与投资池关系配置绑定本任务的池取并集。<code>maturityOffsetDays</code> 按上一任务的规则解析，两条任务独立保存。</li>
-                    <li>扫描 <code>ip_pool_status_crmw</code> 中已生效且未删除的凭证与标的组合，包含 ABS 债券作为标的的组合。<code>ip_pool_status</code> 中的 CRMW 券由到期证券自动出池任务扫描。</li>
-                    <li>按凭证代码读取主档状态与摘牌日。凭证状态为 D 或凭证摘牌日有值且严格早于截止日时进入到期候选。日期范围默认早于昨天（T-2）。</li>
-                    <li>CRMW 组合按凭证状态和摘牌日判断。标的债券单独到期时，组合不会出池。</li>
-                    <li>按在池状态 ID 排除 Excel 导入及同批配套调入的组合，只关闭本轮选中的状态。</li>
-                    <li>扫描时按标的证券代码、凭证代码和凭证类型匹配调出限制池。命中限制则跳过，仅软删成功才写日志。</li>
-                </ul>
-            </article>
-            <article class="card">
-                <h3>外评非AA-及以下主体自动出池（仅主体） company_outer_rating_not_aa_minus_auto_out</h3>
-                <ul>
-                    <li>Demo 配置每天 23:10，默认关闭调度。参数示例 <code>{"poolIds":[17],"limitPoolIds":[]}</code>。<code>poolIds</code> 与投资池关系配置绑定本任务的自动调出池取并集，扫描已生效在池的主体，Demo 为 17（黑名单质押库）。无有效认可评级机构或扫描范围为空时，本轮失败。</li>
-                    <li>按未删除的外评机构配置取近一年最低外评，同档取最新。机构配置保证编码有值。Wind 主体评级缺失时为 <code>NULL</code>，无评级或近一年无认可外评时留池。</li>
-                    <li>黑名单质押库（17）的三个留池条件，满足任一项即留池。
-                        <ol>
-                            <li>主体当前已生效在债券禁止库（15）。</li>
-                            <li>主体近一年认可机构的最低外评为 AA- 或更低。</li>
-                            <li>主体当前已生效在重点观察名单（23）。</li>
-                        </ol>
-                        三项均未命中且最低外评为 AA 及以上时，可进入出池处理。近一年认可机构的非空评级均无法识别档位时也可能成为候选。
-                    </li>
-                    <li>跳过受 Excel 入池保护、命中调出限制池或位于 <code>limitPoolIds</code> 指定池的主体。<code>limitPoolIds</code> 省略或为 <code>[]</code> 时不额外拦截。</li>
-                    <li>主体出池直接生效，调库日志记录任务名称和最低外评。写入失败时本轮回滚。旗下债券由独立任务同步。</li>
-                </ul>
-            </article>
-            <article class="card">
-                <h3>外评AA-及以下主体自动入池（仅主体） company_outer_rating_aa_minus_auto_in</h3>
-                <ul>
-                    <li>目标池最新生效的 Excel 主体决定为调出时跳过。</li>
-                    <li>每天 23:15 执行。Demo 参数 <code>{"poolIds":[17]}</code>，与投资池关系配置中绑定本任务的自动调入池取并集。未配置有效认可评级机构或扫描范围为空时，本轮失败。</li>
-                    <li>尚未在目标池生效的主体，满足任一条件即进入候选。
-                        <ol>
-                            <li>主体当前已生效在债券禁止库（15）。</li>
-                            <li>主体近一年认可机构的最低外评为 AA- 或更低，同档取最新。</li>
-                            <li>主体当前已生效在重点观察名单（23）。</li>
-                        </ol>
-                    </li>
-                    <li>空评级或近一年无认可外评时，仍可凭禁止库（15）或重点观察名单（23）条件入池。目标池为 17 时复核三项条件，命中调入限制池的主体跳过。</li>
-                    <li>入池直接生效，调库日志记录任务名称及命中依据。写入失败时本轮回滚，旗下债券由独立任务同步。</li>
-                </ul>
-            </article>
+            <div class="table-wrap">
+                <table class="wide-table" aria-label="20项内置定时任务清单">
+                    <thead>
+                        <tr>
+                            <th style="width: 4%;">#</th>
+                            <th style="width: 19%;"><code>taskCode</code> &amp; 实现类</th>
+                            <th style="width: 13%;">Demo Cron</th>
+                            <th style="width: 8%;">批次前缀</th>
+                            <th style="width: 34%;">核心业务逻辑与边界</th>
+                            <th style="width: 22%;">主要读写表</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <td>1</td>
+                            <td><code>bond_temp_code_replace</code><br><span class="loc">BondTempCodeReplaceService</span></td>
+                            <td><code>0 40 4,8,9,13,18,22 * * ?</code></td>
+                            <td>32位UUID<br><span class="loc">在途沿用原批</span></td>
+                            <td>扫描 <code>temporary</code> 且已补正式码记录，按 ISIN 整组转正普通池、CRMW 与在途申请（22:40 晚于类型变更、早于 23:00 到期）。</td>
+                            <td><code>rrs_temp_security_code(_update_log)</code> · <code>ip_pool_status(_crmw)</code> · <code>ip_adjust_log</code> · 快照表</td>
+                        </tr>
+                        <tr>
+                            <td>2</td>
+                            <td><code>fund_temp_code_replace</code><br><span class="loc">FundTempCodeReplaceService</span></td>
+                            <td><code>0 45 4,8,9,13,18,22 * * ?</code></td>
+                            <td><code>FUND</code>+UUID</td>
+                            <td>扫描 <code>rrs_temp_fund_code</code> 已补正式码记录，复用人工基金转正式（错开债券 5 分钟）。</td>
+                            <td><code>rrs_temp_fund_code(_update_log)</code> · <code>ip_pool_status_fund</code> · <code>ip_adjust_log_fund</code></td>
+                        </tr>
+                        <tr>
+                            <td>3</td>
+                            <td><code>bond_security_type_change</code><br><span class="loc">BondSecurityTypeChangeService</span></td>
+                            <td><code>0 0 22 * * ?</code></td>
+                            <td><span class="badge b-off">无（UPDATE）</span></td>
+                            <td>以 <code>rrs_securityinfo.security_type</code> 同步更新生效普通池、CRMW 池与已过历史流水的债券类型。</td>
+                            <td><code>ip_pool_status(_crmw)</code> · <code>ip_adjust_log</code>（读写）</td>
+                        </tr>
+                        <tr>
+                            <td>4</td>
+                            <td><code>security_expired_auto_out</code><br><span class="loc">AutoAdjustService</span></td>
+                            <td><code>0 0 23 * * ?</code></td>
+                            <td><code>BOND</code></td>
+                            <td>扫描状态 <code>D</code> 或摘牌日早于 <code>CURDATE()-maturityOffsetDays</code>（默认 1 天）债券自动出池，排除 Excel 保护与调出限制。</td>
+                            <td><code>ip_pool_status</code> · <code>ip_adjust_log</code> · <code>rrs_securityinfo</code></td>
+                        </tr>
+                        <tr>
+                            <td>5</td>
+                            <td><code>crmw_expired_auto_out</code><br><span class="loc">CrmwExpiredAutoOutService</span></td>
+                            <td><code>0 5 23 * * ?</code></td>
+                            <td><code>CRMW</code></td>
+                            <td>扫描 <code>ip_pool_status_crmw</code> 中<strong>凭证</strong>状态 <code>D</code> 或摘牌超期组合自动出池（标的单独到期不触发，排除 Excel 保护）。</td>
+                            <td><code>ip_pool_status_crmw</code> · <code>ip_adjust_log</code></td>
+                        </tr>
+                        <tr>
+                            <td>6</td>
+                            <td><code>company_outer_rating_not_aa_minus_auto_out</code><br><span class="loc">CompanyOuterRatingNotAaMinusAutoOutService</span></td>
+                            <td><code>0 10 23 * * ?</code></td>
+                            <td><code>COMP</code></td>
+                            <td>扫描主体池（Demo 17），近一年最低认可外评 AA 及以上且不满足 15/23/AA- 三留池条件的主体自动出池（<strong>先出后入</strong>）。</td>
+                            <td><code>ip_pool_status</code> · <code>ip_adjust_log</code> · Wind 外评表</td>
+                        </tr>
+                        <tr>
+                            <td>7</td>
+                            <td><code>company_outer_rating_aa_minus_auto_in</code><br><span class="loc">CompanyOuterRatingAaMinusAutoInService</span></td>
+                            <td><code>0 15 23 * * ?</code></td>
+                            <td><code>COMP</code></td>
+                            <td>扫描未在主体池（Demo 17）且满足「在 15 / 近一年最低外评 AA- 及以下 / 在 23」任一条件的主体自动入池（排除 Excel 主体调出保护）。</td>
+                            <td><code>ip_pool_status</code> · <code>ip_adjust_log</code> · Wind 外评表</td>
+                        </tr>
+                        <tr>
+                            <td>8</td>
+                            <td><code>company_inpool_bond_auto_in</code><br><span class="loc">CompanyNewBondAutoInService</span></td>
+                            <td><code>0 1/10 * * * ?</code></td>
+                            <td><code>BOND</code></td>
+                            <td>在池主体旗下普通债及普通池 CRMW（不含 ABS）按 ISIN 展开同券市场代码自动补入（兼容旧 <code>company_same_pool_bond_auto_in</code> 绑定）。</td>
+                            <td><code>ip_pool_status</code> · <code>ip_adjust_log</code> · <code>ip_adjust_security_snapshot</code></td>
+                        </tr>
+                        <tr>
+                            <td>9</td>
+                            <td><code>wind_code_sync</code><br><span class="loc">WindCodeSyncService</span></td>
+                            <td><code>0 2/10 * * * ?</code></td>
+                            <td>32位UUID</td>
+                            <td>扫描 <code>ais_inv_ods.wind_cbondchangewindcode</code> 近 <code>scanDays</code>（默认 1 天）变更，按 <code>SEC_ID</code> 单码换码（主档/登记/普通池/CRMW/在途）。</td>
+                            <td><code>ais_inv_ods.wind_cbondchangewindcode</code> · <code>rrs_securityinfo</code> · 池/日志/快照表</td>
+                        </tr>
+                        <tr>
+                            <td>10</td>
+                            <td><code>company_not_in_pool_bond_auto_out</code><br><span class="loc">CompanyNotInPoolBondAutoOutService</span></td>
+                            <td><code>0 3/10 * * * ?</code></td>
+                            <td><code>BOND</code></td>
+                            <td>出池主体（或目标池最新 Excel 主体调出生效）旗下普通债/CRMW 跟随记录自动出池（17 常规出池复核三条件）。</td>
+                            <td><code>ip_pool_status</code> · <code>ip_adjust_log</code></td>
+                        </tr>
+                        <tr>
+                            <td>11</td>
+                            <td><code>company_abs_bond_auto_in</code><br><span class="loc">CompanyAbsBondAutoInService</span></td>
+                            <td><code>0 5/10 * * * ?</code></td>
+                            <td><code>BOND</code></td>
+                            <td>ABS 进出池统一对账：已确认权益人自动跟进/跟出；未确认（<code>enableUnconfirmedIssuerIn</code> 默认 false）仅生待确认日志 + 写入 <code>ip_grade_rule_alert</code>。</td>
+                            <td><code>ip_pool_status</code> · <code>ip_adjust_log</code> · <code>ip_grade_rule_alert</code></td>
+                        </tr>
+                        <tr>
+                            <td>12</td>
+                            <td><code>crmw_forbidden_auto_out</code><br><span class="loc">CrmwForbiddenAutoOutService</span></td>
+                            <td><code>0 7/10 * * * ?</code></td>
+                            <td><code>CRMW</code></td>
+                            <td>标的债/标的发行人/凭证/创设方任一在禁止库即硬清退（不检锁定/冻结/开放日/调出限制，排除 Excel 保护）。</td>
+                            <td><code>ip_pool_status_crmw</code> · <code>ip_pool_status</code>(读) · <code>ip_adjust_log</code></td>
+                        </tr>
+                        <tr>
+                            <td>13</td>
+                            <td><code>bond_grade_inconformity_alert</code><br><span class="loc">GradeRuleAlertService</span></td>
+                            <td><code>0 0 1 * * ?</code></td>
+                            <td><span class="badge b-off">无（不改池）</span></td>
+                            <td>复核信用债 1~5 级在池债（含 ABS，担保债取入库快照担保人最新内评），生成/刷新/失效 <code>ip_grade_rule_alert</code>。</td>
+                            <td><code>ip_grade_rule_alert</code>（写） · 矩阵/池/快照/评级表（读）</td>
+                        </tr>
+                        <tr>
+                            <td>14</td>
+                            <td><code>hs_pool_full_excel_export</code><br><span class="loc">HsPoolFullExcelExportService</span></td>
+                            <td><code>0 10 1 * * ?</code></td>
+                            <td><span class="badge b-off">无（只读）</span></td>
+                            <td>导出恒生全量 Excel（排除普通证券状态 <code>D</code>）落盘 <code>yyyyMMdd/hs_pool_full.xlsx</code>（旧版归档 <code>bak</code>）。</td>
+                            <td><code>ip_pool_status(_crmw)</code> · <code>ip_investment_pool</code> · <code>rrs_securityinfo</code>（只读）</td>
+                        </tr>
+                        <tr>
+                            <td>15</td>
+                            <td><code>hs_pool_full_including_expired_excel_export</code><br><span class="loc">HsPoolFullIncludingExpiredExcelExportService</span></td>
+                            <td><code>0 20 1 * * ?</code></td>
+                            <td><span class="badge b-off">无（只读）</span></td>
+                            <td>同上，但普通证券包含已到期在池记录，落盘 <code>yyyyMMdd/hs_pool_full_including_expired.xlsx</code>。</td>
+                            <td>同上（只读）</td>
+                        </tr>
+                        <tr>
+                            <td>16</td>
+                            <td><code>hs_pool_increment_excel_export</code><br><span class="loc">HsPoolIncrementExcelExportService</span></td>
+                            <td><code>0 */6 * * * ?</code></td>
+                            <td><span class="badge b-off">无（只读）</span></td>
+                            <td>按 <code>initialStartTime</code>/上次成功时间水位导出审批通过的调入调出事件至 <code>yyyyMMdd/hs_pool_increment.xlsx</code>。</td>
+                            <td><code>ip_adjust_log</code> · <code>sys_scheduled_task_run_log</code> 等（只读）</td>
+                        </tr>
+                        <tr>
+                            <td>17</td>
+                            <td><code>company_observer_pool_sync</code><br><span class="loc">CompanyObserverPoolSyncService</span></td>
+                            <td><code>0 0 6 * * ?</code></td>
+                            <td><code>COMP</code></td>
+                            <td>同步 AIS 观察名单（类型 2 → 16 观察池，类型 3 → 23 重点观察），先出后入并处理关系池，排除 Excel 保护。</td>
+                            <td><code>ais_inv_analysis.company_observer_view</code>(读) · <code>ip_pool_status</code> · <code>ip_adjust_log</code></td>
+                        </tr>
+                        <tr>
+                            <td>18</td>
+                            <td><code>pledge_blacklist_daily_increment_reminder</code><br><span class="loc">PledgeBlacklistDailyIncrementReminderService</span></td>
+                            <td><code>0 0 9 * * ?</code></td>
+                            <td><span class="badge b-off">无（只读）</span></td>
+                            <td>按水位扫质押黑名单（默认 17）增量调库（排除到期债及 Excel 来源），仅记过程日志（通知通道待接入，不写预警表）。</td>
+                            <td><code>ip_adjust_log</code> · <code>sys_scheduled_task_run_log</code>（只读）</td>
+                        </tr>
+                        <tr>
+                            <td>19</td>
+                            <td><code>bond_issuer_not_in_company_pool_reminder</code><br><span class="loc">BondIssuerNotInCompanyPoolReminderService</span></td>
+                            <td><code>0 0 9 * * ?</code></td>
+                            <td><span class="badge b-off">无（只读）</span></td>
+                            <td>扫债券池（默认 15，支持 <code>mappings</code>）中主体不在对应主体池的债券（排除 CRMW 与 Excel 保护），仅记过程日志。</td>
+                            <td><code>ip_pool_status</code> · <code>rrs_securityinfo</code>（只读）</td>
+                        </tr>
+                        <tr>
+                            <td>20</td>
+                            <td><code>crmw_rule_alert</code><br><span class="loc">CrmwRuleAlertTaskService</span></td>
+                            <td><code>0 13 9 * * ?</code></td>
+                            <td><span class="badge b-off">无（不改池）</span></td>
+                            <td>扫生效 CRMW 组合创设方最新内评（低于 3 档）及观察/重点观察状态，维护 <code>ip_crmw_rule_alert</code>（晚于 06:00 同步与 09:07 禁投清退）。</td>
+                            <td><code>ip_crmw_rule_alert(_evt)</code>（写） · <code>ip_pool_status_crmw</code> 等（读）</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </section>
 
-            <article class="card">
-                <h3>主体下ABS债券自动入库（区分已确认发行人和未确认发行人）（仅债券） company_abs_bond_auto_in</h3>
-                <p>ABS 进出池的唯一入口：按池把「应在池」与「实际在池」求差集，替代原先散落在各主体联动任务里的 ABS 判断。</p>
-                <ul>
-                    <li>每 10 分钟执行一次（Cron：<code>0 5/10 * * * ?</code>，第 5/15/25/35/45/55 分），与「在池主体旗下债券自动入池（已排除ABS债）（仅债券）」错开</li>
-                    <li>Demo 参数 <code>{"enableIn":true,"enableOut":true,"enableUnconfirmedIssuerIn":false,"minDaysToMaturity":0}</code>。可用 <code>poolIds</code> 配置同池，用 <code>mappings</code> 中的 <code>bondPoolId</code>、<code>companyPoolId</code> 配置跨池。显式跨池映射覆盖该债券池的同池口径。</li>
-                    <li>开关：<code>enableIn</code> 控制入池、<code>enableOut</code> 控制出池，省略时入池默认关闭、出池默认开启，<strong>同时关闭则本轮失败</strong>。补入排除主档状态为 D 的 ABS，并按摘牌日计算剩余天数。小于 <code>minDaysToMaturity</code> 时跳过，默认 0 时摘牌当天可入。</li>
-                    <li>扫描池：参数 <code>poolIds</code> ∪ 关系绑定池 ∪ 已有生效主体的普通池 ∪ 当前已有 ABS 在池的池；CRMW 组合池跳过</li>
-                    <li><strong>已确认发行人</strong>（主档 <code>issuer_code</code> 有值）→ 直接跟随该主体在该池的进出自动入池、出池</li>
-                    <li><strong>未确认发行人</strong> → <code>enableUnconfirmedIssuerIn</code> 默认关闭。与 <code>enableIn</code> 同时开启时，按担保人 / 差额支付承诺人 / 债务主体 / 原始权益人四类关系匹配池内主体，<strong>只生成规则提醒与待确认日志</strong>，不自动落池</li>
-                    <li>出池保护：债级独立入库依据（手工、批量、Excel 入池）、未结束调库流程、未确认时其他关联主体仍在池，命中则只提醒不自动出池</li>
-                    <li>17 入出池均校验主体三条件；入池按 <code>market_codes</code> 校验市场，缺失或不受支持时跳过该只并记告警</li>
-                    <li>每个目标池先出后入。两个阶段分别批量读最新联动提醒，出池批量读在途审批，入池批量读所在池和待确认入池日志。</li>
-                    <li>按池提交，单池失败只回滚该池，不影响其他池</li>
-                </ul>
-            </article>
-            <article class="card">
-                <h3>在池主体旗下债券自动入池（已排除ABS债）（仅债券） company_inpool_bond_auto_in</h3>
-                <p>Demo 每十分钟第 1 分钟执行，按主体已生效的池状态及同池、跨池映射筛选普通债和 CRMW，ABS 单独对账。普通主体依据共用手工单券准入口径，包括禁止库、市场、容量、调入限制和 17 主体三条件。</p>
-                <p>联动调入仅因证券已在联动池而失败时，视为该联动已满足，继续办理同组仍需执行的调库项。其他校验失败仍跳过整组。</p>
-                <p>Demo 参数 <code>{"poolIds":[15,16,17,23],"minDaysToMaturity":0}</code>。<code>poolIds</code> 用于同池，跨池用 <code>mappings</code> 配置 <code>companyInPoolId</code> 和 <code>bondTargetPoolId</code>。规则绑定与已有生效主体的池按同池加入，并兼容旧同池任务配置。</p>
-                <p>已退市债券（主档状态 D）和已转正的临时旧码跳过。<code>minDaysToMaturity</code> 须为非负整数，按摘牌日判断最少剩余天数，省略或填 0 时摘牌当天可入，填 1 时摘牌当天不入。</p>
-                <p>候选交给 <code>BatchSecurityCheckService</code> 批量读取主档和补债资格，再按 Wind ISIN 展开同券市场代码。同池有直接候选时使用它自己的主体池依据，其余关联码沿用触发候选的依据。已退市或已过摘牌日的关联债券跳过。其他市场代码逐个校验，某一代码距摘牌天数不足或校验失败时，其余代码继续处理。各代码及自身的联动、互斥等配套项通过后，按实际代码生成批次并直接生效。任务明细记录跳过的券码、池和原因。</p>
-                <p>主体 Excel 调入及同批联动生效后，旗下普通债按主体决定优先补入，跳过评级、到期天数和材料校验。联动、互斥、关联券及在途校验继续执行。</p>
-                <p>本轮同码同池候选由已通过的调入项覆盖后跳过重复校验，实际写入后计入入池数。</p>
-                <p>「证券已在目标投资池中」只计未处理数量，过程日志和执行摘要仍记录同一券的其他校验失败原因。</p>
-                <p>自动补入担保债时，每条调入日志按实际证券代码保存快照，记录本轮校验采用的担保人及内评。</p>
-            </article>
-            <article class="card">
-                <h3>出池主体旗下债券自动出池（仅债券） company_not_in_pool_bond_auto_out</h3>
-                <ul>
-                    <li>Demo 每 10 分钟第 3 分执行，默认关闭调度。</li>
-                    <li><code>poolIds</code> 配置同池，Demo 为 <code>[15,16,17,23]</code>。跨池用 <code>mappings</code> 配置 <code>bondPoolId</code>（债券所在池）和 <code>companyPoolId</code>（主体依据池）。按目标池汇总补债映射、历史主体同池、出池参数、自动调出规则绑定和联动池等依据。</li>
-                    <li>扫描普通池内已生效且可识别的普通债及 CRMW 跟随记录。ABS 债及独立 CRMW 组合由各自的任务处理。退市债仅在涉及生效的主体 Excel 调出时继续校验。</li>
-                    <li>满足任一条件即进入出池校验。
-                        <ol>
-                            <li>该主体在债券目标池的最新 Excel 调出决定已生效，同时阻止其他映射和联动重新补入该池。</li>
-                            <li>发行主体在所有依据池均无有效留池依据。</li>
-                        </ol>
-                    </li>
-                    <li>保留来源不清和其他渠道独立入池的记录。命中调出限制池、调出互斥池或在途流程的债券跳过。</li>
-                    <li>黑名单质押库（17）常规出池时，主体仍在债券禁止库（15）、近一年最低认可外评为 AA- 及以下、仍在重点观察名单（23），满足任一项即留池。主体 Excel 调出触发时跳过这三项，仍检查调出限制、互斥和在途流程。</li>
-                    <li>撤销符合条件的跟随记录。目标池最后一条有效在池记录被撤销时，出池直接生效，写调库日志并计入实际出池。写日志失败时本轮回滚。</li>
-                </ul>
-            </article>
-            <article class="card">
-                <h3>不符合主体债入池规则提醒（含ABS债，担保债取快照担保人内评）（仅债券） bond_grade_inconformity_alert</h3>
-                <ul>
-                    <li>每天 01:00 执行（Cron：<code>0 0 1 * * ?</code>）</li>
-                    <li>对应老 <code>InconformityMaingrade2Job</code>（每天 9 点提醒，不自动出池）</li>
-                    <li>无需 param_json。扫描已在信用债 1～5 级但按当前特殊债规则不应继续持有的债券（<strong>含 ABS 债</strong>，不含境外债），写入 <code>ip_grade_rule_alert</code> 待办。</li>
-                    <li>复核前按当前在池记录 ID 排除 Excel 导入及同批关联、联动调入记录，以及「Excel主体跟随」债券。过程日志记录排除条数，旧待办未再命中时置为失效。</li>
-                    <li>ABS：确认权益人时已把该主体写进主档发行人字段，且确认后不再变更，直接取主档 <code>inner_issuer_rating</code>，<strong>不读入库快照</strong>。</li>
-                    <li>担保债：可能对应多个担保人，主档 <code>guarantor_id</code> 是逗号分隔的多值串，按当前在池记录的 <code>adjust_log_id</code> 读取入库快照，以当时选定的单一 <code>guarantor_id</code> 查询该担保人最新内评，再与发债主体内评取较优档。</li>
-                    <li>普通非担保债保持主档发行人内评口径。</li>
-                    <li>担保债缺少来源日志、入库快照或担保人代码时，本轮任务失败并回滚，错误中显示证券、池和已知的日志 ID，不关闭旧待办。Demo 中 <code>DBB001.IB</code> 的一级库记录按日志 <code>44</code> 读取 <code>C10008</code> 的入库快照。ABS 主体已明确但主档无内评时，提醒附主档主体代码。缺少主体代码时，任务直接生成“缺少入库评级主体代码，无法核实权益人内评”。</li>
-                    <li>执行摘要区分：本轮命中 / 沿用已处理（同券同池、同档位同原因的待办已处理过）/ 本轮失效（曾待处理、本轮未再命中）/ 仍待处理；影响条数取仍待处理。</li>
-                    <li>人工在「我的事宜」分级规则提醒页签可去调库或标记已处理；只有「标记已处理」会回写 <code>context_key</code>，去调库只提供证券池调整入口，下一轮同依据仍按提醒状态处理。</li>
-                </ul>
-            </article>
-            <article class="card">
-                <h3>Wind代码变更同步（仅债券） wind_code_sync</h3>
-                <p>Excel 来源的普通池及 CRMW 组合池记录也参与换码。</p>
-                <h4>执行调用链与各步写入</h4>
-                <p>这里的“登记”是 <code>rrs_temp_security_code</code> 业务表中的一条记录，普通 <code>official</code> 证券换码也会使用该表。准备登记和完成转正是两个步骤：新增登记时先保存旧码和 <code>temporary</code> 状态，后续方法才写入正式码和 <code>updated</code> 状态；复用已有登记时，原有目标码必须与本次新码一致。</p>
-                <div class="table-wrap">
-                    <pre>ScheduledTaskService.runTask()
-  │  按任务编码找到实现类，取得任务锁后调用 execute()
-  ↓
-WindCodeSyncService.execute()
-  │  记录任务开始、结束、耗时和执行结果
-  ↓
-doSync()
-  │  读取页面扩展参数 scanDays（默认 1），SQL 按数据库时间计算范围，再按 SEC_ID 取最新记录
-  │  同一 SEC_ID 只处理最新代码，主档 A 直接换成最终 C，统计成功、跳过和失败
-  ↓
-TempSecurityCodeService.editWindCodeChangeByJob(change)
-  │  单条事件的事务入口：以下操作一起提交，任一步失败全部回滚
-  │  按 SEC_ID 查询主档，检查是否已完成或已是新码，再检查已存在目标主档的来源和状态
-  │
-  ├─ prepareWindRegistration()
-  │    查询当前代码未完成的登记，已完成登记留作历史
-  │    无未完成登记：按旧证券信息新增，temp_security_code=旧码、status=temporary
-  │            此时不填写正式码；temporary 主档缺少原登记时直接报错
-  │    有登记：校验待转正状态、目标码、类型和市场后复用
-  │    在 memo 中附加事件去重标记；复用记录的备注随后续转正更新一起保存
-  │
-  ├─ windCodeSyncMapper.deleteWindHistoricalMaster()（仅目标为失效临时主档时）
-  │    按唯一目标代码删除失效的临时主档，保留其原创建时间用于重建
-  │
-  ├─ windCodeSyncMapper.editSecurityWindCodeToTemporary()
-  │    把旧主档改用临时 SEC_ID，释放正式 ID，并将状态置 D、来源置 temporary
-  │
-  ├─ windCodeSyncMapper.addSecurityWindCodeMaster()
-  │    使用原正式 SEC_ID 插入目标主档
-  │    来源 temporary 改为 temp_converted，official/temp_converted 保持不变
-  │
-  └─ editTempSecurityCodeToUpdated(..., true)
-       │  组装转正数据：正式码=本次新码、状态=updated、操作来源=job
-       │  true 表示 Wind 单码模式：只处理本次新码，不扩展同券其他市场代码
-       ↓
-     convertTempSecurityBusinessData()
-       │
-       ├─ prepareWindCodeConversion() / prepareCrmwConversion()
-       │    查询旧码当前在池记录和在途申请，准备普通池及 CRMW 转换计划
-       │    校验新码主数据、市场、池关系和申请冲突，全部通过后再更新登记
-       │
-       ├─ tempSecurityCodeMapper.editTempSecurityCodeToUpdated()
-       │    真正更新登记表：写入新码及正式证券信息、job 来源和事件标记
-       │    将 status 从 temporary 改为 updated，此时仍在本条事务内
-       │
-       ├─ convertOrdinaryPoolBusinessData()
-       │    已在池：生成旧码调出、新码调入流水，并更新池状态；避免重复入池
-       │    在途申请：更新日志代码，按目标主档新增快照，旧快照保留，审批不变
-       │    无业务引用：不生成调库流水；历史终态申请保留原样
-       │
-       └─ convertCrmwBusinessData()
-            同一凭证下转换标的代码：已在池旧出新入，在途更新日志代码并新增快照
-            保留原凭证及审批流程；另处理匹配旧码的 CRMW 凭证字段引用</pre>
-                </div>
-                <p>事件标记在准备登记时就已组装，但此时不代表换码完成。只有本条事务成功提交、登记状态为 <code>updated</code> 且来源为 <code>job</code> 后，后续扫描才按该标记跳过重复事件；业务转换失败时，主档换码、登记和相关业务写入一起回滚。</p>
-                <h4>扫描、处理规则与演示数据</h4>
-                <ul>
-                    <li>每 10 分钟执行一次（Demo Cron：<code>0 2/10 * * * ?</code>）。编辑任务，在“扩展参数”填写 <code>{"scanDays":3}</code> 可从数据库当前日期的 3 天前开始扫描；Demo 预置 <code>{"scanDays":1}</code>。保存后下一次执行生效。</li>
-                    <li><code>scanDays</code> 须为 int 范围内的正整数，扩展参数留空或省略该字段时默认 1 天；填 NULL、0、负数、小数、字符串、布尔值、未知字段或错误 JSON 时，扫描前报错。SQL 使用 <code>CHANGE_DATE &gt;= DATE_FORMAT(TIMESTAMPADD(DAY, -#{scanDays}, NOW()), '%Y%m%d')</code>，仅绑定天数，日期由数据库计算，不增加今天上限；按八位日期筛选，包含起始日期。同一 SEC_ID 先按 CHANGE_DATE 取最新，同日取最新 OPDATE，空值排在有效时间之前。</li>
-                    <li>任务按完整标记去重。标记由 <code>SEC_ID + 变更记录旧代码 + 新代码 + CHANGE_DATE + OPDATE</code> 组成，<code>OPDATE</code> 缺失时保留空位。证券匹配始终使用 <code>SEC_ID</code>。临时代码记录指 <code>rrs_temp_security_code</code> 表中的一条数据。</li>
-                    <li>按 <code>SEC_ID</code> 查询当前主档。目标码已有主档时，只允许重建 <code>security_source=temporary</code> 且 <code>security_status=D</code> 的记录，普通定时转正留下的失效临时主档也适用。任务在同一事务内按唯一 <code>wind_code</code> 删除符合条件的目标行，释放仍持有本次正式 ID 的旧主档，再插入目标行并带回原创建时间。目标码首次换入时直接插入。有效的临时主档和正式主档占用目标码时会报错。</li>
-                    <li>源记录为 A→B、B→C 而主档仍为 A 时，直接执行 A→C。逐次执行 A→B→C→B→A 时，保留 A、B、C 三条主档和四次登记，正式 ID 回到 A。失效临时主档的市场优先读与其临时 ID 匹配的最近成功登记。缺主档和已是新码的事件分别计入跳过。</li>
-                    <li><code>official</code> 只补转换登记并保留来源；<code>temporary</code> 复用原登记并转为 <code>temp_converted</code>，使用登记中已核实的市场；<code>temp_converted</code> 新增本次登记、保留原转换历史。</li>
-                    <li>Wind 换码允许同步退市证券的代码。旧主档为 <code>D</code> 时，新码沿用 <code>D</code>，已有在池和在途记录按原规则迁移。人工转正和临时代码定时转正仍要求目标证券未退市。</li>
-                    <li>仅替换本次旧新码，不扩展同券其他市场。复用普通池、CRMW 标的及在途申请转换：已在池生成系统出入库记录，在途保留原审批，历史终态不改码；无业务引用不制造调库流水。</li>
-                    <li>普通池和 CRMW 的旧代码出库记录，调整类型为“Wind代码变更调出”，后端使用 <code>AdjustType.WIND_CODE_CHANGE_OUT</code>；新代码入库及原待审批申请的调整类型沿用现有规则。</li>
-                    <li><b>证券基础信息快照</b>：Wind 换码与临时代码转正统一按目标代码当前主档新增普通池或 CRMW 快照，旧代码快照不改码、不覆盖、不删除，也不把旧快照业务值或空值复制到新快照。在途申请沿用原日志 ID，详情及审批按“日志 ID + 证券代码”区分，CRMW 凭证信息取本笔日志。主档换码不额外补齐利率、评级等字段；无业务引用及跳过、重复事件不新增快照，写入失败整次回滚。本次不自动处理已换码的存量数据。</li>
-                    <li>每次实际换码成功，固定写一条 <code>rrs_temp_security_code_update_log</code> 登记映射（<code>replace_table_name=rrs_temp_security_code</code>、<code>replace_record_id=登记ID</code>），记录主档实际旧码到新码；无业务引用也记录。有业务引用另存原有明细，跳过或重复事件不追加；日志写入失败时整次回滚。</li>
-                    <li>每条事件独立事务，主档、登记、池状态、日志和快照一起提交或回滚；备注保留原内容并追加源记录的完成标记（B→C）；实际转换记录保存主档当前码到新码（A→C），成功后供重复扫描去重。失败项在扫描窗口内重试，超窗需核查并专项补执行。</li>
-                    <li>任务状态与单条换码结果分别统计：正常完成扫描和逐条处理即显示“任务结束（成功）”，单条失败仍记录 ERROR、失败数量及原因，影响条数仅计实际成功数；只有扫描或任务级异常导致执行未完成才显示任务失败。</li>
-                    <li>同一 SEC_ID 的最新 CHANGE_DATE 和 OPDATE 并列时，新代码相同只处理一次，新代码不同时记录 ERROR 并核查源数据。新码占用其他主档、临时代码记录状态或目标冲突、来源不一致、日期无效仍报错；源记录旧码不在主档中不再作为跳过理由。</li>
-                    <li>与 <code>bond_temp_code_replace</code> 使用独立任务编码、独立扫描入口，共用业务转换组件；后者仍按原规则扩展同券全部市场。</li>
-                    <li>换码演示预置 16 条变更记录，日期按数据库时间生成。取最新记录后有 12 条候选，11 条成功、1 条因主档缺失跳过。再次执行时 11 条因重复跳过，缺失主档仍跳过。</li>
-                    <li>配套数据：表结构就绪后可用脚本工具完整初始化 Demo（<code>INIT_ALL_DEMO</code>）；按模块需同时恢复外部证券主档、临时代码、字典、投资池配置、证券调库运行态、CRMW 池状态和 AIS ODS Demo。无论哪种方式，从头演示前还须清空普通/CRMW 调库快照，这两张表不由 Demo 脚本灌数。任务先保持关闭，恢复完整后手动执行；从头演示需恢复相同范围，只重置 ODS 不会恢复业务数据。</li>
-                    <li>四类来源样例：<code>108008901.IB→108008906.IB</code> 为 official 无登记，新增登记且保留来源；<code>WCTMP001.IB→WCTMP006.IB</code> 为 temporary，复用 id=4 登记并转为 temp_converted；<code>WCDMISS001.IB→WCDMISS002.IB</code> 无主档，只提示；<code>ABN002.IB→ABN007.IB</code> 为 temp_converted，新增本次登记并保留 <code>TMP002.IB→ABN002.IB</code> 历史。</li>
-                    <li>业务样例：<code>MTN001.IB→MTN006.IB</code> 同时迁移三级库及 CRMW 标的，凭证 <code>CRMW001.IB</code> 不变；<code>GSB001.SH→GSB006.SH</code> 保留待审批申请 id=8 的批次、流程和步骤，新增目标代码快照、保留旧快照，不提前入池；WCTMP、ABN 无业务引用，只改主档及登记。</li>
-                    <li>主档落后样例：<code>WCH_DEMO_013</code> 的 SEC_ID=S9001046 当前码是 PPN001.IB，最新源记录为 PPN000.IB→PPN006.IB。任务直接执行 PPN001.IB→PPN006.IB，临时代码记录保存实际旧新码，不创建 PPN000.IB。</li>
-                    <li>待转正样例中，<code>WCTMP001.IB</code> 已在观察池（16），换码时同步池状态。新增事件 <code>WCH_DEMO_014</code> 将无调库业务的 <code>WCTMP002.IB</code> 换成 <code>WCTMP007.IB</code>。它复用登记 ID 5，保留失效旧主档 <code>TEMP_WCTMP002.IB</code>，新主档承接 <code>S9001052</code> 并标记为 <code>temp_converted</code>。两组样例的主档均已由外部数据补齐 SEC_ID，Wind 任务按该 ID 匹配。</li>
-                    <li>反向换码样例 <code>WCH_DEMO_016</code> 将状态为 <code>D</code> 的 <code>102684582.IB</code> 换回 <code>q26111727.IB</code>。新主档沿用 <code>S77052872</code> 和 <code>D</code>，原转正登记继续保留。</li>
-                    <li>演示编码只变化数字末位，市场后缀不变：<code>108008901.IB→108008906.IB</code>、<code>198101.SH→198106.SH</code>、<code>128101.SZ→128106.SZ</code>；XYB 的两条历史为 <code>XYB001.IB→XYB006.IB→XYB007.IB</code>，本次只生成 <code>XYB001.IB→XYB007.IB</code> 的业务记录，不创建中间码 XYB006.IB。</li>
-                </ul>
-            </article>
-        </div>
-        <div class="note">
-            <ul class="notes">
-                <li>新增任务步骤：① <b>先评估执行顺序</b>（需求 29 第 4.1 / 4.2 节）再定 cron；② 页面新增配置记下 task_code；③ 实现 <code>RrsScheduledTask</code> 并覆盖 <code>getParamHelp</code>；④ 部署后执行。</li>
-                <li>不同 taskCode 无全局锁。Demo 中，临时代码替换每天 04:40、08:40、09:40、13:40、18:40、22:40 执行。晚间依次执行 22:00 债券类型变更、23:00 到期债券、23:05 CRMW 到期、23:10 外评主体出池和 23:15 外评主体入池，次日 06:00 同步主体观察名单，09:00 并行执行两项提醒。普通债补入、Wind 换码、普通债跟随出池和「主体下ABS债券自动入库（区分已确认发行人和未确认发行人）（仅债券）」每 10 分钟分别在第 1、2、3、5 分钟执行。三项恒生池 Excel 导出任务只读。</li>
-                <li>演示数据：<code>rrs_scheduled_task_demo_data.sql</code>（脚本工具可初始化；<b>cron</b> 须与上述执行顺序一致，列表 id 不要求）。</li>
-            </ul>
-        </div>
-    </section>
+        <section id="batch-rules" class="section">
+            <h2 class="section-title">3. 自动调库批次号规范与 Cron 依赖要点</h2>
+            <p class="section-subtitle">维护 Cron 或新增任务前请核对 <code>requirements/29-scheduled-task.md</code> 4.1 / 4.2 节。</p>
 
-    <section class="panel" id="tables">
-        <h2>涉及表、用途与触发场景</h2>
-        <p class="sub">读写口径包含配置维护、调度摘要与执行历史。</p>
-        <div class="table-wrap">
-            <table>
-                <thead>
-                <tr>
-                    <th>表名</th>
-                    <th>用途</th>
-                    <th>主要读写</th>
-                    <th>触发场景</th>
-                </tr>
-                </thead>
-                <tbody>
-                <tr>
-                    <td><span class="name">sys_scheduled_task</span></td>
-                    <td>任务配置主表：编码、名称、说明、cron、启停、param_json、最近执行摘要</td>
-                    <td>
-                        <span class="tag r">读</span>
-                        <span class="tag w">写</span>
-                        <span class="tag u">改</span>
-                    </td>
-                    <td>列表/详情/新增/编辑/删除；每次执行后更新 last_run_*</td>
-                </tr>
-                <tr>
-                    <td><span class="name">sys_scheduled_task_evt</span></td>
-                    <td>配置变更审计（含 oprt_type：INSERT/UPDATE/DELETE）</td>
-                    <td><span class="tag w">写</span></td>
-                    <td>addTask / editTask / deleteTask</td>
-                </tr>
-                <tr>
-                    <td><span class="name">sys_scheduled_task_run_log</span></td>
-                    <td>执行历史：状态、摘要 message、过程日志 detail_log、触发方式、操作人</td>
-                    <td>
-                        <span class="tag r">读</span>
-                        <span class="tag w">写</span>
-                    </td>
-                    <td>手动执行 / 定时触发；历史分页查询</td>
-                </tr>
-                </tbody>
-            </table>
-        </div>
-        <div class="note" style="margin-top:16px">
-            <ul class="notes">
-                <li>建表与演示脚本：<code>sql/rrs_scheduled_task_schema.sql</code>、<code>rrs_scheduled_task_demo_data.sql</code>（已注册 ScriptTool）。</li>
-                <li>若已有库表缺 <code>detail_log</code>：<code>ALTER TABLE sys_scheduled_task_run_log ADD COLUMN detail_log TEXT ...</code>（见 schema 文件注释）。</li>
-            </ul>
-        </div>
-    </section>
+            <div class="table-wrap">
+                <table aria-label="批次号与错峰原则">
+                    <thead>
+                        <tr>
+                            <th style="width: 24%;">规范项</th>
+                            <th style="width: 76%;">执行口径</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr><td><strong>批次号与日志口径</strong></td><td>主体及主体关系池用 <code>COMP</code>；单独债券/旗下同步债用 <code>BOND</code>；CRMW 组合用 <code>CRMW</code>；换码用 32 位 UUID（在途沿用原批次）。任务过程日志不输出批次号，业务 <code>ip_adjust_log</code> 保留；定时任务自动生成的调库记录只写 <code>adjust_reason</code>，<code>adjust_advice</code> 保持 <code>NULL</code>。</td></tr>
+                        <tr><td><strong>关键 Cron 先后顺序</strong></td><td>1. 每 10 分钟错峰：第 1 分补普通债 → 第 2 分 Wind 换码 → 第 3 分出普通债 → 第 5 分 ABS 对账 → 第 7 分 CRMW 禁投清退；<br>2. 夜间清理：22:00 改类型 → 22:40/22:45 临时码转正 → 23:00/23:05 到期出池 → 23:10 外评出 17 → 23:15 外评入 17；<br>3. 凌晨复核导出：01:00 分级提醒 → 01:10/01:20 恒生全量导出；<br>4. 日间同步预警：06:00 观察名单同步 → 09:00 两项增量/一致性日志提醒 → 09:13 CRMW 规则提醒。</td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </section>
 
-    <section class="panel" id="notes">
-        <h2>规则说明与代码索引</h2>
-        <p class="sub">实现约定与排查入口。</p>
-        <div class="logic">
-            <article class="card">
-                <h3>规则要点</h3>
-                <ul>
-                    <li>全部接口 POST，前缀 <code>/api/v1/scheduledTask</code>，返回 <code>ApiResponse</code>。</li>
-                    <li>扩展参数仅 JSON；业务失败（参数非法等）历史记 fail，不把「跳过」当成功。</li>
-                    <li>关闭「启用调度」后仍可手动执行。</li>
-                    <li>前端页：<code>pages/scheduled_task.html</code>（RRS配置菜单）。</li>
-                </ul>
-            </article>
-            <article class="card">
-                <h3>代码索引</h3>
-                <ul>
-                    <li>Controller：<code>ScheduledTaskController</code></li>
-                    <li>编排：<code>ScheduledTaskService</code>、<code>DynamicTaskScheduler</code></li>
-                    <li>扩展点：<code>RrsScheduledTask</code>、<code>TaskDetailLog</code>、<code>ScheduledTaskResult</code></li>
-                    <li>业务：<code>AutoAdjustService</code>、<code>CrmwExpiredAutoOutService</code>、<code>CompanyOuterRatingNotAaMinusAutoOutService</code>、<code>CompanyOuterRatingAaMinusAutoInService</code>、<code>CompanySamePoolBondAutoInService</code>、<code>CompanyNewBondAutoInService</code>、<code>CompanyNotInPoolBondAutoOutService</code></li>
-                    <li>需求文档：backend <code>requirements/29-scheduled-task.md</code>（执行顺序见 4.1 / 4.2）</li>
-                </ul>
-            </article>
-        </div>
-    </section>
-    <p><a class="back" href="module-tables-index.html">← 返回模块文档目录</a></p>
-<section class="panel" id="crmw-forbidden-auto-out"><h2>CRMW关联禁投自动出库</h2>
-<p>任务编码 <code>crmw_forbidden_auto_out</code>，Cron <code>0 7/10 * * * ?</code>，每小时第7、17、27、37、47、57分执行，Demo默认关闭，扩展参数留空。</p>
-<ol>
-<li>标的债券：A 公司发行的债券，是接受信用保护的对象</li>
-<li>CRMW 凭证：由 B 机构创设／提供信用保护，与标的债券形成在库组合</li>
-<li>按当前在池状态 ID 排除 Excel 导入及同批配套调入的组合。其他组合的标的债券、A 公司、CRMW 凭证或 B 机构任一已在有效禁止库时清退，主体分别取各自主档的发行主体代码</li>
-<li>只生成系统自动CRMW出库记录，不重复进入禁止库，不连带禁投另一端，不自动恢复旧组合；观察、重点观察、黑名单质押库和低内评不单独触发本任务</li>
-<li>组合通常一千多条、最多不到一万条，一次读取全部有效组合，不分页不排序，批量读取证券与主体依据，按原状态主键精确退出；同组合多原因合并，同一凭证或标的关联多个组合时分别处理</li>
-<li>每个组合独立事务，同组合在本池最后一条生效状态退出时，状态和出库流水同时提交。该条失败只回滚自己、记录错误并继续。主档或双方唯一主体代码缺失时只记录该条错误。任务结果汇总成功和失败数量，公共查询异常时返回任务级失败</li>
-<li>扫描和出库均在任务Service内：入口不加整体事务，执行时通过ObjectProvider取得任务的Spring代理，逐条调用本类公开方法，由 <code>@Transactional(rollbackFor = Exception.class)</code> 管理该组合的出库和日志；避免this自调用绕过事务，无需开启循环依赖，也不依赖CRMW调整Service。单条失败回滚后，继续处理下一条</li>
-<li>禁投硬清退不执行人工锁定、冻结期、开放日、调出限制或到期日校验。当前不修改CRMW调入及最终审批校验，在两次任务之间可能仍入库，下一轮再清退</li>
-<li>部署后在定时任务管理新增配置，先手动执行核对再启用；不为增加任务重置现有业务数据。不同任务无编排，Cron错开不保证前序完成，需按实际耗时留间隔</li>
-</ol></section>
-<section class="panel"><h2>CRMW规则提醒</h2><p>债券业务新增独立“CRMW规则提醒”Tab；任务crmw_rule_alert每天09:13、默认关闭。独立CrmwRuleAlertTaskService通过execute()包装计时、日志、异常和结果，私有doScanCrmwRuleAlerts()负责扫描；任务Mapper与提醒页面Mapper分开。复核前排除 Excel 导入及同批配套调入的组合。按凭证创设方最新内评低于3档或观察/重点观察状态生成独立待办，只提醒不改池，所有变更保存审计。<a href="crmw-rule-alert-tables.html">规则、接口、表结构及启用说明</a></p></section>
-</main>
+        <section id="tables" class="section">
+            <h2 class="section-title">4. 接口清单与核心调度表</h2>
+            <p class="section-subtitle"><code>ScheduledTaskController</code> 提供 8 个管理接口，任务编码正则 <code>^[a-zA-Z][a-zA-Z0-9_]{1,49}$</code>。</p>
+
+            <div class="table-wrap">
+                <table aria-label="定时任务管理接口与表">
+                    <thead>
+                        <tr>
+                            <th style="width: 44%;">POST 接口 / 核心表</th>
+                            <th style="width: 14%;">类型</th>
+                            <th style="width: 42%;">说明</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr><td><code>/api/v1/scheduledTask/{queryTaskList,queryTaskPage,queryTask,queryRunLogPage}</code></td><td><span class="badge b-off">查询接口</span></td><td>全量下拉（供投资池自动规则绑定）、分页列表、单条详情与执行历史。</td></tr>
+                        <tr><td><code>/api/v1/scheduledTask/{addTask,editTask,deleteTask,executeTask}</code></td><td><span class="badge b-warn">写 / 触发接口</span></td><td>新增/改配置（编码不可改）/逻辑删并即时重挂调度、手动立即执行。</td></tr>
+                        <tr><td><code>sys_scheduled_task</code> / <code>sys_scheduled_task_evt</code></td><td><span class="badge b-warn">读 / 写</span></td><td>任务配置、Cron、JSON 参数、最近运行摘要与配置审计表。</td></tr>
+                        <tr><td><code>sys_scheduled_task_run_log</code></td><td><span class="badge b-warn">读 / 写</span></td><td>每次运行状态、摘要（≤1000 字）、过程日志（≤80000 字）及增量水位依据。</td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </section>
+    </main>
+
+    <footer>智慧风控平台业务文档 · 定时任务管理（20 项内置任务）· 按当前前后端源码核对生成</footer>
 </body>
 </html>

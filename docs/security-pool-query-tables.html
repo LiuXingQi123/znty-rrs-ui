@@ -2,492 +2,314 @@
 <html lang="zh-CN">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width,initial-scale=1">
-    <title>证券池查询｜表与业务逻辑</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>证券池查询｜口径与规则速查</title>
     <style>
         body.docs-page-security-pool-query-tables {
-            --primary: #2743A4;
-            --primary-light: #E9ECF6;
             --bg: #f4f7fb;
-            --panel: #ffffff;
+            --surface: #ffffff;
+            --surface-soft: #f8fafc;
             --text: #1f2937;
-            --regular: #475467;
             --muted: #64748b;
             --line: #dbe4ef;
-            --success: #15803d;
-            --success-bg: #eaf8ef;
-            --warn: #b45309;
-            --warn-bg: #fff4df;
-            --danger: #b42318;
-            --danger-bg: #fff0ee;
-            --shadow: 0 12px 32px rgba(31, 42, 68, 0.08)
+            --line-soft: #e8eef6;
+            --primary: #2743a4;
+            --primary-dark: #1f3683;
+            --primary-soft: #e9ecf6;
+            --green: #15803d;
+            --green-soft: #eaf8ef;
+            --orange: #b45309;
+            --orange-soft: #fff4df;
+            --red: #b42318;
+            --red-soft: #fff0ee;
+            --purple: #6941c6;
+            --purple-soft: #f2edff;
+            --gray: #475467;
+            --gray-soft: #f1f5f9;
+            --shadow: 0 10px 28px rgba(31, 42, 68, 0.06);
         }
-
-        body.docs-page-security-pool-query-tables, body.docs-page-security-pool-query-tables * {
-            box-sizing: border-box
-        }
-
-        html {
-            scroll-behavior: smooth
-        }
-
+        body.docs-page-security-pool-query-tables,
+        body.docs-page-security-pool-query-tables * { box-sizing: border-box; }
+        html { scroll-behavior: smooth; }
         body.docs-page-security-pool-query-tables {
-            margin: 0;
-            background: var(--bg);
-            color: var(--text);
-            font: 14px/1.65 "Microsoft YaHei", "PingFang SC", Arial, sans-serif
+            margin: 0; color: var(--text); background: var(--bg);
+            font-family: "PingFang SC", "Microsoft YaHei", Arial, sans-serif;
+            font-size: 13.5px; line-height: 1.65;
         }
-
-        .docs-page-security-pool-query-tables .wrap {
-            width: min(1760px, calc(100% - 32px));
-            margin: 0 auto
+        .docs-page-security-pool-query-tables .hero { color: #fff; background: linear-gradient(125deg, #1f3683 0%, #2743a4 58%, #4d6ca0 100%); }
+        .docs-page-security-pool-query-tables .hero-inner,
+        .docs-page-security-pool-query-tables .page { width: min(1760px, calc(100% - 32px)); margin: 0 auto; }
+        .docs-page-security-pool-query-tables .hero-inner { padding: 24px 0 22px; }
+        .docs-page-security-pool-query-tables .eyebrow { margin: 0 0 4px; font-size: 12px; font-weight: 700; letter-spacing: 0.12em; opacity: 0.82; }
+        .docs-page-security-pool-query-tables h1 { margin: 0; font-size: clamp(24px, 2.6vw, 32px); line-height: 1.25; }
+        .docs-page-security-pool-query-tables .hero-description { max-width: 980px; margin: 8px 0 0; color: rgba(255, 255, 255, 0.88); font-size: 13.5px; }
+        .docs-page-security-pool-query-tables .summary-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; max-width: 960px; margin-top: 14px; }
+        .docs-page-security-pool-query-tables .summary-item { padding: 9px 13px; border: 1px solid rgba(255, 255, 255, 0.22); border-radius: 10px; background: rgba(255, 255, 255, 0.1); backdrop-filter: blur(6px); }
+        .docs-page-security-pool-query-tables .summary-label { display: block; font-size: 11.5px; opacity: 0.82; }
+        .docs-page-security-pool-query-tables .summary-value { display: block; margin-top: 2px; font-size: 13.5px; font-weight: 700; }
+        .docs-page-security-pool-query-tables .page { padding: 20px 0 48px; }
+        .docs-page-security-pool-query-tables .quick-nav {
+            position: sticky; top: 8px; z-index: 20; display: flex; flex-wrap: nowrap; gap: 6px;
+            margin-bottom: 18px; padding: 8px 10px; overflow-x: auto; border: 1px solid var(--line);
+            border-radius: 12px; background: rgba(255, 255, 255, 0.96); box-shadow: 0 6px 18px rgba(31, 42, 68, 0.07);
         }
-
-        .docs-page-security-pool-query-tables header {
-            padding: 28px 0 24px;
-            color: #fff;
-            background: linear-gradient(125deg, #1F3683 0%, #2743A4 58%, #4D6CA0 100%);
-            border: 0
-        }
-
-        .docs-page-security-pool-query-tables .kicker {
-            margin: 0 0 4px;
-            color: #fff;
-            font-size: 12px;
-            font-weight: 700;
-            letter-spacing: .14em;
-            opacity: .82
-        }
-
-        .docs-page-security-pool-query-tables h1 {
-            margin: 0;
-            font-size: clamp(26px, 3vw, 36px);
-            line-height: 1.25
-        }
-
-        .docs-page-security-pool-query-tables header p.desc {
-            max-width: 900px;
-            margin: 8px 0 0;
-            color: rgba(255, 255, 255, .86);
-            font-size: 14px
-        }
-
-        .docs-page-security-pool-query-tables .stats {
-            display: grid;
-            grid-template-columns: repeat(3, minmax(0, 1fr));
-            gap: 10px;
-            max-width: 760px;
-            margin-top: 16px
-        }
-
-        .docs-page-security-pool-query-tables .stat {
-            padding: 10px 14px;
-            color: #fff;
-            border: 1px solid rgba(255, 255, 255, .22);
-            border-radius: 12px;
-            background: rgba(255, 255, 255, .1);
-            font-weight: 700;
-            backdrop-filter: blur(8px)
-        }
-
-        .docs-page-security-pool-query-tables main {
-            padding: 28px 0 56px
-        }
-
-        .docs-page-security-pool-query-tables .nav {
-            position: sticky;
-            top: 10px;
-            z-index: 10;
-            display: flex;
-            gap: 8px;
-            margin-bottom: 24px;
-            padding: 10px;
-            overflow-x: auto;
-            background: rgba(255, 255, 255, .94);
-            border: 1px solid var(--line);
-            border-radius: 12px;
-            box-shadow: 0 6px 18px rgba(31, 42, 68, .07)
-        }
-
-        .docs-page-security-pool-query-tables .nav a {
-            flex: none;
-            padding: 7px 12px;
-            color: #344054;
-            text-decoration: none;
-            border-radius: 8px
-        }
-
-        .docs-page-security-pool-query-tables .nav a:hover {
-            color: var(--primary);
-            background: var(--primary-light)
-        }
-
-        .docs-page-security-pool-query-tables .panel {
-            margin-bottom: 24px;
-            padding: 26px;
-            background: var(--panel);
-            border: 1px solid var(--line);
-            border-radius: 16px;
-            box-shadow: var(--shadow);
-            scroll-margin-top: 78px
-        }
-
-        .docs-page-security-pool-query-tables h2 {
-            margin: 0 0 6px;
-            font-size: 22px
-        }
-
-        .docs-page-security-pool-query-tables .sub {
-            margin: 0 0 20px;
-            color: var(--muted);
-            font-size: 14px
-        }
-
-        .docs-page-security-pool-query-tables .flow {
-            display: grid;
-            grid-template-columns: repeat(5, minmax(0, 1fr));
-            gap: 30px
-        }
-
-        .docs-page-security-pool-query-tables .step {
-            min-height: 150px;
-            padding: 18px;
-            border: 1px solid var(--line);
-            border-top: 4px solid var(--primary);
-            border-radius: 12px;
-            background: #f8fafc
-        }
-
-        .docs-page-security-pool-query-tables .step b {
-            display: block;
-            margin-bottom: 8px;
-            color: var(--primary);
-            font-size: 15px
-        }
-
-        .docs-page-security-pool-query-tables .step span {
-            color: var(--regular)
-        }
-
-        .docs-page-security-pool-query-tables .logic {
-            display: grid;
-            grid-template-columns: repeat(2, minmax(0, 1fr));
-            gap: 16px
-        }
-
-        .docs-page-security-pool-query-tables .card {
-            padding: 18px;
-            border: 1px solid var(--line);
-            border-radius: 12px;
-            background: #f8fafc
-        }
-
-        .docs-page-security-pool-query-tables .card h3 {
-            margin: 0 0 10px;
-            color: #123d83;
-            font-size: 16px
-        }
-
-        .docs-page-security-pool-query-tables .card ul,.docs-page-security-pool-query-tables .card ol {
-            margin: 0;
-            padding-left: 20px
-        }
-
-        .docs-page-security-pool-query-tables .card li + li {
-            margin-top: 6px
-        }
-
-        .docs-page-security-pool-query-tables .api {
-            display: inline-block;
-            margin: 0 0 16px;
-            padding: 5px 9px;
-            color: #0f4cba;
-            background: var(--primary-light);
-            border: 1px solid #c7d7f5;
-            border-radius: 4px;
-            font: 13px Consolas, monospace
-        }
-
-        .docs-page-security-pool-query-tables .table-wrap {
-            overflow-x: auto;
-            border: 1px solid var(--line);
-            border-radius: 12px
-        }
-
-        .docs-page-security-pool-query-tables table {
-            width: 100%;
-            min-width: 960px;
-            border-collapse: collapse
-        }
-
-        .docs-page-security-pool-query-tables th,.docs-page-security-pool-query-tables td {
-            padding: 13px 14px;
-            border-bottom: 1px solid var(--line);
-            text-align: left;
-            vertical-align: top
-        }
-
-        .docs-page-security-pool-query-tables th {
-            background: #f1f5f9;
-            color: var(--regular);
-            font-size: 13px;
-            white-space: nowrap
-        }
-
-        .docs-page-security-pool-query-tables tr:last-child td {
-            border-bottom: 0
-        }
-
-        .docs-page-security-pool-query-tables tbody tr:hover {
-            background: #f8fbff
-        }
-
-        .docs-page-security-pool-query-tables code,.docs-page-security-pool-query-tables .name {
-            font-family: Consolas, monospace
-        }
-
-        .docs-page-security-pool-query-tables .name {
-            color: #183A83;
-            font-weight: 700
-        }
-
-        .docs-page-security-pool-query-tables .tag {
-            display: inline-block;
-            margin: 1px 3px 1px 0;
-            padding: 2px 8px;
-            border-radius: 999px;
-            font-size: 12px;
-            font-weight: 700;
-            white-space: nowrap
-        }
-
-        .docs-page-security-pool-query-tables .r {
-            color: var(--primary);
-            background: var(--primary-light)
-        }
-
-        .docs-page-security-pool-query-tables .w {
-            color: var(--success);
-            background: var(--success-bg)
-        }
-
-        .docs-page-security-pool-query-tables .u {
-            color: var(--warn);
-            background: var(--warn-bg)
-        }
-
-        .docs-page-security-pool-query-tables .d {
-            color: var(--danger);
-            background: var(--danger-bg)
-        }
-
-        .docs-page-security-pool-query-tables .note {
-            margin-top: 18px;
-            padding: 14px 16px;
-            color: #5c4508;
-            border: 1px solid #f1d58b;
-            border-left: 4px solid #d1a777;
-            border-radius: 8px;
-            background: #fff9e8
-        }
-
-        .docs-page-security-pool-query-tables .notes {
-            margin: 0;
-            padding-left: 20px
-        }
-
-        .docs-page-security-pool-query-tables .notes li + li {
-            margin-top: 5px
-        }
-
-        .docs-page-security-pool-query-tables .back {
-            color: var(--primary);
-            text-decoration: none
-        }
-
-        .docs-page-security-pool-query-tables footer {
-            padding: 0 0 28px;
-            color: var(--muted);
-            text-align: center
-        }
-
-        @media (max-width: 1050px) {
-            .docs-page-security-pool-query-tables .stats {
-                grid-template-columns: repeat(2, minmax(0, 1fr))
-            }
-
-            .docs-page-security-pool-query-tables .flow,.docs-page-security-pool-query-tables .logic {
-                grid-template-columns: 1fr
-            }
-
-            .docs-page-security-pool-query-tables .step {
-                min-height: 0
-            }
-        }
-
+        .docs-page-security-pool-query-tables .quick-nav a { flex: 0 0 auto; padding: 6px 11px; color: #344054; border-radius: 8px; font-size: 13px; font-weight: 500; text-decoration: none; white-space: nowrap; }
+        .docs-page-security-pool-query-tables .quick-nav a:hover { color: var(--primary); background: var(--primary-soft); }
+        .docs-page-security-pool-query-tables .quick-nav a.nav-key { color: var(--primary); font-weight: 700; }
+        .docs-page-security-pool-query-tables .section { margin-top: 20px; padding: 22px 24px; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); box-shadow: var(--shadow); scroll-margin-top: 68px; }
+        .docs-page-security-pool-query-tables .section:first-of-type { margin-top: 0; }
+        .docs-page-security-pool-query-tables .section-title { margin: 0 0 4px; color: var(--text); font-size: 19px; font-weight: 700; line-height: 1.35; }
+        .docs-page-security-pool-query-tables .section-subtitle { margin: 0 0 14px; color: var(--muted); font-size: 13px; }
+        .docs-page-security-pool-query-tables .sub-heading { margin: 18px 0 8px; padding-left: 9px; border-left: 3px solid var(--primary); color: var(--primary-dark); font-size: 15px; font-weight: 700; }
+        .docs-page-security-pool-query-tables .table-wrap { overflow-x: auto; border: 1px solid var(--line); border-radius: 10px; background: #fff; }
+        .docs-page-security-pool-query-tables table { width: 100%; border-collapse: collapse; font-size: 13px; line-height: 1.65; }
+        .docs-page-security-pool-query-tables th,
+        .docs-page-security-pool-query-tables td { padding: 10px 12px; border-bottom: 1px solid var(--line-soft); text-align: left; vertical-align: top; }
+        .docs-page-security-pool-query-tables th { color: #242933; background: #f7f8fa; font-weight: 600; white-space: nowrap; }
+        .docs-page-security-pool-query-tables tbody tr:last-child td { border-bottom: 0; }
+        .docs-page-security-pool-query-tables tbody tr:hover { background: #f8fbff; }
+        .docs-page-security-pool-query-tables code { padding: 1px 5px; color: #0f4cba; border-radius: 4px; background: var(--primary-soft); font-family: Consolas, "SFMono-Regular", monospace; font-size: 12px; word-break: break-word; }
+        .docs-page-security-pool-query-tables .loc { display: inline-block; margin-top: 3px; color: var(--muted); font-family: Consolas, "SFMono-Regular", monospace; font-size: 11.5px; word-break: break-all; }
+        .docs-page-security-pool-query-tables .badge { display: inline-block; margin: 1px 4px 1px 0; padding: 1px 7px; border-radius: 999px; font-size: 11.5px; font-weight: 700; white-space: nowrap; }
+        .docs-page-security-pool-query-tables .b-block { color: var(--red); background: var(--red-soft); }
+        .docs-page-security-pool-query-tables .b-warn { color: var(--orange); background: var(--orange-soft); }
+        .docs-page-security-pool-query-tables .b-ok { color: var(--green); background: var(--green-soft); }
+        .docs-page-security-pool-query-tables .b-info { color: var(--primary); background: var(--primary-soft); }
+        .docs-page-security-pool-query-tables .b-off { color: var(--gray); background: var(--gray-soft); }
+        .docs-page-security-pool-query-tables .note-warn { margin-top: 12px; padding: 11px 14px; color: #5c4508; border: 1px solid #f1d58b; border-left: 4px solid #d97706; border-radius: 8px; background: #fff9e8; font-size: 13px; }
+        .docs-page-security-pool-query-tables .note-warn ul { margin: 5px 0 0; padding-left: 18px; }
+        .docs-page-security-pool-query-tables details.fold-box { margin-top: 14px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface-soft); }
+        .docs-page-security-pool-query-tables details.fold-box summary { padding: 11px 14px; color: var(--primary-dark); font-size: 13.5px; font-weight: 700; cursor: pointer; user-select: none; }
+        .docs-page-security-pool-query-tables details.fold-box .fold-body { padding: 0 14px 14px; }
+        .docs-page-security-pool-query-tables footer { padding: 10px 0 24px; color: var(--muted); font-size: 12.5px; text-align: center; }
+        @media (max-width: 1100px) { .docs-page-security-pool-query-tables .summary-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
         @media (max-width: 680px) {
-            .docs-page-security-pool-query-tables .wrap {
-                width: calc(100% - 24px)
-            }
-
-            .docs-page-security-pool-query-tables header {
-                padding: 24px 0 20px
-            }
-
-            .docs-page-security-pool-query-tables .stats {
-                grid-template-columns: 1fr
-            }
-
-            .docs-page-security-pool-query-tables .panel {
-                padding: 19px;
-                border-radius: 12px
-            }
+            .docs-page-security-pool-query-tables .hero-inner, .docs-page-security-pool-query-tables .page { width: min(100% - 20px, 1760px); }
+            .docs-page-security-pool-query-tables .section { padding: 16px; }
+            .docs-page-security-pool-query-tables .summary-grid { grid-template-columns: 1fr; }
         }
-
         @media print {
-            .docs-page-security-pool-query-tables .nav {
-                display: none
-            }
-
-            .docs-page-security-pool-query-tables .panel {
-                break-inside: avoid
-            }
+            body.docs-page-security-pool-query-tables { background: #fff; }
+            .docs-page-security-pool-query-tables .quick-nav { display: none; }
+            .docs-page-security-pool-query-tables .section { box-shadow: none; break-inside: avoid; }
         }
     </style>
 </head>
 <body class="docs-page docs-page-security-pool-query-tables">
-<header>
-    <div class="wrap"><p class="kicker">ZNTY RRS · MODULE DATA MAP</p>
-        <h1>证券池查询</h1>
-        <p class="desc">查询已生效证券池状态，关联证券资料、池层级和当前用户收藏状态，并支持维护“我的证券池”。</p>
-        <div class="stats"><span class="stat">5 项表/表组</span><span class="stat">7 个主要接口</span><span
-                class="stat">依据当前代码实现</span></div>
-    </div>
-</header>
-<main class="wrap">
-    <nav class="nav"><a href="#overview">流程总览</a><a href="#logic-1">证券池分页查询</a><a
-            href="#logic-2">我的证券池收藏</a><a href="#tables">涉及表</a><a href="#notes">规则说明</a><a
-            href="module-tables-index.html">文档目录</a></nav>
-    <section class="panel" id="overview"><h2>业务流程总览</h2>
-        <p class="sub">从页面操作到数据库读写的主要路径。</p>
-        <div class="flow">
-            <div class="step"><b>1. 初始化筛选</b><span>加载投资池树、证券类型和页面状态选项。</span></div>
-            <div class="step"><b>2. 组合查询</b><span>按池、证券、日期、调整人、发行人等条件分页。</span></div>
-            <div class="step"><b>3. 证券状态</b><span>按主档状态显示，D 表示到期。</span></div>
-            <div class="step"><b>4. 路径回填</b><span>将叶子池名称转换为完整投资池路径。</span></div>
-            <div class="step"><b>5. 收藏维护</b><span>按用户新增或逻辑取消我的证券收藏。</span></div>
+    <header class="hero">
+        <div class="hero-inner">
+            <p class="eyebrow">ZNTY RRS · 债券研究 · 查询口径与代码定位手册</p>
+            <h1>证券池查询｜在池口径与导出规则速查</h1>
+            <p class="hero-description">查看当前生效在池（<code>audit_status='20'</code>）的债券大类证券状态，支持多维筛选、投资池树选池、我的收藏（<code>my_security_pool</code>）、只读跳转调库详情与全量 Excel 导出。</p>
+            <div class="summary-grid">
+                <div class="summary-item"><span class="summary-label">核心页面 / 服务</span><span class="summary-value">security_pool_query.html · SecurityPoolQueryService</span></div>
+                <div class="summary-item"><span class="summary-label">核心数据口径</span><span class="summary-value">ip_pool_status 生效债券类（含 CRMW 单券）</span></div>
+                <div class="summary-item"><span class="summary-label">权限与池树实况</span><span class="summary-value">不按 viewable 裁剪 · 池树仅限 bond 品种</span></div>
+                <div class="summary-item"><span class="summary-label">接口 / 涉及表</span><span class="summary-value">7 个接口 · 5 张表（仅收藏写）</span></div>
+            </div>
         </div>
-    </section>
-    <section class="panel" id="logic-1"><h2>证券池分页查询</h2>
-        <p>查询结果列表横向滚动时，左侧固定序号、证券简称、证券代码。</p>
-        <p>证券列表支持“主体编码”（<code>issuerCode</code>）和“证券全称”（<code>securityFullName</code>）查询，证券代码、主体编码按前缀匹配，证券全称按包含匹配；留空不限制，与其他条件按 AND 组合。输入框支持回车查询，查询回到第一页，重置时一并清空。表格展示“主体编码”（<code>issuerCode</code>）和“证券全称”（<code>fullName</code>），为空留白；原“发行人”或“发行主体全称”的查询条件和列表列统一显示为“主体全称”（<code>issuer</code>）。证券基础信息区保持原样。</p>
-        <p>“是否特征”支持“是否标准信用债”（<code>bondYesFlags</code> 选项 <code>stdCredit</code>），勾选仅筛选证券主档 <code>std_credit_flag=1</code>，多选按 AND；不勾选不限制。对应表格追加 <code>stdCreditFlag</code> 列，沿用 <code>isYesFlag</code> 先转布尔值：1 显示“是”Tag，其他值（含 NULL）显示“否”Tag；接口与其他标识一样返回原始数值。只使用上游原始标志，不根据其他特征或 <code>std_clause_flag</code> 推断；CRMW 使用标的证券字段。证券池查询和历史的 Excel 导出同步追加此列，是否类值统一先转布尔值再显示“是/否”。</p>
-        <p class="sub">只展示已经生效且未删除的证券池状态；点击“导出”按当前筛选条件按原有模板生成 Excel，新增条件参与筛选。</p><span class="api">POST /api/v1/securityPoolQuery/querySecurityPoolPage · exportSecurityPoolExcel · querySecurityTypeList · querySecurityStatusList</span>
-        <div class="logic">
-            <article class="card"><h3>查询主线</h3>
-                <ul>
-                    <li>主表 <code>ip_pool_status</code> 固定过滤
-                        <code>audit_status='20'</code>、<code>is_deleted=0</code>，内连字典 <code>category_type='bond'</code>（含 <code>ip_pool_status</code> 中 <code>security_type=crmw</code> 的跟债记录；主体走主体池查询；禁投/观察/黑名单中的债券含跟进的 CRMW 凭证仍可展示。CRMW 库「凭证+标的」仍走 CRMW 池查询）。
-                    </li>
-                    <li>关联投资池：<code>LEFT JOIN ... p.is_deleted=0</code>。池被软删后，状态行仍可因 audit=20 出现，但<strong>池名/全路径常为空</strong>（路径映射也只含未删除池）。</li>
-                    <li>按 <code>entry_time DESC, id DESC</code>（id 为 <code>ip_pool_status</code> 主键）倒序分页，Service 回填池全路径。</li>
-                    <li><strong>列表不做 VIEWABLE 或池类型过滤</strong>（无 viewable 交集；与主体池/禁投池查询不同）。投资池树另传 <code>includeVarietyCodes: ['bond']</code>，只保留投资品种包含债券的池及其上级，打开时默认收起。</li>
-                    <li>列表为空时单元格留白，不使用「-」占位；状态/类型等枚举用 <code>el-tag</code> 展示。</li>
-                </ul>
-            </article>
-            <article class="card"><h3>筛选条件</h3>
-                <ul>
-                    <li>支持多池树、证券代码/简称/类型、入池日期区间、调整人、主体全称和“是否特征”。特征可多选 ABS/担保/永续/次级/私募/含权/标准信用债，勾选即筛“是”、多选 AND。</li>
-                    <li>列表展示六项证券特征“是/否” Tag；私募按发行方式或内部分类含“私募”判定，ABS 兼容 <code>abs_flag=1</code> 或证券类型 <code>abs</code>。</li>
-                    <li>列表和导出分别展示到期日 <code>maturity_date</code>、摘牌日 <code>delist_date</code>，格式均为 <code>yyyyMMdd</code>。摘牌日用于记录业务到期日。主档状态 D 为到期，其余状态为存续（未到期）。筛选默认不限。</li>
-                    <li>「我的证券」通过当前用户有效 <code>my_security_pool</code> 记录过滤。</li>
-                    <li>查询列表隐藏「证券期限」列，Excel 导出仍使用 <code>dateExistsStr</code> 填充该列。</li>
-                    <li>导出不受当前分页影响，复用全部筛选条件查询所有命中记录；Excel 第一行为楷体字段表头，第二行起按原有模板字段顺序填充数据（不含序号、收藏操作列）。</li>
-                    <li>投资池树：<code>/api/v1/common/queryPoolTreeList</code>，前端传 <code>includeVarietyCodes: ['bond']</code>，默认收起；搜索时展开匹配节点。类型选项来自本模块接口。</li>
-                </ul>
-            </article>
-        </div>
-    </section>
-    <section class="panel" id="logic-2"><h2>我的证券池收藏</h2>
-        <p class="sub">收藏仅影响个人视图，不改变正式证券池状态。</p><span class="api">POST /api/v1/securityPoolQuery/addSecurityToMyPool · deleteSecurityFromMyPool</span>
-        <div class="logic">
-            <article class="card"><h3>新增收藏</h3>
-                <ul>
-                    <li>userId 和 securityCode 建议前端必填（Service 直接调 mapper 无空值校验）。</li>
-                    <li>若已存在有效收藏则直接返回；否则新增 status='use' 记录。</li>
-                </ul>
-            </article>
-            <article class="card"><h3>取消与回显</h3>
-                <ul>
-                    <li>取消时按用户+证券代码更新收藏状态（逻辑取消，非物理删行）。</li>
-                    <li>列表分页结果回填 <code>mySecurityPoolId</code>（关联当前用户有效收藏），前端据此展示星标；另有 <code>queryFavoritedCodeList</code> 接口但当前页面未单独调用。</li>
-                    <li>取消收藏不会产生调出日志，也不会改 <code>ip_pool_status</code>。</li>
-                </ul>
-            </article>
-        </div>
-    </section>
-    <section class="panel" id="tables"><h2>涉及表、用途与触发场景</h2>
-        <p class="sub">读写口径包含页面初始化、主业务接口及其正常后续流程。</p>
-        <div class="table-wrap">
-            <table>
-                <thead>
-                <tr>
-                    <th>表名</th>
-                    <th>用途</th>
-                    <th>读写</th>
-                    <th>触发场景</th>
-                </tr>
-                </thead>
-                <tbody>
-                <tr>
-                    <td><span class="name">ip_pool_status</span></td>
-                    <td>已生效证券池状态，是列表主数据</td>
-                    <td><span class='tag r'>查询</span></td>
-                    <td>分页、证券类型选项</td>
-                </tr>
-                <tr>
-                    <td><span class="name">ip_investment_pool</span></td>
-                    <td>目标池名称与完整层级路径</td>
-                    <td><span class='tag r'>查询</span></td>
-                    <td>列表关联、路径回填、池树筛选</td>
-                </tr>
-                <tr>
-                    <td><span class="name">rrs_securityinfo</span></td>
-                    <td>发行人、全称、票息和日期等证券资料</td>
-                    <td><span class='tag r'>查询</span></td>
-                    <td>列表字段和存续状态判断</td>
-                </tr>
-                <tr>
-                    <td><span class="name">dict_security_type</span></td>
-                    <td>证券类型名称</td>
-                    <td><span class='tag r'>查询</span></td>
-                    <td>列表展示和类型下拉</td>
-                </tr>
-                <tr>
-                    <td><span class="name">my_security_pool</span></td>
-                    <td>当前用户证券收藏</td>
-                    <td><span class='tag r'>查询</span> <span class='tag w'>新增</span> <span class='tag u'>更新</span>
-                    </td>
-                    <td>收藏、取消收藏、仅看我的证券</td>
-                </tr>
-                </tbody>
-            </table>
-        </div>
-    </section>
-    <section class="panel" id="notes"><h2>关键规则与当前实现说明</h2>
-        <ul class="notes">
-            <li>正式池查询只认 <code>ip_pool_status.audit_status='20'</code> 且 <code>is_deleted=0</code>，范围为 <code>category_type='bond'</code>（含 crmw 跟债记录；主体在主体池查询）。CRMW 库组合仍在独立 CRMW 查询页。对比：调整历史默认<strong>全</strong> audit_status。</li>
-            <li>本页<strong>无 VIEWABLE</strong> 过滤；池树 exclude crmw/forbidden。与主体/禁投查询（有 viewable）不同。</li>
-            <li>证券状态直接取主档 <code>security_status</code>；默认不限（不传筛选）。</li>
-            <li>收藏表与正式证券池状态完全分离，取消收藏不会调出证券。</li>
-            <li>前端状态下拉用本地字典；后端有 <code>querySecurityStatusList</code>，当前页面<strong>未调用</strong>该接口。</li>
-            <li>本页只读查询 + 收藏维护。点证券名称/代码走 <code>openSecurityAdjustDetail</code>，工作台新开详情（<code>resolveAdjustLogId(row, false)</code> 用状态表 <code>adjust_log_id</code>，不是本行 <code>id</code>）；调库请走证券池调整/批量调整。</li>
-        </ul>
-        <div class="note">本页依据当前 Controller、Service、Mapper
-            XML、需求文档和前端调用链整理；后续代码规则变化时应同步维护。
-        </div>
-    </section>
-    <p><a class="back" href="module-tables-index.html">← 返回模块文档目录</a></p></main>
-<footer>znty-rrs-ui/docs · 静态业务数据文档</footer>
+    </header>
+
+    <main class="page">
+        <nav class="quick-nav" aria-label="页面导航">
+            <a href="#scope" class="nav-key">1. 池树与在池口径</a>
+            <a href="#filters" class="nav-key">2. 筛选条件与特征</a>
+            <a href="#columns">3. 列表展示与收藏</a>
+            <a href="#export-jump">4. 跳转与Excel导出</a>
+            <a href="#tables">5. 接口与表清单</a>
+            <a href="module-tables-index.html">文档目录</a>
+        </nav>
+
+        <section id="scope" class="section">
+            <h2 class="section-title">1. 投资池树与在池数据口径</h2>
+            <p class="section-subtitle">区分本页（普通池状态表 <code>ip_pool_status</code>）与 CRMW 组合池（<code>ip_pool_status_crmw</code>）、主体池（<code>category_type='company'</code>）的边界。</p>
+
+            <div class="table-wrap">
+                <table aria-label="池树与在池核心口径">
+                    <thead>
+                        <tr>
+                            <th style="width: 22%;">维度</th>
+                            <th style="width: 58%;">当前源码真实口径</th>
+                            <th style="width: 20%;">源码位置</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <td><strong>投资池树过滤</strong></td>
+                            <td>前端调用 <code>POST /api/v1/common/queryPoolTreeList</code>，固定传 <code>{ includeVarietyCodes: ['bond'] }</code>（<strong>不传</strong> <code>permissionType</code>、<code>currentUserId</code> 或 <code>excludePoolTypes</code>）。后端读取 <code>is_deleted = 0</code>（未滤停用池），保留含 <code>bond</code> 品种的池并补齐祖先节点。</td>
+                            <td><code>CommonService</code><br><code>.queryPoolTreeList</code></td>
+                        </tr>
+                        <tr>
+                            <td><strong>池树勾选规则</strong></td>
+                            <td><code>el-tree show-checkbox check-strictly</code>，默认全部收起；非叶子节点禁用，<strong>仅叶子节点可勾选</strong>，无父子联动；确认后以 <code>target_pool_id IN (...)</code> 筛选列表。</td>
+                            <td><code>security_pool_query.html</code></td>
+                        </tr>
+                        <tr>
+                            <td><strong>在池主表口径</strong></td>
+                            <td>主表 <code>ip_pool_status ips</code> 固定条件：<code>ips.is_deleted = 0 AND ips.audit_status = '20'</code>；内连接 <code>dict_security_type</code> 限定 <code>category_type = 'bond'</code>（排除主体 <code>company</code>、股票、基金；<strong>包含</strong> <code>ip_pool_status</code> 中 <code>security_type='crmw'</code> 的单券/跟债记录，不含 <code>ip_pool_status_crmw</code> 组合表）。</td>
+                            <td><code>SecurityPoolQueryMapper.xml</code><br><code>#querySecurityPoolPage</code></td>
+                        </tr>
+                        <tr>
+                            <td><strong>权限与池类型过滤</strong></td>
+                            <td>列表查询与池树<strong>均不做 <code>viewable</code> 角色权限裁剪，也不排除禁投/观察/CRMW 池类型</strong>；全路径名称由 Service 调 <code>investmentPoolService.queryPoolFullNameMap()</code> 回填。</td>
+                            <td><code>SecurityPoolQueryService</code><br><code>.fillPoolFullName</code></td>
+                        </tr>
+                        <tr>
+                            <td><strong>到期 / 存续口径</strong></td>
+                            <td><code>securityStatus</code> 留空时<strong>默认同时展示存续与到期/退市券</strong>：选 <code>active</code>（存续）筛 <code>bi.wind_code IS NULL OR bi.security_status != 'D'</code>；选 <code>matured</code>（到期）筛 <code>bi.security_status = 'D'</code>（后端 Mapper 另预留 <code>unknown</code>，前端未暴露）。</td>
+                            <td><code>SecurityPoolQueryMapper.xml</code></td>
+                        </tr>
+                        <tr>
+                            <td><strong>默认排序</strong></td>
+                            <td><code>ORDER BY ips.entry_time DESC, ips.id DESC</code>（按入池时间倒序）。</td>
+                            <td><code>SecurityPoolQueryMapper.xml</code></td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </section>
+
+        <section id="filters" class="section">
+            <h2 class="section-title">2. 全部筛选条件与 7 项债券特征</h2>
+            <p class="section-subtitle">所有筛选条件之间按 <code>AND</code> 组合；查询或重置时页码回到第 1 页。</p>
+
+            <div class="table-wrap">
+                <table aria-label="证券池查询筛选条件">
+                    <thead>
+                        <tr>
+                            <th style="width: 18%;">页面条件</th>
+                            <th style="width: 18%;">请求字段</th>
+                            <th style="width: 14%;">匹配方式</th>
+                            <th style="width: 50%;">具体口径</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr><td>投资池</td><td><code>poolIds</code></td><td><code>IN</code> 多选</td><td>树弹窗多选叶子池，留空不限。</td></tr>
+                        <tr><td>证券代码</td><td><code>securityCode</code></td><td>前缀匹配</td><td><code>ips.security_code LIKE '条件%'</code>。</td></tr>
+                        <tr><td>证券简称</td><td><code>securityShortName</code></td><td>包含匹配</td><td>模糊匹配证券简称。</td></tr>
+                        <tr><td>证券全称</td><td><code>securityFullName</code></td><td>包含匹配</td><td>模糊匹配 <code>rrs_securityinfo.full_name</code>。</td></tr>
+                        <tr><td>主体编码</td><td><code>issuerCode</code></td><td>前缀匹配</td><td><code>bi.issuer_code LIKE '条件%'</code>。</td></tr>
+                        <tr><td>主体全称</td><td><code>issuer</code></td><td>包含匹配</td><td>模糊匹配 <code>bi.issuer</code>。</td></tr>
+                        <tr><td>证券类型</td><td><code>securityType</code></td><td>精确匹配</td><td>下拉调 <code>querySecurityTypeList</code> 动态取当前在池债券类已有类型。</td></tr>
+                        <tr><td>证券状态</td><td><code>securityStatus</code></td><td>精确匹配</td><td>空（全部）/ <code>active</code>（存续）/ <code>matured</code>（到期）；前端本地写死选项。</td></tr>
+                        <tr><td>入池时间</td><td><code>entryTimeStart</code> / <code>End</code></td><td>闭区间</td><td>前端拼接 <code>00:00:00</code> 与 <code>23:59:59</code>，按 <code>&gt;=</code> / <code>&lt;=</code> 过滤 <code>ips.entry_time</code>。</td></tr>
+                        <tr><td>调整人</td><td><code>adjusterName</code></td><td>包含匹配</td><td>模糊匹配调整人姓名。</td></tr>
+                        <tr><td>是否特征（7 项）</td><td><code>bondYesFlags</code></td><td>多选 AND</td><td><code>abs</code>（<code>abs_flag=1</code> 或类型 <code>abs</code>）、<code>guarant</code>（<code>guarant_flag=1</code>）、<code>yx</code>（<code>yx_flag=1</code>）、<code>cj</code>（<code>cj_flag=1</code>）、<code>private</code>（发行方式/内部分类含「私募」）、<code>inright</code>（<code>inright_flag=1</code>）、<code>stdCredit</code>（<code>std_credit_flag=1</code>）。</td></tr>
+                        <tr><td>我的证券</td><td><code>mySecurities</code></td><td>布尔筛选（默认不勾选）</td><td>勾选时仅查 <code>my_security_pool</code> 中当前用户 <code>status='use'</code> 的已收藏证券；列表默认 <strong>20 条/页</strong>。</td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </section>
+
+        <section id="columns" class="section">
+            <h2 class="section-title">3. 列表展示列与「我的收藏」机制</h2>
+            <p class="section-subtitle">页面共展示 25 个可见列 + 1 个隐藏列（证券期限页面隐藏、Excel 导出保留）；空值统一留白。</p>
+
+            <div class="table-wrap">
+                <table aria-label="列表列与收藏机制">
+                    <thead>
+                        <tr>
+                            <th style="width: 22%;">区域 / 功能</th>
+                            <th style="width: 78%;">展示与交互口径</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr><td><strong>左侧固定列</strong></td><td>序号、证券简称（点击跳调库详情）、证券代码（点击跳调库详情）。</td></tr>
+                        <tr><td><strong>核心信息列</strong></td><td>调整人、入池时间、投资池名称（全路径）、证券类型（Tag）、票面年利率(%)、主体编码、主体全称、证券全称、发行日期、起息日、到期日、证券状态（<code>D</code> 显示「到期」，其余「存续」）、摘牌日、行权日期（回售）、7 项是否特征 Tag（ABS/担保/永续/次级/私募/含权/标准信用债）。</td></tr>
+                        <tr><td><strong>隐藏列说明</strong></td><td>「证券期限（<code>dateExistsStr</code>）」在列表页面用 <code>v-if="false"</code> 隐藏，但 Excel 导出仍输出该列。</td></tr>
+                        <tr><td><strong>右侧收藏操作</strong></td><td>星标切换调用 <code>addSecurityToMyPool</code>（幂等写入或恢复 <code>status='use'</code>）与 <code>deleteSecurityFromMyPool</code>（软删置 <code>status='del'</code>），按 <code>user_id + security_code</code> 维度管理 <code>my_security_pool</code>。</td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </section>
+
+        <section id="export-jump" class="section">
+            <h2 class="section-title">4. 详情跳转与 Excel 导出规则</h2>
+            <p class="section-subtitle">本页仅提供只读详情跳转与全量导出，不提供发起调库或审批操作按钮。</p>
+
+            <div class="table-wrap">
+                <table aria-label="跳转与导出规则">
+                    <thead>
+                        <tr>
+                            <th style="width: 22%;">功能</th>
+                            <th style="width: 78%;">真实实现逻辑</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <td><strong>跳转调库详情</strong><br><span class="loc">openSecurityAdjustDetail</span></td>
+                            <td>点击证券简称或证券代码，在工作台内调 <code>RrsWorkbench.openDetailTab</code> 打开 <code>security_pool_adjust_detail.html</code>，携带 <code>securityCode</code>、<code>targetPoolId</code>、<code>adjustLogId</code>（取 <code>row.adjustLogId</code>，不回退 <code>row.id</code>）、<code>adjustBatchNo</code>、<code>entryMode=view</code>；同键页签自动复用；脱离工作台回退 <code>location.href</code>。</td>
+                        </tr>
+                        <tr>
+                            <td><strong>Excel 全量导出</strong><br><span class="loc">exportSecurityPoolExcel</span></td>
+                            <td>复用 <code>querySecurityPoolPage(req)</code> <strong>不分页全量查询，无行数上限</strong>，回填投资池全路径后，通过 EasyExcel 填充模板 <code>/xlsx/security_pool_query_export_template.xlsx</code>（Sheet 0），返回 Base64 文件 <code>证券池查询_yyyyMMdd_HHmmss.xlsx</code>。</td>
+                        </tr>
+                        <tr>
+                            <td><strong>导出列清单（23 列）</strong><br><span class="loc">SecurityPoolQueryExportDto</span></td>
+                            <td>证券简称、证券代码、调整人、入池时间、投资池名称、证券类型、票面年利率、主体全称、证券全称、发行日期、起息日、到期日、<strong>证券期限</strong>、证券状态、摘牌日、行权日期、7 项是否特征中文标签。</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+
+            <div class="note-warn">
+                <strong>开发排查注记：</strong>列表页展示「主体编码（<code>issuerCode</code>）」但隐藏「证券期限（<code>dateExistsStr</code>）」；而 Excel 导出 DTO <strong>包含证券期限，但不包含主体编码</strong>。两处字段集不完全对称，修改模板时注意同步。
+            </div>
+        </section>
+
+        <section id="tables" class="section">
+            <h2 class="section-title">5. 接口与数据库表清单（开发定位附录）</h2>
+            <p class="section-subtitle">前缀 <code>/api/v1/securityPoolQuery</code>（另调用公共池树接口 <code>/api/v1/common/queryPoolTreeList</code>）。</p>
+
+            <h3 class="sub-heading">5.1 Controller 接口清单（共 7 个）</h3>
+            <div class="table-wrap">
+                <table aria-label="证券池查询接口清单">
+                    <thead>
+                        <tr>
+                            <th style="width: 42%;">接口路径（均为 POST）</th>
+                            <th style="width: 28%;">后端方法</th>
+                            <th style="width: 30%;">用途与调用状态</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr><td><code>/api/v1/securityPoolQuery/querySecurityPoolPage</code></td><td><code>SecurityPoolQueryService.querySecurityPoolPage</code></td><td>分页查询当前生效在池债券</td></tr>
+                        <tr><td><code>/api/v1/securityPoolQuery/exportSecurityPoolExcel</code></td><td><code>SecurityPoolQueryService.exportSecurityPoolExcel</code></td><td>按当前筛选条件全量导出 Excel（Base64）</td></tr>
+                        <tr><td><code>/api/v1/securityPoolQuery/querySecurityTypeList</code></td><td><code>SecurityPoolQueryService.querySecurityTypeList</code></td><td>动态查询当前在池债券类已有证券类型下拉</td></tr>
+                        <tr><td><code>/api/v1/securityPoolQuery/querySecurityStatusList</code></td><td><code>SecurityPoolQueryService.querySecurityStatusList</code></td><td>返回 <code>['active','matured']</code> <span class="badge b-off">前端未调用</span></td></tr>
+                        <tr><td><code>/api/v1/securityPoolQuery/addSecurityToMyPool</code></td><td><code>SecurityPoolQueryService.addSecurityToMyPool</code></td><td>收藏证券至 <code>my_security_pool</code>（幂等）</td></tr>
+                        <tr><td><code>/api/v1/securityPoolQuery/deleteSecurityFromMyPool</code></td><td><code>SecurityPoolQueryService.deleteSecurityFromMyPool</code></td><td>取消收藏（软删置 <code>status='del'</code>）</td></tr>
+                        <tr><td><code>/api/v1/securityPoolQuery/queryFavoritedCodeList</code></td><td><code>SecurityPoolQueryService.queryFavoritedCodeList</code></td><td>查询当前用户已收藏证券代码 <span class="badge b-off">前端未调用</span></td></tr>
+                    </tbody>
+                </table>
+            </div>
+
+            <details class="fold-box" open>
+                <summary>5.2 涉及数据库表清单（5 张表 · 仅收藏表有写操作）</summary>
+                <div class="fold-body">
+                    <div class="table-wrap">
+                        <table aria-label="证券池查询涉及表">
+                            <thead>
+                                <tr>
+                                    <th style="width: 6%;">序</th>
+                                    <th style="width: 24%;">表名</th>
+                                    <th style="width: 14%;">读写</th>
+                                    <th style="width: 56%;">用途</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <tr><td>1</td><td><code>ip_pool_status</code> <span class="badge b-block">核心</span></td><td>只读</td><td>证券生效在池记录（<code>audit_status='20' AND is_deleted=0</code>）。</td></tr>
+                                <tr><td>2</td><td><code>ip_investment_pool</code></td><td>只读</td><td>投资池树筛选与全路径名称回填。</td></tr>
+                                <tr><td>3</td><td><code>rrs_securityinfo</code></td><td>只读</td><td>关联展示证券全称、主体编码/全称、利率、到期/摘牌/行权日与 7 项特征。</td></tr>
+                                <tr><td>4</td><td><code>dict_security_type</code></td><td>只读</td><td>限定 <code>category_type='bond'</code> 并展示证券类型名称。</td></tr>
+                                <tr><td>5</td><td><code>my_security_pool</code></td><td>读 / 增 / 改</td><td>个人收藏证券管理（<code>status='use' / 'del'</code>）。</td></tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </details>
+        </section>
+    </main>
+
+    <footer>证券池查询 · 口径与规则速查（依据当前后端源码整理）</footer>
 </body>
 </html>

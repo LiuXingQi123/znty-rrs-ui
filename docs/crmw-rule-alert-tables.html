@@ -1,60 +1,206 @@
 <!DOCTYPE html>
-<html lang="zh-CN"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>CRMW规则提醒｜表与业务逻辑</title>
-<style>
-#crmw_rule_alert_doc { font-family: "PingFang SC", "Microsoft YaHei", "Helvetica Neue", Arial, sans-serif; font-size:13px; line-height:1.7; color:#3F485A; background:#F7F8FA; margin:0; padding:24px; }
-#crmw_rule_alert_doc main { max-width:1280px; margin:auto; }
-#crmw_rule_alert_doc h1 { font-size:20px; color:#242933; }
-#crmw_rule_alert_doc h2 { font-size:16px; color:#242933; margin:0 0 12px; }
-#crmw_rule_alert_doc section { background:#FFFFFF; border:1px solid #E5E5E5; border-radius:4px; margin:16px 0; padding:16px; }
-#crmw_rule_alert_doc a { color:#2743A4; }
-#crmw_rule_alert_doc table { width:100%; border-collapse:collapse; font-size:13px; }
-#crmw_rule_alert_doc th, #crmw_rule_alert_doc td { border:1px solid #E5E5E5; text-align:left; padding:8px 12px; }
-#crmw_rule_alert_doc th { background:#F7F8FA; color:#242933; }
-#crmw_rule_alert_doc code { color:#2743A4; overflow-wrap:anywhere; }
-</style></head><body id="crmw_rule_alert_doc"><main><h1>CRMW规则提醒</h1>
-<p><a href="module-tables-index.html">业务文档总览</a> · <a href="my-matters-tables.html">我的事宜</a> · <a href="scheduled-task-tables.html">定时任务</a></p>
-<section><h2>业务角色示例：A 公司与 B 机构</h2>
-<ol>
-<li><strong>标的债券：A 公司发行的债券</strong>，是接受信用保护的对象，A 公司是标的债发行人</li>
-<li><strong>CRMW 凭证：由 B 机构创设／提供信用保护</strong>，B 机构是这里的创设方／保护方</li>
-<li><strong>创设方／保护方内评：B 机构最新的主体内评</strong>，不等于 A 公司的主体内评，也不等于凭证自身的证券评级</li>
-</ol>
-<p>本任务检查“B 机构的 CRMW 凭证＋A 公司发行的标的债券＋当前池”这一组合。凭证代码 crmw_scode 用于查找凭证主档，其 issuer_code 对应 B 机构；标的代码 security_code 对应 A 公司发行的债券。内评和观察／重点观察名单的检查对象均为 B 机构。</p>
-</section>
-<section><h2>1. 业务入口与规则</h2><p>我的事宜 → 债券 → CRMW规则提醒。任务编码 <code>crmw_rule_alert</code>，每天09:13，Cron <code>0 13 9 * * ?</code>，Demo默认关闭，无扩展参数。</p>
-<p>按第十八条，每天复核有效CRMW在池组合的创设方/保护方风险。主体取凭证主档发行人，不取标的债发行人或担保人。内评取该主体在AIS评级视图中ts最新的total_score，不沿用主档或快照旧评分。</p>
-<table><thead><tr><th>条件</th><th>结果</th></tr></thead><tbody>
-<tr><td>内评3档及以上：1、2+、2、2-、3+、3</td><td>不因评级触发提醒</td></tr>
-<tr><td>内评低于3档：3-、4</td><td>生成待办，由研究员决定是否出库</td></tr>
-<tr><td>创设方已在观察或重点观察名单</td><td>独立触发，研究员决定组合出库或主体进入禁止库</td></tr></tbody></table>
-<p>按启用内评档位的sort_no比较。每天扫描当前组合状态，按在池记录 ID 排除 Excel 导入及同批配套调入。旧待办因排除而未再命中时转为失效。其余组合的凭证、唯一主体、最新有效内评或3档配置缺失时整轮报错回滚。最新内评为空时提示“缺少最新内评”。有评分但未匹配到启用档位时，提示档位未配置或未启用，并附评分。</p></section>
-<section><h2>2. 列表与人工处理</h2><p>凭证代码、标的代码及提醒状态支持筛选，独立分页和角标。列表展示凭证、标的、创设方代码和名称、最新内评、当前池、原因、扫描及处理时间。仅债券业务显示，沿用共享提醒范围。</p>
-<ol><li>去CRMW调库：凭证和标的一起定位到CRMW申请页，研究员人工发起出库</li><li>主体禁投调整：使用创设方代码定位主体，人工选择禁止库并发起审批</li><li>标记已处理：仅保存处理人和时间，保留本次依据，不自动改池；跳转本身不改变提醒状态</li></ol>
-<p>两个调整入口优先打开工作台页签，页签未打开时在当前页面直接跳转。迁移时在 <code>my_matters.html</code> 的 <code>pagePaths</code> 中修改对应的 <code>crmwPoolAdjust</code> 或 <code>forbiddenPoolAdjust</code>，两种跳转共用该路径。</p></section>
-<section><h2>3. 待办生命周期</h2><p>组合键为凭证＋标的＋当前池。依据还包含入库日志、主体、最新内评及原因。待处理记录刷新；最近记录已处理且依据未变时不再重复提醒；依据变化后重新生成。恢复合规或退出扫描范围时旧待处理失效。状态：00待处理、20已处理、99已失效。</p><p>每次新增、刷新、失效、人工处理均保存完整事件快照。任务摘要区分本轮命中、沿用已处理、本轮失效及仍待处理。</p></section>
-<section><h2>4. API</h2><p>提醒页面使用独立的CrmwRuleAlertController → CrmwRuleAlertService → CrmwRuleAlertMapper，只负责分页和人工处理。定时任务另由CrmwRuleAlertTaskService及Task Mapper执行；execute()包装计时、日志、失败结果及事务回滚，私有doScanCrmwRuleAlerts()执行扫描，沿用doAutoOutExpired的结构。</p><table><thead><tr><th>POST接口</th><th>请求</th><th>返回</th></tr></thead><tbody>
-<tr><td><code>/api/v1/crmwRuleAlert/queryAlertPage</code></td><td>crmwScode（包含匹配）、securityCode（前缀匹配）、alertStatus、pageIndex、pageSize</td><td>ApiResponse&lt;PageResult&lt;CrmwRuleAlertDto&gt;&gt;</td></tr>
-<tr><td><code>/api/v1/crmwRuleAlert/editAlertProcessed</code></td><td>id、currentUserId、currentUserName必传</td><td>更新后的提醒</td></tr></tbody></table></section>
-<section><h2>5. 独立表结构</h2><p><code>ip_crmw_rule_alert</code> 保存当前提醒，<code>ip_crmw_rule_alert_evt</code> 包含主表全部字段，另有evt_id、opter_id、opt_time、oprt_type。任务操作人为0；人工操作保留处理人。无物理外键及二级索引。</p>
-<table><thead><tr><th>字段</th><th>类型</th><th>含义</th></tr></thead><tbody><tr><td><code>id</code></td><td>BIGINT</td><td>主键 ID</td></tr>
-<tr><td><code>crmw_scode</code></td><td>VARCHAR(64)</td><td>CRMW凭证代码</td></tr>
-<tr><td><code>crmw_name</code></td><td>VARCHAR(128)</td><td>CRMW凭证名称</td></tr>
-<tr><td><code>security_code</code></td><td>VARCHAR(64)</td><td>标的证券代码</td></tr>
-<tr><td><code>security_short_name</code></td><td>VARCHAR(128)</td><td>标的证券简称</td></tr>
-<tr><td><code>issuer_code</code></td><td>VARCHAR(64)</td><td>创设方或保护方代码，取凭证主档发行主体</td></tr>
-<tr><td><code>issuer_name</code></td><td>VARCHAR(256)</td><td>创设方或保护方名称</td></tr>
-<tr><td><code>inner_issuer_rating</code></td><td>VARCHAR(16)</td><td>创设方或保护方最新主体内评</td></tr>
-<tr><td><code>current_pool_id</code></td><td>BIGINT</td><td>当前所在投资池 ID</td></tr>
-<tr><td><code>current_pool_name</code></td><td>VARCHAR(128)</td><td>当前所在投资池名称</td></tr>
-<tr><td><code>adjust_log_id</code></td><td>BIGINT</td><td>当前入库来源调库日志 ID</td></tr>
-<tr><td><code>fail_reason</code></td><td>VARCHAR(500)</td><td>命中的规则原因</td></tr>
-<tr><td><code>context_key</code></td><td>VARCHAR(64)</td><td>组合、入库来源、主体、内评及原因摘要</td></tr>
-<tr><td><code>alert_status</code></td><td>VARCHAR(8)</td><td>提醒状态：00=待处理 / 20=已处理 / 99=已失效</td></tr>
-<tr><td><code>last_scan_time</code></td><td>DATETIME</td><td>最近一次扫描命中时间</td></tr>
-<tr><td><code>deal_user_id</code></td><td>VARCHAR(32)</td><td>处理人 ID</td></tr>
-<tr><td><code>deal_user_name</code></td><td>VARCHAR(64)</td><td>处理人名称</td></tr>
-<tr><td><code>deal_time</code></td><td>DATETIME</td><td>处理时间</td></tr>
-<tr><td><code>is_deleted</code></td><td>TINYINT(1)</td><td>逻辑删除：0=正常 / 1=已删除</td></tr>
-<tr><td><code>crte_time</code></td><td>DATETIME</td><td>创建时间</td></tr>
-<tr><td><code>updt_time</code></td><td>DATETIME</td><td>修改时间</td></tr></tbody></table></section>
-<section><h2>6. 初始化与启用</h2><ol><li>通过脚本工具初始化新模块建表脚本 <code>rrs_crmw_rule_alert_schema.sql</code>，勿重置已有业务表</li><li>已有环境在定时任务管理新增任务编码crmw_rule_alert、Cron 0 13 9 * * ?，参数留空；新环境Demo已包含配置</li><li>确认凭证发行人代表实际创设方/保护方，并已维护最新评级和主体观察名单；先立即执行检查结果，再按需启用调度</li></ol><p>Demo脚本仅清空本模块提醒及审计，不预置虚构待办。09:13晚于06:00名单同步，避开整点补债、第12分钟换码及每6分钟导出；不同任务没有全局编排，须结合实际耗时安排。</p></section><section><h2>7. 大表查询</h2><p>任务候选只关联CRMW池状态与投资池，去掉外层排序。主档、最新评级和名单按本轮涉及的凭证/主体去重后分别批量读取；最近提醒按组合最大有效ID批量读取，不再逐组合查库。每条读取SQL最多涉及两张表，没有相关子查询或无业务意义的排序。最新评级取最大更新时间，最新空评分不回退；页面分页顺序保持原样。无候选时跳过大表资料查询。本次不改索引或表结构，百万级数据实际耗时仍需结合真实MySQL执行计划验证。</p></section></main></body></html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CRMW 规则提醒｜创设方监测与状态流转速查</title>
+    <style>
+        body.docs-page-crmw-rule-alert-tables {
+            --bg: #f4f7fb;
+            --surface: #ffffff;
+            --surface-soft: #f8fafc;
+            --text: #1f2937;
+            --muted: #64748b;
+            --line: #dbe4ef;
+            --line-soft: #e8eef6;
+            --primary: #2743a4;
+            --primary-dark: #1f3683;
+            --primary-soft: #e9ecf6;
+            --green: #15803d;
+            --green-soft: #eaf8ef;
+            --orange: #b45309;
+            --orange-soft: #fff4df;
+            --red: #b42318;
+            --red-soft: #fff0ee;
+            --gray: #475467;
+            --gray-soft: #f1f5f9;
+            --shadow: 0 10px 28px rgba(31, 42, 68, 0.06);
+        }
+        body.docs-page-crmw-rule-alert-tables,
+        body.docs-page-crmw-rule-alert-tables * { box-sizing: border-box; }
+        html { scroll-behavior: smooth; }
+        body.docs-page-crmw-rule-alert-tables {
+            margin: 0; color: var(--text); background: var(--bg);
+            font-family: "PingFang SC", "Microsoft YaHei", Arial, sans-serif;
+            font-size: 13.5px; line-height: 1.65;
+        }
+        .docs-page-crmw-rule-alert-tables .hero { color: #fff; background: linear-gradient(125deg, #1f3683 0%, #2743a4 58%, #4d6ca0 100%); }
+        .docs-page-crmw-rule-alert-tables .hero-inner,
+        .docs-page-crmw-rule-alert-tables .page { width: min(1760px, calc(100% - 32px)); margin: 0 auto; }
+        .docs-page-crmw-rule-alert-tables .hero-inner { padding: 24px 0 22px; }
+        .docs-page-crmw-rule-alert-tables .eyebrow { margin: 0 0 4px; font-size: 12px; font-weight: 700; letter-spacing: 0.12em; opacity: 0.82; }
+        .docs-page-crmw-rule-alert-tables h1 { margin: 0; font-size: clamp(24px, 2.6vw, 32px); line-height: 1.25; }
+        .docs-page-crmw-rule-alert-tables .hero-description { max-width: 1000px; margin: 8px 0 0; color: rgba(255, 255, 255, 0.88); font-size: 13.5px; }
+        .docs-page-crmw-rule-alert-tables .summary-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; max-width: 1000px; margin-top: 14px; }
+        .docs-page-crmw-rule-alert-tables .summary-item { padding: 9px 13px; border: 1px solid rgba(255, 255, 255, 0.22); border-radius: 10px; background: rgba(255, 255, 255, 0.1); backdrop-filter: blur(6px); }
+        .docs-page-crmw-rule-alert-tables .summary-label { display: block; font-size: 11.5px; opacity: 0.82; }
+        .docs-page-crmw-rule-alert-tables .summary-value { display: block; margin-top: 2px; font-size: 13.5px; font-weight: 700; }
+        .docs-page-crmw-rule-alert-tables .page { padding: 20px 0 48px; }
+        .docs-page-crmw-rule-alert-tables .quick-nav {
+            position: sticky; top: 8px; z-index: 20; display: flex; flex-wrap: nowrap; gap: 6px;
+            margin-bottom: 18px; padding: 8px 10px; overflow-x: auto; border: 1px solid var(--line);
+            border-radius: 12px; background: rgba(255, 255, 255, 0.96); box-shadow: 0 6px 18px rgba(31, 42, 68, 0.07);
+        }
+        .docs-page-crmw-rule-alert-tables .quick-nav a { flex: 0 0 auto; padding: 6px 11px; color: #344054; border-radius: 8px; font-size: 13px; font-weight: 500; text-decoration: none; white-space: nowrap; }
+        .docs-page-crmw-rule-alert-tables .quick-nav a:hover { color: var(--primary); background: var(--primary-soft); }
+        .docs-page-crmw-rule-alert-tables .quick-nav a.nav-key { color: var(--primary); font-weight: 700; }
+        .docs-page-crmw-rule-alert-tables .section { margin-top: 20px; padding: 22px 24px; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); box-shadow: var(--shadow); scroll-margin-top: 68px; }
+        .docs-page-crmw-rule-alert-tables .section:first-of-type { margin-top: 0; }
+        .docs-page-crmw-rule-alert-tables .section-title { margin: 0 0 4px; color: var(--text); font-size: 19px; font-weight: 700; line-height: 1.35; }
+        .docs-page-crmw-rule-alert-tables .section-subtitle { margin: 0 0 14px; color: var(--muted); font-size: 13px; }
+        .docs-page-crmw-rule-alert-tables .table-wrap { overflow-x: auto; border: 1px solid var(--line); border-radius: 10px; background: #fff; }
+        .docs-page-crmw-rule-alert-tables table { width: 100%; border-collapse: collapse; font-size: 13px; line-height: 1.65; }
+        .docs-page-crmw-rule-alert-tables th,
+        .docs-page-crmw-rule-alert-tables td { padding: 10px 12px; border-bottom: 1px solid var(--line-soft); text-align: left; vertical-align: top; }
+        .docs-page-crmw-rule-alert-tables th { color: #242933; background: #f7f8fa; font-weight: 600; white-space: nowrap; }
+        .docs-page-crmw-rule-alert-tables tbody tr:last-child td { border-bottom: 0; }
+        .docs-page-crmw-rule-alert-tables tbody tr:hover { background: #f8fbff; }
+        .docs-page-crmw-rule-alert-tables code { padding: 1px 5px; color: #0f4cba; border-radius: 4px; background: var(--primary-soft); font-family: Consolas, "SFMono-Regular", monospace; font-size: 12px; word-break: break-word; }
+        .docs-page-crmw-rule-alert-tables .loc { display: inline-block; margin-top: 3px; color: var(--muted); font-family: Consolas, "SFMono-Regular", monospace; font-size: 11.5px; word-break: break-all; }
+        .docs-page-crmw-rule-alert-tables .badge { display: inline-block; margin: 1px 4px 1px 0; padding: 1px 7px; border-radius: 999px; font-size: 11.5px; font-weight: 700; white-space: nowrap; }
+        .docs-page-crmw-rule-alert-tables .b-block { color: var(--red); background: var(--red-soft); }
+        .docs-page-crmw-rule-alert-tables .b-warn { color: var(--orange); background: var(--orange-soft); }
+        .docs-page-crmw-rule-alert-tables .b-ok { color: var(--green); background: var(--green-soft); }
+        .docs-page-crmw-rule-alert-tables .b-info { color: var(--primary); background: var(--primary-soft); }
+        .docs-page-crmw-rule-alert-tables .b-off { color: var(--gray); background: var(--gray-soft); }
+        .docs-page-crmw-rule-alert-tables details.fold-box { margin-top: 14px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface-soft); }
+        .docs-page-crmw-rule-alert-tables details.fold-box summary { padding: 11px 14px; color: var(--primary-dark); font-size: 13.5px; font-weight: 700; cursor: pointer; user-select: none; }
+        .docs-page-crmw-rule-alert-tables details.fold-box .fold-body { padding: 0 14px 14px; }
+        .docs-page-crmw-rule-alert-tables footer { padding: 10px 0 24px; color: var(--muted); font-size: 12.5px; text-align: center; }
+        @media (max-width: 1100px) { .docs-page-crmw-rule-alert-tables .summary-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+        @media (max-width: 680px) {
+            .docs-page-crmw-rule-alert-tables .hero-inner, .docs-page-crmw-rule-alert-tables .page { width: min(100% - 20px, 1760px); }
+            .docs-page-crmw-rule-alert-tables .section { padding: 16px; }
+            .docs-page-crmw-rule-alert-tables .summary-grid { grid-template-columns: 1fr; }
+        }
+        @media print {
+            body.docs-page-crmw-rule-alert-tables { background: #fff; }
+            .docs-page-crmw-rule-alert-tables .quick-nav { display: none; }
+            .docs-page-crmw-rule-alert-tables .section { box-shadow: none; break-inside: avoid; }
+        }
+    </style>
+</head>
+<body class="docs-page docs-page-crmw-rule-alert-tables">
+    <header class="hero">
+        <div class="hero-inner">
+            <p class="eyebrow">ZNTY RRS · RRS 配置 · CRMW 创设方风控预警手册</p>
+            <h1>CRMW 规则提醒｜创设方监测、去重与处置速查</h1>
+            <p class="hero-description">无独立页面，集成于「我的事宜 → 债券 → 第 5 页签『CRMW规则提醒』」（<code>my_matters.html?tab=crmwRuleAlert</code>）。由定时任务 <code>crmw_rule_alert</code> 监测生效 CRMW 组合的<strong>凭证创设方（非标的发行人）</strong>，仅提醒与标记已处理，绝不改动池状态。</p>
+            <div class="summary-grid">
+                <div class="summary-item"><span class="summary-label">入口页签 / 定时任务</span><span class="summary-value">我的事宜第 5 页签 · crmw_rule_alert（09:13）</span></div>
+                <div class="summary-item"><span class="summary-label">监测主体口径</span><span class="summary-value">CRMW 凭证主档 issuer_code（排除 Excel 保护）</span></div>
+                <div class="summary-item"><span class="summary-label">3 项触发条件</span><span class="summary-value">内评低于 3 档 · 观察池 · 重点观察名单</span></div>
+                <div class="summary-item"><span class="summary-label">接口 / 涉及表</span><span class="summary-value">2 个接口 · 9 张表（含 _evt 审计）</span></div>
+            </div>
+        </div>
+    </header>
+
+    <main class="page">
+        <nav class="quick-nav" aria-label="页面导航">
+            <a href="#scan-rules" class="nav-key">1. 扫描范围与 3 项触发条件</a>
+            <a href="#lifecycle" class="nav-key">2. 状态机、去重与页面操作</a>
+            <a href="#tables">3. 接口与表清单</a>
+            <a href="module-tables-index.html">文档目录</a>
+        </nav>
+
+        <section id="scan-rules" class="section">
+            <h2 class="section-title">1. 定时扫描范围与 3 项触发条件（<code>CrmwRuleAlertTaskService</code>）</h2>
+            <p class="section-subtitle">Demo Cron <code>0 13 9 * * ?</code>（默认关闭，排在 06:00 观察池同步和 09:07 CRMW 禁投清退之后）。</p>
+
+            <div class="table-wrap">
+                <table aria-label="CRMW规则提醒扫描逻辑">
+                    <thead>
+                        <tr>
+                            <th style="width: 22%;">维度</th>
+                            <th style="width: 78%;">当前源码真实逻辑</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr><td><strong>扫描范围 &amp; Excel 豁免</strong></td><td>扫描 <code>ip_pool_status_crmw(is_deleted=0, audit_status='20')</code> 中有效 <code>pool_type='crmw'</code> 组合；调用 <code>ExcelPoolExclusionService.loadProtectedCrmwStatusIds</code> <strong>排除 Excel 导入及同批配套调入组合</strong>。</td></tr>
+                        <tr><td><strong>创设方主体与评级</strong></td><td>按 <strong>CRMW 凭证主档</strong>（<code>rrs_securityinfo.wind_code = crmw_scode</code>）取 <code>issuer_code</code>（须 <code>security_type='crmw'</code> 且非空无逗号，<strong>不取标的债发行人</strong>）；读取 <code>ais_inv_analysis.v_inv_grade_result</code> 最新 <code>MAX(ts)</code> 的 <code>total_score</code>，与 <code>credit_bond_inner_rating_grade</code> 启用 3 档比较。</td></tr>
+                        <tr><td><strong>3 项触发条件（可并存）</strong></td><td>1. <strong>内评低于 3 档</strong>（<code>ratingSort &gt; thresholdSort</code>，3 档本身不触发）<br>2. 创设方在 <code>ip_pool_status(security_type='company', audit_status='20')</code> 的<strong>观察池（<code>observe</code>）</strong><br>3. 创设方在<strong>重点观察名单（<code>restricted</code>）</strong><br>多条命中以分号拼接写入 <code>fail_reason</code>。</td></tr>
+                        <tr><td><strong>严格异常整轮回滚</strong></td><td>若缺 3 档配置、凭证主档或唯一创设方异常、创设方缺最新内评或档位未启用，抛 <code>BizException</code> 并执行 <code>setRollbackOnly()</code> 强制整轮回滚。</td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </section>
+
+        <section id="lifecycle" class="section">
+            <h2 class="section-title">2. 状态流转（<code>00/20/99</code>）、去重键与页面动作</h2>
+            <p class="section-subtitle">每次新增、刷新、标记处理与失效均同步记录 <code>ip_crmw_rule_alert_evt</code>（任务操作人 <code>opter_id='0'</code>）。</p>
+
+            <div class="table-wrap">
+                <table aria-label="CRMW提醒状态与去重">
+                    <thead>
+                        <tr>
+                            <th style="width: 22%;">机制</th>
+                            <th style="width: 78%;">实现细节</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr><td><strong>去重键（<code>context_key</code>）</strong></td><td>组合键 <code>crmw_scode|security_code|current_pool_id</code>；上下文键 <code>AlertContextKey.of(crmwScode, securityCode, currentPoolId, adjustLogId, issuerCode, innerIssuerRating, failReason)</code>。</td></tr>
+                        <tr><td><strong>扫描写入策略</strong></td><td>· 最近记录为 <code>20</code>（已处理）且 <code>context_key</code> 一致 → 沿用已处理跳过；<br>· 最近记录为 <code>00</code>（待处理） → 刷新最新信息并记审计 <code>UPDATE</code>；<br>· 否则新增 <code>00</code> 并记审计 <code>INSERT</code>；<br>· 本轮未命中的旧 <code>00</code>（<code>last_scan_time &lt; scanTime</code>）置为 <code>99</code>（已失效）并记 <code>UPDATE</code>。</td></tr>
+                        <tr><td><strong>页面操作（3 项）</strong></td><td>· <strong>去CRMW调库：</strong>带 <code>crmwScode + securityCode</code> 打开 <code>crmw_pool_adjust.html</code>（不改提醒状态）；<br>· <strong>主体禁投调整：</strong>带 <code>companyCode=issuerCode</code> 打开 <code>forbidden_pool_adjust.html</code>（不改提醒状态）；<br>· <strong>标记已处理：</strong>调用 <code>editAlertProcessed</code> 将 <code>00</code> 置 <code>20</code> 并写处理人/时间与 <code>_evt</code>，<strong>不改池状态</strong>。</td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </section>
+
+        <section id="tables" class="section">
+            <h2 class="section-title">3. 接口清单与涉及数据库表</h2>
+            <p class="section-subtitle">共 2 个接口，读写 2 张主/审计表，只读 7 张关联表。</p>
+
+            <div class="table-wrap">
+                <table aria-label="CRMW提醒接口">
+                    <thead>
+                        <tr>
+                            <th style="width: 44%;">POST 接口</th>
+                            <th style="width: 26%;">后端方法</th>
+                            <th style="width: 30%;">说明</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr><td><code>/api/v1/crmwRuleAlert/queryAlertPage</code></td><td><code>CrmwRuleAlertService.queryAlertPage</code></td><td>按 <code>crmwScode</code>（包含）、<code>securityCode</code>（前缀）、<code>alertStatus</code> 分页（<code>last_scan_time DESC, id DESC</code>）。</td></tr>
+                        <tr><td><code>/api/v1/crmwRuleAlert/editAlertProcessed</code></td><td><code>CrmwRuleAlertService.editAlertProcessed</code></td><td>校验原状态 <code>00</code> 后置 <code>20</code> 并写 <code>_evt</code>，不改池。</td></tr>
+                    </tbody>
+                </table>
+            </div>
+
+            <details class="fold-box" open>
+                <summary>展开 / 收起：完整数据库读写表清单（9 张）</summary>
+                <div class="fold-body">
+                    <div class="table-wrap">
+                        <table aria-label="CRMW提醒涉及表">
+                            <thead>
+                                <tr>
+                                    <th style="width: 32%;">数据表</th>
+                                    <th style="width: 14%;">读写类型</th>
+                                    <th style="width: 54%;">用途</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <tr><td><code>ip_crmw_rule_alert</code></td><td><span class="badge b-warn">读 / 写</span></td><td>CRMW 规则提醒主表（<code>00/20/99</code>）。</td></tr>
+                                <tr><td><code>ip_crmw_rule_alert_evt</code></td><td><span class="badge b-warn">写</span></td><td>新增/刷新/处理/失效审计事件流水。</td></tr>
+                                <tr><td><code>ip_pool_status_crmw</code> / <code>ip_investment_pool</code> / <code>ip_adjust_log</code></td><td><span class="badge b-off">只读</span></td><td>生效 CRMW 组合扫描与 Excel 保护排除。</td></tr>
+                                <tr><td><code>rrs_securityinfo</code> / <code>ais_inv_analysis.v_inv_grade_result</code> / <code>credit_bond_inner_rating_grade</code> / <code>ip_pool_status</code></td><td><span class="badge b-off">只读</span></td><td>取凭证创设方 <code>issuer_code</code>、最新内评、3 档阈值及观察/重点观察状态。</td></tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </details>
+        </section>
+    </main>
+
+    <footer>智慧风控平台业务文档 · CRMW 规则提醒 · 按当前前后端源码核对生成</footer>
+</body>
+</html>

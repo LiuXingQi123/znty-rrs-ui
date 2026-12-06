@@ -2,531 +2,152 @@
 <html lang="zh-CN">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width,initial-scale=1">
-    <title>投资池开放日维护｜表与业务逻辑</title>
-<style>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>投资池开放日维护｜区间口径与生效边界速查</title>
+    <style>
         body.docs-page-pool-open-day-tables {
-            --primary: #2743A4;
-            --primary-light: #E9ECF6;
             --bg: #f4f7fb;
-            --panel: #ffffff;
+            --surface: #ffffff;
+            --surface-soft: #f8fafc;
             --text: #1f2937;
-            --regular: #475467;
             --muted: #64748b;
             --line: #dbe4ef;
-            --success: #15803d;
-            --success-bg: #eaf8ef;
-            --warn: #b45309;
-            --warn-bg: #fff4df;
-            --danger: #b42318;
-            --danger-bg: #fff0ee;
-            --shadow: 0 12px 32px rgba(31, 42, 68, 0.08)
+            --line-soft: #e8eef6;
+            --primary: #2743a4;
+            --primary-dark: #1f3683;
+            --primary-soft: #e9ecf6;
+            --orange: #b45309;
+            --orange-soft: #fff4df;
+            --gray: #475467;
+            --gray-soft: #f1f5f9;
+            --shadow: 0 10px 28px rgba(31, 42, 68, 0.06);
         }
-
-        body.docs-page-pool-open-day-tables, body.docs-page-pool-open-day-tables * {
-            box-sizing: border-box
-        }
-
-        html {
-            scroll-behavior: smooth
-        }
-
+        body.docs-page-pool-open-day-tables,
+        body.docs-page-pool-open-day-tables * { box-sizing: border-box; }
+        html { scroll-behavior: smooth; }
         body.docs-page-pool-open-day-tables {
-            margin: 0;
-            background: var(--bg);
-            color: var(--text);
-            font: 14px/1.65 "Microsoft YaHei", "PingFang SC", Arial, sans-serif
+            margin: 0; color: var(--text); background: var(--bg);
+            font-family: "PingFang SC", "Microsoft YaHei", Arial, sans-serif;
+            font-size: 13.5px; line-height: 1.65;
         }
-
-        .docs-page-pool-open-day-tables .wrap {
-            width: min(1760px, calc(100% - 32px));
-            margin: 0 auto
+        .docs-page-pool-open-day-tables .hero { color: #fff; background: linear-gradient(125deg, #1f3683 0%, #2743a4 58%, #4d6ca0 100%); }
+        .docs-page-pool-open-day-tables .hero-inner,
+        .docs-page-pool-open-day-tables .page { width: min(1760px, calc(100% - 32px)); margin: 0 auto; }
+        .docs-page-pool-open-day-tables .hero-inner { padding: 24px 0 22px; }
+        .docs-page-pool-open-day-tables .eyebrow { margin: 0 0 4px; font-size: 12px; font-weight: 700; letter-spacing: 0.12em; opacity: 0.82; }
+        .docs-page-pool-open-day-tables h1 { margin: 0; font-size: clamp(24px, 2.6vw, 32px); line-height: 1.25; }
+        .docs-page-pool-open-day-tables .hero-description { max-width: 980px; margin: 8px 0 0; color: rgba(255, 255, 255, 0.88); font-size: 13.5px; }
+        .docs-page-pool-open-day-tables .summary-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; max-width: 980px; margin-top: 14px; }
+        .docs-page-pool-open-day-tables .summary-item { padding: 9px 13px; border: 1px solid rgba(255, 255, 255, 0.22); border-radius: 10px; background: rgba(255, 255, 255, 0.1); backdrop-filter: blur(6px); }
+        .docs-page-pool-open-day-tables .summary-label { display: block; font-size: 11.5px; opacity: 0.82; }
+        .docs-page-pool-open-day-tables .summary-value { display: block; margin-top: 2px; font-size: 13.5px; font-weight: 700; }
+        .docs-page-pool-open-day-tables .page { padding: 20px 0 48px; }
+        .docs-page-pool-open-day-tables .quick-nav {
+            position: sticky; top: 8px; z-index: 20; display: flex; flex-wrap: nowrap; gap: 6px;
+            margin-bottom: 18px; padding: 8px 10px; overflow-x: auto; border: 1px solid var(--line);
+            border-radius: 12px; background: rgba(255, 255, 255, 0.96); box-shadow: 0 6px 18px rgba(31, 42, 68, 0.07);
         }
-
-        .docs-page-pool-open-day-tables header {
-            padding: 28px 0 24px;
-            color: #fff;
-            background: linear-gradient(125deg, #1F3683 0%, #2743A4 58%, #4D6CA0 100%);
-            border: 0
-        }
-
-        .docs-page-pool-open-day-tables .kicker {
-            margin: 0 0 4px;
-            color: #fff;
-            font-size: 12px;
-            font-weight: 700;
-            letter-spacing: .14em;
-            opacity: .82
-        }
-
-        .docs-page-pool-open-day-tables h1 {
-            margin: 0;
-            font-size: clamp(26px, 3vw, 36px);
-            line-height: 1.25
-        }
-
-        .docs-page-pool-open-day-tables header p.desc {
-            max-width: 900px;
-            margin: 8px 0 0;
-            color: rgba(255, 255, 255, .86);
-            font-size: 14px
-        }
-
-        .docs-page-pool-open-day-tables .stats {
-            display: grid;
-            grid-template-columns: repeat(3, minmax(0, 1fr));
-            gap: 10px;
-            max-width: 760px;
-            margin-top: 16px
-        }
-
-        .docs-page-pool-open-day-tables .stat {
-            padding: 10px 14px;
-            color: #fff;
-            border: 1px solid rgba(255, 255, 255, .22);
-            border-radius: 12px;
-            background: rgba(255, 255, 255, .1);
-            font-weight: 700;
-            backdrop-filter: blur(8px)
-        }
-
-        .docs-page-pool-open-day-tables main {
-            padding: 28px 0 56px
-        }
-
-        .docs-page-pool-open-day-tables .nav {
-            position: sticky;
-            top: 10px;
-            z-index: 10;
-            display: flex;
-            gap: 8px;
-            margin-bottom: 24px;
-            padding: 10px;
-            overflow-x: auto;
-            background: rgba(255, 255, 255, .94);
-            border: 1px solid var(--line);
-            border-radius: 12px;
-            box-shadow: 0 6px 18px rgba(31, 42, 68, .07)
-        }
-
-        .docs-page-pool-open-day-tables .nav a {
-            flex: none;
-            padding: 7px 12px;
-            color: #344054;
-            text-decoration: none;
-            border-radius: 8px
-        }
-
-        .docs-page-pool-open-day-tables .nav a:hover {
-            color: var(--primary);
-            background: var(--primary-light)
-        }
-
-        .docs-page-pool-open-day-tables .panel {
-            margin-bottom: 24px;
-            padding: 26px;
-            background: var(--panel);
-            border: 1px solid var(--line);
-            border-radius: 16px;
-            box-shadow: var(--shadow);
-            scroll-margin-top: 78px
-        }
-
-        .docs-page-pool-open-day-tables h2 {
-            margin: 0 0 6px;
-            font-size: 22px
-        }
-
-        .docs-page-pool-open-day-tables .sub {
-            margin: 0 0 20px;
-            color: var(--muted);
-            font-size: 14px
-        }
-
-        .docs-page-pool-open-day-tables .flow {
-            display: grid;
-            grid-template-columns: repeat(5, minmax(0, 1fr));
-            gap: 30px
-        }
-
-        .docs-page-pool-open-day-tables .step {
-            min-height: 150px;
-            padding: 18px;
-            border: 1px solid var(--line);
-            border-top: 4px solid var(--primary);
-            border-radius: 12px;
-            background: #f8fafc
-        }
-
-        .docs-page-pool-open-day-tables .step b {
-            display: block;
-            margin-bottom: 8px;
-            color: var(--primary);
-            font-size: 15px
-        }
-
-        .docs-page-pool-open-day-tables .step span {
-            color: var(--regular)
-        }
-
-        .docs-page-pool-open-day-tables .logic {
-            display: grid;
-            grid-template-columns: repeat(2, minmax(0, 1fr));
-            gap: 16px
-        }
-
-        .docs-page-pool-open-day-tables .card {
-            padding: 18px;
-            border: 1px solid var(--line);
-            border-radius: 12px;
-            background: #f8fafc
-        }
-
-        .docs-page-pool-open-day-tables .card h3 {
-            margin: 0 0 10px;
-            color: #123d83;
-            font-size: 16px
-        }
-
-        .docs-page-pool-open-day-tables .card ul,.docs-page-pool-open-day-tables .card ol {
-            margin: 0;
-            padding-left: 20px
-        }
-
-        .docs-page-pool-open-day-tables .card li + li {
-            margin-top: 6px
-        }
-
-        .docs-page-pool-open-day-tables .api {
-            display: inline-block;
-            margin: 0 0 16px;
-            padding: 5px 9px;
-            color: #0f4cba;
-            background: var(--primary-light);
-            border: 1px solid #c7d7f5;
-            border-radius: 4px;
-            font: 13px Consolas, monospace
-        }
-
-        .docs-page-pool-open-day-tables .table-wrap {
-            overflow-x: auto;
-            border: 1px solid var(--line);
-            border-radius: 12px
-        }
-
-        .docs-page-pool-open-day-tables table {
-            width: 100%;
-            min-width: 960px;
-            border-collapse: collapse
-        }
-
-        .docs-page-pool-open-day-tables th,.docs-page-pool-open-day-tables td {
-            padding: 13px 14px;
-            border-bottom: 1px solid var(--line);
-            text-align: left;
-            vertical-align: top
-        }
-
-        .docs-page-pool-open-day-tables th {
-            background: #f1f5f9;
-            color: var(--regular);
-            font-size: 13px;
-            white-space: nowrap
-        }
-
-        .docs-page-pool-open-day-tables tr:last-child td {
-            border-bottom: 0
-        }
-
-        .docs-page-pool-open-day-tables tbody tr:hover {
-            background: #f8fbff
-        }
-
-        .docs-page-pool-open-day-tables code,.docs-page-pool-open-day-tables .name {
-            font-family: Consolas, monospace
-        }
-
-        .docs-page-pool-open-day-tables .name {
-            color: #183A83;
-            font-weight: 700
-        }
-
-        .docs-page-pool-open-day-tables .tag {
-            display: inline-block;
-            margin: 1px 3px 1px 0;
-            padding: 2px 8px;
-            border-radius: 999px;
-            font-size: 12px;
-            font-weight: 700;
-            white-space: nowrap
-        }
-
-        .docs-page-pool-open-day-tables .r {
-            color: var(--primary);
-            background: var(--primary-light)
-        }
-
-        .docs-page-pool-open-day-tables .w {
-            color: var(--success);
-            background: var(--success-bg)
-        }
-
-        .docs-page-pool-open-day-tables .u {
-            color: var(--warn);
-            background: var(--warn-bg)
-        }
-
-        .docs-page-pool-open-day-tables .d {
-            color: var(--danger);
-            background: var(--danger-bg)
-        }
-
-        .docs-page-pool-open-day-tables .note {
-            margin-top: 18px;
-            padding: 14px 16px;
-            color: #5c4508;
-            border: 1px solid #f1d58b;
-            border-left: 4px solid #d1a777;
-            border-radius: 8px;
-            background: #fff9e8
-        }
-
-        .docs-page-pool-open-day-tables .notes {
-            margin: 0;
-            padding-left: 20px
-        }
-
-        .docs-page-pool-open-day-tables .notes li + li {
-            margin-top: 5px
-        }
-
-        .docs-page-pool-open-day-tables .back {
-            color: var(--primary);
-            text-decoration: none
-        }
-
-        .docs-page-pool-open-day-tables footer {
-            padding: 0 0 28px;
-            color: var(--muted);
-            text-align: center
-        }
-
-        @media (max-width: 1050px) {
-            .docs-page-pool-open-day-tables .stats {
-                grid-template-columns: repeat(2, minmax(0, 1fr))
-            }
-
-            .docs-page-pool-open-day-tables .flow,.docs-page-pool-open-day-tables .logic {
-                grid-template-columns: 1fr
-            }
-
-            .docs-page-pool-open-day-tables .step {
-                min-height: 0
-            }
-        }
-
+        .docs-page-pool-open-day-tables .quick-nav a { flex: 0 0 auto; padding: 6px 11px; color: #344054; border-radius: 8px; font-size: 13px; font-weight: 500; text-decoration: none; white-space: nowrap; }
+        .docs-page-pool-open-day-tables .quick-nav a:hover { color: var(--primary); background: var(--primary-soft); }
+        .docs-page-pool-open-day-tables .quick-nav a.nav-key { color: var(--primary); font-weight: 700; }
+        .docs-page-pool-open-day-tables .section { margin-top: 20px; padding: 22px 24px; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); box-shadow: var(--shadow); scroll-margin-top: 68px; }
+        .docs-page-pool-open-day-tables .section:first-of-type { margin-top: 0; }
+        .docs-page-pool-open-day-tables .section-title { margin: 0 0 4px; color: var(--text); font-size: 19px; font-weight: 700; line-height: 1.35; }
+        .docs-page-pool-open-day-tables .section-subtitle { margin: 0 0 14px; color: var(--muted); font-size: 13px; }
+        .docs-page-pool-open-day-tables .table-wrap { overflow-x: auto; border: 1px solid var(--line); border-radius: 10px; background: #fff; }
+        .docs-page-pool-open-day-tables table { width: 100%; border-collapse: collapse; font-size: 13px; line-height: 1.65; }
+        .docs-page-pool-open-day-tables th,
+        .docs-page-pool-open-day-tables td { padding: 10px 12px; border-bottom: 1px solid var(--line-soft); text-align: left; vertical-align: top; }
+        .docs-page-pool-open-day-tables th { color: #242933; background: #f7f8fa; font-weight: 600; white-space: nowrap; }
+        .docs-page-pool-open-day-tables tbody tr:last-child td { border-bottom: 0; }
+        .docs-page-pool-open-day-tables tbody tr:hover { background: #f8fbff; }
+        .docs-page-pool-open-day-tables code { padding: 1px 5px; color: #0f4cba; border-radius: 4px; background: var(--primary-soft); font-family: Consolas, "SFMono-Regular", monospace; font-size: 12px; word-break: break-word; }
+        .docs-page-pool-open-day-tables .badge { display: inline-block; margin: 1px 4px 1px 0; padding: 1px 7px; border-radius: 999px; font-size: 11.5px; font-weight: 700; white-space: nowrap; }
+        .docs-page-pool-open-day-tables .b-warn { color: var(--orange); background: var(--orange-soft); }
+        .docs-page-pool-open-day-tables .b-off { color: var(--gray); background: var(--gray-soft); }
+        .docs-page-pool-open-day-tables footer { padding: 10px 0 24px; color: var(--muted); font-size: 12.5px; text-align: center; }
+        @media (max-width: 1100px) { .docs-page-pool-open-day-tables .summary-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
         @media (max-width: 680px) {
-            .docs-page-pool-open-day-tables .wrap {
-                width: calc(100% - 24px)
-            }
-
-            .docs-page-pool-open-day-tables header {
-                padding: 24px 0 20px
-            }
-
-            .docs-page-pool-open-day-tables .stats {
-                grid-template-columns: 1fr
-            }
-
-            .docs-page-pool-open-day-tables .panel {
-                padding: 19px;
-                border-radius: 12px
-            }
+            .docs-page-pool-open-day-tables .hero-inner, .docs-page-pool-open-day-tables .page { width: min(100% - 20px, 1760px); }
+            .docs-page-pool-open-day-tables .section { padding: 16px; }
+            .docs-page-pool-open-day-tables .summary-grid { grid-template-columns: 1fr; }
         }
-
         @media print {
-            .docs-page-pool-open-day-tables .nav {
-                display: none
-            }
-
-            .docs-page-pool-open-day-tables .panel {
-                break-inside: avoid
-            }
+            body.docs-page-pool-open-day-tables { background: #fff; }
+            .docs-page-pool-open-day-tables .quick-nav { display: none; }
+            .docs-page-pool-open-day-tables .section { box-shadow: none; break-inside: avoid; }
         }
     </style>
 </head>
 <body class="docs-page docs-page-pool-open-day-tables">
-<header>
-    <div class="wrap">
-        <p class="kicker">ZNTY RRS · MODULE DATA MAP</p>
-        <h1>投资池开放日维护</h1>
-        <p class="desc">维护投资池开放区间（begin_date ~ end_date）。仅当投资池开启 open_day_adjust 时，证券池 / 禁投 / CRMW / 批量调库才会按本表校验调库当日是否处于开放窗口。</p>
-        <div class="stats">
-            <span class="stat">1 张主配置表</span>
-            <span class="stat">4 个主要接口</span>
-            <span class="stat">页面 pages/pool_open_day.html</span>
+    <header class="hero">
+        <div class="hero-inner">
+            <p class="eyebrow">ZNTY RRS · RRS 配置 · 开放日区间维护手册</p>
+            <h1>投资池开放日维护｜查询口径、校验边界与生效条件速查</h1>
+            <p class="hero-description">维护叶子投资池的开放日期区间（<code>ip_pool_open_day</code>，无 <code>_evt</code> 审计表）；运行时仅当对应池 <code>open_day_adjust = 1</code> 时才在调库校验拦截非开放日，配置允许区间重叠。</p>
+            <div class="summary-grid">
+                <div class="summary-item"><span class="summary-label">核心页面 / 服务</span><span class="summary-value">pool_open_day.html · PoolOpenDayService</span></div>
+                <div class="summary-item"><span class="summary-label">叶子池与重叠边界</span><span class="summary-value">仅叶子池可配 · 不校验日期区间重叠</span></div>
+                <div class="summary-item"><span class="summary-label">查询日期口径</span><span class="summary-value">完全包含过滤（非交叉过滤）· 排序 begin_date DESC</span></div>
+                <div class="summary-item"><span class="summary-label">接口 / 涉及表</span><span class="summary-value">4 专有 + 1 池树接口 · 2 张表（无 _evt）</span></div>
+            </div>
         </div>
-    </div>
-</header>
-<main class="wrap">
-    <nav class="nav">
-        <a href="#overview">流程总览</a>
-        <a href="#logic-1">查询与列表展示</a>
-        <a href="#logic-2">新增、修改与删除</a>
-        <a href="#logic-3">调库校验关联</a>
-        <a href="#tables">涉及表</a>
-        <a href="#notes">规则说明</a>
-        <a href="module-tables-index.html">文档目录</a>
-    </nav>
+    </header>
 
-    <section class="panel" id="overview">
-        <h2>业务流程总览</h2>
-        <p class="sub">从页面操作到数据库读写的主要路径。</p>
-        <div class="flow">
-            <div class="step"><b>1. 加载池树</b><span>读取未删除投资池树，供筛选与表单选择叶子池。</span></div>
-            <div class="step"><b>2. 分页查询</b><span>按池、日期区间、描述筛选开放日配置。</span></div>
-            <div class="step"><b>3. 新增区间</b><span>校验叶子池与起止日，写入 ip_pool_open_day。</span></div>
-            <div class="step"><b>4. 修改区间</b><span>按主键更新池、起止日与描述。</span></div>
-            <div class="step"><b>5. 逻辑删除</b><span>is_deleted=1，调库校验不再命中该区间。</span></div>
-        </div>
-    </section>
+    <main class="page">
+        <nav class="quick-nav" aria-label="页面导航">
+            <a href="#rules" class="nav-key">1. 校验规则、查询口径与生效条件</a>
+            <a href="#tables">2. 接口与表清单</a>
+            <a href="module-tables-index.html">文档目录</a>
+        </nav>
 
-    <section class="panel" id="logic-1">
-        <h2>查询与列表展示</h2>
-        <p class="sub">列表关联投资池展示全称与池级开放日开关快照。</p>
-        <span class="api">POST /api/v1/poolOpenDay/queryPoolOpenDayPage · 投资池树同 investmentPool 查询</span>
-        <div class="logic">
-            <article class="card">
-                <h3>筛选条件</h3>
-                <ul>
-                    <li>投资池：树单选，目录/根节点（含子节点）不可选，与表单选择规则一致。</li>
-                    <li>日期区间：按 begin_date / end_date 与查询上下限交叉过滤（前端 daterange）。</li>
-                    <li>描述：模糊匹配 description。</li>
-                    <li>仅 is_deleted=0；排序 begin_date DESC, id DESC。</li>
-                </ul>
-            </article>
-            <article class="card">
-                <h3>列表字段与前端状态</h3>
-                <ul>
-                    <li>返回池全称 poolFullName、池级 openDayAdjust（是否启用开放日校验）。</li>
-                    <li>「区间状态」前端按当天计算：未开始 / 开放中 / 已结束（不入库）。</li>
-                    <li>操作列固定右侧：编辑、删除；数据加载后 doLayout 防固定列错位。</li>
-                </ul>
-            </article>
-        </div>
-    </section>
+        <section id="rules" class="section">
+            <h2 class="section-title">1. 查询口径、增删改校验与运行时生效边界</h2>
+            <p class="section-subtitle">修正旧文档中关于池树接口来源和日期「交叉过滤」的不实表述。</p>
 
-    <section class="panel" id="logic-2">
-        <h2>新增、修改与删除</h2>
-        <p class="sub">写操作均校验参数与叶子池；修改/删除按主键定位未删除记录。</p>
-        <span class="api">POST /api/v1/poolOpenDay/addPoolOpenDay · editPoolOpenDay · deletePoolOpenDay</span>
-        <div class="logic">
-            <article class="card">
-                <h3>新增 / 修改</h3>
-                <ul>
-                    <li>必填：poolId、beginDate、endDate；endDate 不得早于 beginDate。</li>
-                    <li>投资池须存在且未删除；有子池的目录节点禁止配置。</li>
-                    <li>description 可空；前端 maxlength=100，后端校验 ≤200 字符（库字段 VARCHAR(1000)）。</li>
-                    <li>新增后回查详情；修改更新 updt_time。</li>
-                </ul>
-            </article>
-            <article class="card">
-                <h3>删除</h3>
-                <ul>
-                    <li>逻辑删除：is_deleted=1，写 updt_time。</li>
-                    <li>已删除记录不可再改；调库开放日命中仅统计 is_deleted=0 区间。</li>
-                </ul>
-            </article>
-        </div>
-    </section>
+            <div class="table-wrap">
+                <table aria-label="开放日维护规则">
+                    <thead>
+                        <tr>
+                            <th style="width: 22%;">维度</th>
+                            <th style="width: 78%;">当前源码真实逻辑</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr><td><strong>池树加载接口</strong></td><td>页面池树调用 <code>POST /api/v1/common/queryPoolTreeList</code>（非 <code>investmentPool/queryPoolList</code>）；后端分页 SQL 用递归 CTE 拼 <code>pool_full_name</code> 并带出池级 <code>open_day_adjust</code>。</td></tr>
+                        <tr><td><strong>日期筛选真实口径</strong><br><code>PoolOpenDayMapper.xml</code></td><td><code>d.begin_date &gt;= #{beginDateFrom} AND d.end_date &lt;= #{endDateTo}</code>，属于<strong>被查询窗口完全包含</strong>过滤，<strong>不是交叉重叠过滤</strong>；排序 <code>begin_date DESC, id DESC</code>。</td></tr>
+                        <tr><td><strong>新增 / 编辑校验</strong></td><td>· <strong>仅叶子池：</strong><code>countChildPool(poolId) &gt; 0</code> 报错拦截目录/父节点；<br>· <strong>日期校验：</strong>仅校验 <code>!beginDate.after(endDate)</code>，<strong>前后端均不做区间重叠校验</strong>；<br>· <strong>描述长度：</strong>前端限 100 字，后端校验 ≤200 字，库表 <code>VARCHAR(1000)</code>；<br>· <strong>删除方式：</strong><code>deletePoolOpenDay</code> 逻辑删除（<code>is_deleted = 1</code>）。</td></tr>
+                        <tr><td><strong>与 <code>open_day_adjust</code> 配合</strong></td><td>配置时不校验池级 <code>open_day_adjust</code>；调库校验期仅当 <code>ip_investment_pool.open_day_adjust = 1</code> 才检查当天是否落入未删区间（含起止边界），否则配置不生效；页面「未开始/开放中/已结束」状态纯前端按当日计算。</td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </section>
 
-    <section class="panel" id="logic-3">
-        <h2>调库校验关联</h2>
-        <p class="sub">本页只维护区间行；池级开关 <code>open_day_adjust</code> 在投资池表，维护页当前<strong>未开放</strong>该字段。</p>
-        <div class="logic">
-            <article class="card">
-                <h3>何时生效</h3>
-                <ul>
-                    <li>目标池 <code>open_day_adjust=1</code> 时，证券池 / 禁投 / CRMW / 批量等调入与调出均校验开放日（预校验 / 提交阶段）。</li>
-                    <li>命中条件：begin_date ≤ 当天 ≤ end_date 且 is_deleted=0（日期口径与实现一致）。</li>
-                    <li><code>open_day_adjust=0</code>（或缺开关）时本表不参与校验，即使已配区间也不拦。</li>
-                    <li>开关开且无匹配区间（含完全未配）时，统一失败文案「当前不在本池开放日内」。</li>
-                </ul>
-            </article>
-            <article class="card">
-                <h3>与其他约束的关系</h3>
-                <ul>
-                    <li>与 lock_flag（池锁定）、frozen_period_in（入池冻结期）相互独立。</li>
-                    <li>同一池可配置多段历史/未来区间；调库只认「当日命中」的未删除行。</li>
-                    <li>终审 <code>recheckBeforeFinalApproval</code> <strong>不重跑</strong>开放日等静态规则（既定分层：申请日过、终审日不在开放日仍可落池）。</li>
-                    <li>不修改投资池树；开关须库表/脚本或后续补维护入口，见投资池维护文档。</li>
-                </ul>
-            </article>
-        </div>
-    </section>
+        <section id="tables" class="section">
+            <h2 class="section-title">2. 接口清单与涉及数据库表</h2>
+            <p class="section-subtitle">专有接口 4 个 + 公共池树接口 1 个，共涉及 2 张表（无 <code>_evt</code> 表）。</p>
 
-    <section class="panel" id="tables">
-        <h2>涉及表、用途与触发场景</h2>
-        <p class="sub">读写口径包含页面初始化、主业务接口及调库校验读取。</p>
-        <div class="table-wrap">
-            <table>
-                <thead>
-                <tr>
-                    <th>表名</th>
-                    <th>用途</th>
-                    <th>读写</th>
-                    <th>触发场景</th>
-                </tr>
-                </thead>
-                <tbody>
-                <tr>
-                    <td><span class="name">ip_pool_open_day</span></td>
-                    <td>投资池开放区间主表（pool_id + begin/end + description）</td>
-                    <td><span class="tag r">查询</span> <span class="tag w">新增</span> <span class="tag u">更新/逻辑删除</span></td>
-                    <td>列表、新增、编辑、删除；调库开放日校验读取</td>
-                </tr>
-                <tr>
-                    <td><span class="name">ip_investment_pool</span></td>
-                    <td>池树与 open_day_adjust 开关；列表联查全称</td>
-                    <td><span class="tag r">查询</span></td>
-                    <td>树选择、详情联查、目录节点校验（子池数）</td>
-                </tr>
-                </tbody>
-            </table>
-        </div>
-        <div class="note" style="margin-top:16px">
-            <strong>主表字段要点（ip_pool_open_day）</strong>
-            <ul class="notes">
-                <li><code>id</code>：主键</li>
-                <li><code>pool_id</code>：投资池 ID → ip_investment_pool.id</li>
-                <li><code>begin_date</code> / <code>end_date</code>：开放区间（DATE，含边界）</li>
-                <li><code>description</code>：描述，库 VARCHAR(1000)，前端录入限制 100，后端校验 ≤200 字符</li>
-                <li><code>is_deleted</code>：0 正常 / 1 已删除</li>
-                <li><code>crte_time</code> / <code>updt_time</code>：创建 / 修改时间</li>
-            </ul>
-        </div>
-    </section>
+            <div class="table-wrap">
+                <table aria-label="开放日接口与表清单">
+                    <thead>
+                        <tr>
+                            <th style="width: 44%;">POST 接口 / 数据表</th>
+                            <th style="width: 14%;">类型</th>
+                            <th style="width: 42%;">说明</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr><td><code>/api/v1/poolOpenDay/queryPoolOpenDayPage</code></td><td><span class="badge b-off">查询接口</span></td><td>CTE 拼池全路径，按池/包含日期/描述分页查询。</td></tr>
+                        <tr><td><code>/api/v1/poolOpenDay/{addPoolOpenDay,editPoolOpenDay,deletePoolOpenDay}</code></td><td><span class="badge b-warn">写接口</span></td><td>叶子池区间新增、编辑与逻辑删除。</td></tr>
+                        <tr><td><code>/api/v1/common/queryPoolTreeList</code></td><td><span class="badge b-off">公共接口</span></td><td>页面筛选/弹窗选池树。</td></tr>
+                        <tr><td><code>ip_pool_open_day</code></td><td><span class="badge b-warn">读 / 写</span></td><td>开放日区间表（无 <code>_evt</code> 审计表）。</td></tr>
+                        <tr><td><code>ip_investment_pool</code></td><td><span class="badge b-off">只读</span></td><td>叶子池检验、CTE 全路径拼接与 <code>open_day_adjust</code> 读取。</td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </section>
+    </main>
 
-    <section class="panel" id="notes">
-        <h2>规则说明</h2>
-        <p class="sub">实现与页面口径摘要。</p>
-        <div class="note">
-            <ul class="notes">
-                <li>业务页：<code>pages/pool_open_day.html</code>；接口前缀 <code>/api/v1/poolOpenDay/</code>。</li>
-                <li>池级开关 <code>open_day_adjust</code>：投资池 BO/库有字段，维护页与 Req <strong>未开放</strong>；本页只读写区间，不改开关。易出现「配了区间但开关未开则永不校验」。</li>
-                <li>有子节点的目录/根池不可配置开放日，须选叶子池。</li>
-                <li>Schema 脚本：<code>rrs_pool_init_schema.sql</code> 中 <code>ip_pool_open_day</code>。</li>
-            </ul>
-        </div>
-        <p style="margin-top:18px">
-            <a class="back" href="module-tables-index.html">← 返回模块文档目录</a>
-            · <a class="back" href="investment-pool-tables.html">投资池维护</a>
-            · <a class="back" href="pool-open-day-old-new-comparison.html">新老对比</a>
-        </p>
-    </section>
-</main>
-<footer>
-    <div class="wrap">投资池开放日维护 · 表与业务逻辑 · 与当前代码实现保持一致</div>
-</footer>
+    <footer>智慧风控平台业务文档 · 投资池开放日维护 · 按当前前后端源码核对生成</footer>
 </body>
 </html>

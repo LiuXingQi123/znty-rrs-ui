@@ -2,467 +2,264 @@
 <html lang="zh-CN">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width,initial-scale=1">
-    <title>禁投池历史｜表与业务逻辑</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>禁投池历史｜审计记录口径速查</title>
     <style>
         body.docs-page-forbidden-pool-history-tables {
-            --primary: #2743A4;
-            --primary-light: #E9ECF6;
             --bg: #f4f7fb;
-            --panel: #ffffff;
+            --surface: #ffffff;
+            --surface-soft: #f8fafc;
             --text: #1f2937;
-            --regular: #475467;
             --muted: #64748b;
             --line: #dbe4ef;
-            --success: #15803d;
-            --success-bg: #eaf8ef;
-            --warn: #b45309;
-            --warn-bg: #fff4df;
-            --danger: #b42318;
-            --danger-bg: #fff0ee;
-            --shadow: 0 12px 32px rgba(31, 42, 68, 0.08)
+            --line-soft: #e8eef6;
+            --primary: #2743a4;
+            --primary-dark: #1f3683;
+            --primary-soft: #e9ecf6;
+            --green: #15803d;
+            --green-soft: #eaf8ef;
+            --orange: #b45309;
+            --orange-soft: #fff4df;
+            --red: #b42318;
+            --red-soft: #fff0ee;
+            --gray: #475467;
+            --gray-soft: #f1f5f9;
+            --shadow: 0 10px 28px rgba(31, 42, 68, 0.06);
         }
-
-        body.docs-page-forbidden-pool-history-tables, body.docs-page-forbidden-pool-history-tables * {
-            box-sizing: border-box
-        }
-
-        html {
-            scroll-behavior: smooth
-        }
-
+        body.docs-page-forbidden-pool-history-tables,
+        body.docs-page-forbidden-pool-history-tables * { box-sizing: border-box; }
+        html { scroll-behavior: smooth; }
         body.docs-page-forbidden-pool-history-tables {
-            margin: 0;
-            background: var(--bg);
-            color: var(--text);
-            font: 14px/1.65 "Microsoft YaHei", "PingFang SC", Arial, sans-serif
+            margin: 0; color: var(--text); background: var(--bg);
+            font-family: "PingFang SC", "Microsoft YaHei", Arial, sans-serif;
+            font-size: 13.5px; line-height: 1.65;
         }
-
-        .docs-page-forbidden-pool-history-tables .wrap {
-            width: min(1760px, calc(100% - 32px));
-            margin: 0 auto
+        .docs-page-forbidden-pool-history-tables .hero { color: #fff; background: linear-gradient(125deg, #1f3683 0%, #2743a4 58%, #4d6ca0 100%); }
+        .docs-page-forbidden-pool-history-tables .hero-inner,
+        .docs-page-forbidden-pool-history-tables .page { width: min(1760px, calc(100% - 32px)); margin: 0 auto; }
+        .docs-page-forbidden-pool-history-tables .hero-inner { padding: 24px 0 22px; }
+        .docs-page-forbidden-pool-history-tables .eyebrow { margin: 0 0 4px; font-size: 12px; font-weight: 700; letter-spacing: 0.12em; opacity: 0.82; }
+        .docs-page-forbidden-pool-history-tables h1 { margin: 0; font-size: clamp(24px, 2.6vw, 32px); line-height: 1.25; }
+        .docs-page-forbidden-pool-history-tables .hero-description { max-width: 980px; margin: 8px 0 0; color: rgba(255, 255, 255, 0.88); font-size: 13.5px; }
+        .docs-page-forbidden-pool-history-tables .summary-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; max-width: 980px; margin-top: 14px; }
+        .docs-page-forbidden-pool-history-tables .summary-item { padding: 9px 13px; border: 1px solid rgba(255, 255, 255, 0.22); border-radius: 10px; background: rgba(255, 255, 255, 0.1); backdrop-filter: blur(6px); }
+        .docs-page-forbidden-pool-history-tables .summary-label { display: block; font-size: 11.5px; opacity: 0.82; }
+        .docs-page-forbidden-pool-history-tables .summary-value { display: block; margin-top: 2px; font-size: 13.5px; font-weight: 700; }
+        .docs-page-forbidden-pool-history-tables .page { padding: 20px 0 48px; }
+        .docs-page-forbidden-pool-history-tables .quick-nav {
+            position: sticky; top: 8px; z-index: 20; display: flex; flex-wrap: nowrap; gap: 6px;
+            margin-bottom: 18px; padding: 8px 10px; overflow-x: auto; border: 1px solid var(--line);
+            border-radius: 12px; background: rgba(255, 255, 255, 0.96); box-shadow: 0 6px 18px rgba(31, 42, 68, 0.07);
         }
-
-        .docs-page-forbidden-pool-history-tables header {
-            padding: 28px 0 24px;
-            color: #fff;
-            background: linear-gradient(125deg, #1F3683 0%, #2743A4 58%, #4D6CA0 100%);
-            border: 0
-        }
-
-        .docs-page-forbidden-pool-history-tables .kicker {
-            margin: 0 0 4px;
-            color: #fff;
-            font-size: 12px;
-            font-weight: 700;
-            letter-spacing: .14em;
-            opacity: .82
-        }
-
-        .docs-page-forbidden-pool-history-tables h1 {
-            margin: 0;
-            font-size: clamp(26px, 3vw, 36px);
-            line-height: 1.25
-        }
-
-        .docs-page-forbidden-pool-history-tables header p.desc {
-            max-width: 900px;
-            margin: 8px 0 0;
-            color: rgba(255, 255, 255, .86);
-            font-size: 14px
-        }
-
-        .docs-page-forbidden-pool-history-tables .stats {
-            display: grid;
-            grid-template-columns: repeat(3, minmax(0, 1fr));
-            gap: 10px;
-            max-width: 760px;
-            margin-top: 16px
-        }
-
-        .docs-page-forbidden-pool-history-tables .stat {
-            padding: 10px 14px;
-            color: #fff;
-            border: 1px solid rgba(255, 255, 255, .22);
-            border-radius: 12px;
-            background: rgba(255, 255, 255, .1);
-            font-weight: 700;
-            backdrop-filter: blur(8px)
-        }
-
-        .docs-page-forbidden-pool-history-tables main {
-            padding: 28px 0 56px
-        }
-
-        .docs-page-forbidden-pool-history-tables .nav {
-            position: sticky;
-            top: 10px;
-            z-index: 10;
-            display: flex;
-            gap: 8px;
-            margin-bottom: 24px;
-            padding: 10px;
-            overflow-x: auto;
-            background: rgba(255, 255, 255, .94);
-            border: 1px solid var(--line);
-            border-radius: 12px;
-            box-shadow: 0 6px 18px rgba(31, 42, 68, .07)
-        }
-
-        .docs-page-forbidden-pool-history-tables .nav a {
-            flex: none;
-            padding: 7px 12px;
-            color: #344054;
-            text-decoration: none;
-            border-radius: 8px
-        }
-
-        .docs-page-forbidden-pool-history-tables .nav a:hover {
-            color: var(--primary);
-            background: var(--primary-light)
-        }
-
-        .docs-page-forbidden-pool-history-tables .panel {
-            margin-bottom: 24px;
-            padding: 26px;
-            background: var(--panel);
-            border: 1px solid var(--line);
-            border-radius: 16px;
-            box-shadow: var(--shadow);
-            scroll-margin-top: 78px
-        }
-
-        .docs-page-forbidden-pool-history-tables h2 {
-            margin: 0 0 6px;
-            font-size: 22px
-        }
-
-        .docs-page-forbidden-pool-history-tables .sub {
-            margin: 0 0 20px;
-            color: var(--muted);
-            font-size: 14px
-        }
-
-        .docs-page-forbidden-pool-history-tables .flow {
-            display: grid;
-            grid-template-columns: repeat(5, minmax(0, 1fr));
-            gap: 30px
-        }
-
-        .docs-page-forbidden-pool-history-tables .step {
-            min-height: 150px;
-            padding: 18px;
-            border: 1px solid var(--line);
-            border-top: 4px solid var(--primary);
-            border-radius: 12px;
-            background: #f8fafc
-        }
-
-        .docs-page-forbidden-pool-history-tables .step b {
-            display: block;
-            margin-bottom: 8px;
-            color: var(--primary);
-            font-size: 15px
-        }
-
-        .docs-page-forbidden-pool-history-tables .step span {
-            color: var(--regular)
-        }
-
-        .docs-page-forbidden-pool-history-tables .logic {
-            display: grid;
-            grid-template-columns: repeat(2, minmax(0, 1fr));
-            gap: 16px
-        }
-
-        .docs-page-forbidden-pool-history-tables .card {
-            padding: 18px;
-            border: 1px solid var(--line);
-            border-radius: 12px;
-            background: #f8fafc
-        }
-
-        .docs-page-forbidden-pool-history-tables .card h3 {
-            margin: 0 0 10px;
-            color: #123d83;
-            font-size: 16px
-        }
-
-        .docs-page-forbidden-pool-history-tables .card ul,.docs-page-forbidden-pool-history-tables .card ol {
-            margin: 0;
-            padding-left: 20px
-        }
-
-        .docs-page-forbidden-pool-history-tables .card li + li {
-            margin-top: 6px
-        }
-
-        .docs-page-forbidden-pool-history-tables .api {
-            display: inline-block;
-            margin: 0 0 16px;
-            padding: 5px 9px;
-            color: #0f4cba;
-            background: var(--primary-light);
-            border: 1px solid #c7d7f5;
-            border-radius: 4px;
-            font: 13px Consolas, monospace
-        }
-
-        .docs-page-forbidden-pool-history-tables .table-wrap {
-            overflow-x: auto;
-            border: 1px solid var(--line);
-            border-radius: 12px
-        }
-
-        .docs-page-forbidden-pool-history-tables table {
-            width: 100%;
-            min-width: 960px;
-            border-collapse: collapse
-        }
-
-        .docs-page-forbidden-pool-history-tables th,.docs-page-forbidden-pool-history-tables td {
-            padding: 13px 14px;
-            border-bottom: 1px solid var(--line);
-            text-align: left;
-            vertical-align: top
-        }
-
-        .docs-page-forbidden-pool-history-tables th {
-            background: #f1f5f9;
-            color: var(--regular);
-            font-size: 13px;
-            white-space: nowrap
-        }
-
-        .docs-page-forbidden-pool-history-tables tr:last-child td {
-            border-bottom: 0
-        }
-
-        .docs-page-forbidden-pool-history-tables tbody tr:hover {
-            background: #f8fbff
-        }
-
-        .docs-page-forbidden-pool-history-tables code,.docs-page-forbidden-pool-history-tables .name {
-            font-family: Consolas, monospace
-        }
-
-        .docs-page-forbidden-pool-history-tables .name {
-            color: #183A83;
-            font-weight: 700
-        }
-
-        .docs-page-forbidden-pool-history-tables .tag {
-            display: inline-block;
-            margin: 1px 3px 1px 0;
-            padding: 2px 8px;
-            border-radius: 999px;
-            font-size: 12px;
-            font-weight: 700;
-            white-space: nowrap
-        }
-
-        .docs-page-forbidden-pool-history-tables .r {
-            color: var(--primary);
-            background: var(--primary-light)
-        }
-
-        .docs-page-forbidden-pool-history-tables .w {
-            color: var(--success);
-            background: var(--success-bg)
-        }
-
-        .docs-page-forbidden-pool-history-tables .u {
-            color: var(--warn);
-            background: var(--warn-bg)
-        }
-
-        .docs-page-forbidden-pool-history-tables .d {
-            color: var(--danger);
-            background: var(--danger-bg)
-        }
-
-        .docs-page-forbidden-pool-history-tables .note {
-            margin-top: 18px;
-            padding: 14px 16px;
-            color: #5c4508;
-            border: 1px solid #f1d58b;
-            border-left: 4px solid #d1a777;
-            border-radius: 8px;
-            background: #fff9e8
-        }
-
-        .docs-page-forbidden-pool-history-tables .notes {
-            margin: 0;
-            padding-left: 20px
-        }
-
-        .docs-page-forbidden-pool-history-tables .notes li + li {
-            margin-top: 5px
-        }
-
-        .docs-page-forbidden-pool-history-tables .back {
-            color: var(--primary);
-            text-decoration: none
-        }
-
-        .docs-page-forbidden-pool-history-tables footer {
-            padding: 0 0 28px;
-            color: var(--muted);
-            text-align: center
-        }
-
-        @media (max-width: 1050px) {
-            .docs-page-forbidden-pool-history-tables .stats {
-                grid-template-columns: repeat(2, minmax(0, 1fr))
-            }
-
-            .docs-page-forbidden-pool-history-tables .flow,.docs-page-forbidden-pool-history-tables .logic {
-                grid-template-columns: 1fr
-            }
-
-            .docs-page-forbidden-pool-history-tables .step {
-                min-height: 0
-            }
-        }
-
+        .docs-page-forbidden-pool-history-tables .quick-nav a { flex: 0 0 auto; padding: 6px 11px; color: #344054; border-radius: 8px; font-size: 13px; font-weight: 500; text-decoration: none; white-space: nowrap; }
+        .docs-page-forbidden-pool-history-tables .quick-nav a:hover { color: var(--primary); background: var(--primary-soft); }
+        .docs-page-forbidden-pool-history-tables .quick-nav a.nav-key { color: var(--primary); font-weight: 700; }
+        .docs-page-forbidden-pool-history-tables .section { margin-top: 20px; padding: 22px 24px; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); box-shadow: var(--shadow); scroll-margin-top: 68px; }
+        .docs-page-forbidden-pool-history-tables .section:first-of-type { margin-top: 0; }
+        .docs-page-forbidden-pool-history-tables .section-title { margin: 0 0 4px; color: var(--text); font-size: 19px; font-weight: 700; line-height: 1.35; }
+        .docs-page-forbidden-pool-history-tables .section-subtitle { margin: 0 0 14px; color: var(--muted); font-size: 13px; }
+        .docs-page-forbidden-pool-history-tables .table-wrap { overflow-x: auto; border: 1px solid var(--line); border-radius: 10px; background: #fff; }
+        .docs-page-forbidden-pool-history-tables table { width: 100%; border-collapse: collapse; font-size: 13px; line-height: 1.65; }
+        .docs-page-forbidden-pool-history-tables th,
+        .docs-page-forbidden-pool-history-tables td { padding: 10px 12px; border-bottom: 1px solid var(--line-soft); text-align: left; vertical-align: top; }
+        .docs-page-forbidden-pool-history-tables th { color: #242933; background: #f7f8fa; font-weight: 600; white-space: nowrap; }
+        .docs-page-forbidden-pool-history-tables tbody tr:last-child td { border-bottom: 0; }
+        .docs-page-forbidden-pool-history-tables tbody tr:hover { background: #f8fbff; }
+        .docs-page-forbidden-pool-history-tables code { padding: 1px 5px; color: #0f4cba; border-radius: 4px; background: var(--primary-soft); font-family: Consolas, "SFMono-Regular", monospace; font-size: 12px; word-break: break-word; }
+        .docs-page-forbidden-pool-history-tables .loc { display: inline-block; margin-top: 3px; color: var(--muted); font-family: Consolas, "SFMono-Regular", monospace; font-size: 11.5px; word-break: break-all; }
+        .docs-page-forbidden-pool-history-tables .badge { display: inline-block; margin: 1px 4px 1px 0; padding: 1px 7px; border-radius: 999px; font-size: 11.5px; font-weight: 700; white-space: nowrap; }
+        .docs-page-forbidden-pool-history-tables .b-block { color: var(--red); background: var(--red-soft); }
+        .docs-page-forbidden-pool-history-tables .b-warn { color: var(--orange); background: var(--orange-soft); }
+        .docs-page-forbidden-pool-history-tables .b-info { color: var(--primary); background: var(--primary-soft); }
+        .docs-page-forbidden-pool-history-tables .b-off { color: var(--gray); background: var(--gray-soft); }
+        .docs-page-forbidden-pool-history-tables .note-warn { margin-top: 12px; padding: 11px 14px; color: #5c4508; border: 1px solid #f1d58b; border-left: 4px solid #d97706; border-radius: 8px; background: #fff9e8; font-size: 13px; }
+        .docs-page-forbidden-pool-history-tables .note-warn ul { margin: 5px 0 0; padding-left: 18px; }
+        .docs-page-forbidden-pool-history-tables details.fold-box { margin-top: 14px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface-soft); }
+        .docs-page-forbidden-pool-history-tables details.fold-box summary { padding: 11px 14px; color: var(--primary-dark); font-size: 13.5px; font-weight: 700; cursor: pointer; user-select: none; }
+        .docs-page-forbidden-pool-history-tables details.fold-box .fold-body { padding: 0 14px 14px; }
+        .docs-page-forbidden-pool-history-tables footer { padding: 10px 0 24px; color: var(--muted); font-size: 12.5px; text-align: center; }
+        @media (max-width: 1100px) { .docs-page-forbidden-pool-history-tables .summary-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
         @media (max-width: 680px) {
-            .docs-page-forbidden-pool-history-tables .wrap {
-                width: calc(100% - 24px)
-            }
-
-            .docs-page-forbidden-pool-history-tables header {
-                padding: 24px 0 20px
-            }
-
-            .docs-page-forbidden-pool-history-tables .stats {
-                grid-template-columns: 1fr
-            }
-
-            .docs-page-forbidden-pool-history-tables .panel {
-                padding: 19px;
-                border-radius: 12px
-            }
+            .docs-page-forbidden-pool-history-tables .hero-inner, .docs-page-forbidden-pool-history-tables .page { width: min(100% - 20px, 1760px); }
+            .docs-page-forbidden-pool-history-tables .section { padding: 16px; }
+            .docs-page-forbidden-pool-history-tables .summary-grid { grid-template-columns: 1fr; }
         }
-
         @media print {
-            .docs-page-forbidden-pool-history-tables .nav {
-                display: none
-            }
-
-            .docs-page-forbidden-pool-history-tables .panel {
-                break-inside: avoid
-            }
+            body.docs-page-forbidden-pool-history-tables { background: #fff; }
+            .docs-page-forbidden-pool-history-tables .quick-nav { display: none; }
+            .docs-page-forbidden-pool-history-tables .section { box-shadow: none; break-inside: avoid; }
         }
     </style>
 </head>
 <body class="docs-page docs-page-forbidden-pool-history-tables">
-<header>
-    <div class="wrap"><p class="kicker">ZNTY RRS · MODULE DATA MAP</p>
-        <h1>禁投池历史</h1>
-        <p class="desc">从调库日志中查询目标池类型为 forbidden / observe / blacklist / restricted
-            的历史调整，覆盖主体与证券、调入调出、审核状态和操作人员，并按可查看权限过滤。</p>
-        <div class="stats"><span class="stat">5 项表/表组</span><span class="stat">1 个主要接口</span><span
-                class="stat">依据当前代码实现</span></div>
-    </div>
-</header>
-<main class="wrap">
-    <nav class="nav"><a href="#overview">流程总览</a><a href="#logic-1">禁投池历史查询</a><a href="#tables">涉及表</a><a
-            href="#notes">规则说明</a><a href="module-tables-index.html">文档目录</a></nav>
-    <section class="panel" id="overview"><h2>业务流程总览</h2>
-        <p class="sub">从页面操作到数据库读写的主要路径。</p>
-        <div class="flow">
-            <div class="step"><b>1. 权限范围</b><span>按 currentUserId 解析 viewable 可查看池。</span></div>
-            <div class="step"><b>2. 输入条件</b><span>主体、证券、对象类型、日期、调整人、方向及状态。</span></div>
-            <div class="step"><b>3. 限定范围</b><span>目标池 pool_type=forbidden（债券禁止库）。</span></div>
-            <div class="step"><b>4. 分页排序</b><span>submit_time / adjust_batch_no / id 倒序。</span></div>
-            <div class="step"><b>5. 路径回填</b><span>Service 将叶子池名替换为完整路径。</span></div>
+    <header class="hero">
+        <div class="hero-inner">
+            <p class="eyebrow">ZNTY RRS · 主体禁投池 · 历史审计口径手册</p>
+            <h1>禁投池历史｜调库日志口径与导出速查</h1>
+            <p class="hero-description">审计 <code>pool_type = 'forbidden'</code> 禁投池的全部历史调整记录（全审核状态，包含主体与定时任务同步的债券日志），按 <code>VIEWABLE</code> 权限过滤并支持 Excel 导出。</p>
+            <div class="summary-grid">
+                <div class="summary-item"><span class="summary-label">核心页面 / 服务</span><span class="summary-value">forbidden_pool_history.html · ForbiddenPoolHistoryService</span></div>
+                <div class="summary-item"><span class="summary-label">真实池类型口径</span><span class="summary-value">仅 pool_type = 'forbidden'（保留已删池历史）</span></div>
+                <div class="summary-item"><span class="summary-label">审核状态与对象</span><span class="summary-value">全 audit_status · 主体 + 同步债券全涵盖</span></div>
+                <div class="summary-item"><span class="summary-label">接口 / 涉及表</span><span class="summary-value">2 个接口 · 7 张只读表</span></div>
+            </div>
         </div>
-    </section>
-    <section class="panel" id="logic-1"><h2>禁投池历史查询</h2>
-        <p class="sub">历史来源为调库申请日志，包含已结束和进行中记录；支持按当前筛选导出 Excel。</p><span class="api">POST /api/v1/forbiddenPoolHistory/queryForbiddenPoolHistoryPage · exportForbiddenPoolHistoryExcel</span>
-        <div class="logic">
-            <article class="card"><h3>查询主线</h3>
+    </header>
+
+    <main class="page">
+        <nav class="quick-nav" aria-label="页面导航">
+            <a href="#scope" class="nav-key">1. 历史数据口径与权限</a>
+            <a href="#filters" class="nav-key">2. 筛选条件（10项）</a>
+            <a href="#columns-export" class="nav-key">3. 列表列、跳转与导出差异</a>
+            <a href="#tables">4. 接口与表清单</a>
+            <a href="module-tables-index.html">文档目录</a>
+        </nav>
+
+        <section id="scope" class="section">
+            <h2 class="section-title">1. 历史数据范围与权限口径</h2>
+            <p class="section-subtitle">本页查 <code>ip_adjust_log</code> 全状态日志，与「禁投池查询」（仅当前生效）和「主体池调整历史」（仅主体且不限 <code>pool_type</code>）边界明确。</p>
+
+            <div class="table-wrap">
+                <table aria-label="禁投池历史核心口径">
+                    <thead>
+                        <tr>
+                            <th style="width: 22%;">维度</th>
+                            <th style="width: 58%;">当前源码真实口径</th>
+                            <th style="width: 20%;">源码位置</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <td><strong>池类型过滤</strong></td>
+                            <td><span class="badge b-block">仅限 forbidden</span> SQL 固定过滤 <code>p.pool_type = 'forbidden'</code>（不含观察池/黑名单质押库/重点观察名单），且<strong>不过滤 <code>p.is_deleted = 0</code></strong> 以保留历史归档。</td>
+                            <td><code>ForbiddenPoolHistoryMapper.xml</code></td>
+                        </tr>
+                        <tr>
+                            <td><strong>日志范围 &amp; 审核状态</strong></td>
+                            <td>查 <code>ip_adjust_log</code>（<code>is_deleted = 0</code>），默认覆盖<strong>全部 <code>audit_status</code></strong>（<code>-1/00/11/20/21/32/99</code>），同时包含<strong>主体日志</strong>与<strong>债券日志</strong>（含定时任务同步产生的债券禁投记录）。</td>
+                            <td><code>ForbiddenPoolHistoryMapper.xml</code></td>
+                        </tr>
+                        <tr>
+                            <td><strong>权限裁剪</strong></td>
+                            <td>按当前用户 <code>VIEWABLE</code> 权限过滤可见禁投池；管理员放行，无授权池返回空集。</td>
+                            <td><code>ForbiddenPoolHistoryService</code></td>
+                        </tr>
+                        <tr>
+                            <td><strong>默认排序 &amp; 分页</strong></td>
+                            <td><code>ORDER BY submit_time DESC, adjust_batch_no DESC, id DESC</code>；前端默认 <strong>20 条/页</strong>。</td>
+                            <td><code>ForbiddenPoolHistoryMapper.xml</code></td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </section>
+
+        <section id="filters" class="section">
+            <h2 class="section-title">2. 筛选条件（共 10 项）</h2>
+            <p class="section-subtitle">条件间以 <code>AND</code> 组合，支持按对象、统一社会信用代码、调整方向、审核状态与提交时间检索。</p>
+
+            <div class="table-wrap">
+                <table aria-label="禁投池历史筛选条件">
+                    <thead>
+                        <tr>
+                            <th style="width: 22%;">筛选维度</th>
+                            <th style="width: 78%;">口径说明</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr><td><strong>主体维度（3 项）</strong></td><td><code>companyCode</code>（主体代码）、<code>companyName</code>（主体全称）、<code>registerNumber</code>（统一社会信用代码，关联 <code>wind_compintroduction</code>）。</td></tr>
+                        <tr><td><strong>证券与对象维度（3 项）</strong></td><td><code>securityCode</code>（证券代码）、<code>securityShortName</code>（证券名称）、<code>categoryType</code>（对象类型：<code>company</code> 主体 / <code>bond</code> 债券）。</td></tr>
+                        <tr><td><strong>流程与状态维度（4 项）</strong></td><td><code>adjustTimeRange</code>（提交日期区间）、<code>adjusterName</code>（调整人）、<code>adjustMode</code>（调整方向：调入/调出）、<code>auditStatus</code>（审核状态：<code>-1/00/11/20/21/32/99</code>）。<em>注：本页无投资池树或调整类型筛选。</em></td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </section>
+
+        <section id="columns-export" class="section">
+            <h2 class="section-title">3. 列表展示、跳转与 Excel 导出差异</h2>
+            <p class="section-subtitle">页面展示 11 列（含 <code>registerNumber</code>），Excel 导出 DTO 当前输出 9 列。</p>
+
+            <div class="table-wrap">
+                <table aria-label="禁投池历史列表与导出">
+                    <thead>
+                        <tr>
+                            <th style="width: 22%;">功能项</th>
+                            <th style="width: 78%;">源码实现口径</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <td><strong>页面展示（11 列）</strong></td>
+                            <td>序号、调整人、提交时间、证券名称、证券代码、发行主体、<strong>统一社会信用代码（<code>registerNumber</code>）</strong>、调整类型、调整方向、投资池名称、审核状态。</td>
+                        </tr>
+                        <tr>
+                            <td><strong>详情跳转</strong></td>
+                            <td>按行类型分流只读打开详情页：主体记录跳 <code>forbidden_pool_adjust_detail.html</code>，债券记录跳 <code>security_pool_adjust_detail.html</code>（携带 <code>adjustLogId</code>、<code>adjustBatchNo</code>、<code>entryMode=view</code>）。</td>
+                        </tr>
+                        <tr>
+                            <td><strong>Excel 全量导出（9 列）</strong><br><span class="loc">exportForbiddenPoolHistoryExcel</span></td>
+                            <td>按当前筛选不分页导出（受 <code>VIEWABLE</code> 权限约束）。</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+
+            <div class="note-warn">
+                <strong>源码实况差异（UI vs Excel 导出）：</strong>
                 <ul>
-                    <li>以 <code>ip_adjust_log</code> 为主表，过滤 <code>is_deleted=0</code>。</li>
-                    <li>内连接投资池：<code>pool_type='forbidden'</code>（债券禁止库）。<strong>不</strong>要求 <code>p.is_deleted=0</code>（投资池已删仍可保留历史行）。</li>
-                    <li>对象类型可选全部、主体、债券：主体按 <code>security_type='company'</code>，债券按字典 <code>category_type='bond'</code>。</li>
-                    <li>注入 <code>viewablePoolIds</code>（VIEWABLE）：普通用户空集合无数据；管理员 null 不过滤池 ID。</li>
-                    <li>左连字典、证券主数据、Wind 主体表（company 行取发行人名）。</li>
-                    <li>排序与证券/主体/CRMW 历史统一：<code>submit_time DESC, adjust_batch_no DESC, id DESC</code>。</li>
-                    <li><strong>默认不限 audit_status</strong>（全状态流水）；可选审核状态下拉再过滤。对比：禁投池查询当前态仅 20。</li>
+                    <li><code>ForbiddenPoolHistoryExportDto</code> 当前为 <strong>9 列</strong>，<strong>缺少 <code>registerNumber</code>（统一社会信用代码）列</strong>；页面列表展示 11 列含该字段，导出文件暂未包含。</li>
                 </ul>
-            </article>
-            <article class="card"><h3>筛选口径</h3>
-                <ul>
-                    <li>主体代码：Wind 主体码 或 债券 <code>issuer_code</code> 前缀匹配。</li>
-                    <li>主体全称：COALESCE(wind 主体名, 债券 issuer) 模糊。</li>
-                    <li>统一社会信用代码：主体记录匹配 <code>wind_compintroduction.REGISTERNUMBER</code>；债券记录按 <code>issuer_code</code> 反查其发行主体的信用代码，与主体代码条件口径一致，均按前缀匹配。</li>
-                    <li>证券代码按前缀匹配日志字段，简称按包含匹配；支持提交日期、调整人、方向、审核状态。</li>
-                    <li>提交日期止日：<code>submit_time &lt;= CONCAT(end, ' 23:59:59')</code>。</li>
-                </ul>
-            </article>
-        </div>
-    </section>
-    <section class="panel" id="tables"><h2>涉及表、用途与触发场景</h2>
-        <p class="sub">读写口径包含页面初始化、主业务接口及其正常后续流程。</p>
-        <div class="table-wrap">
-            <table>
-                <thead>
-                <tr>
-                    <th>表名</th>
-                    <th>用途</th>
-                    <th>读写</th>
-                    <th>触发场景</th>
-                </tr>
-                </thead>
-                <tbody>
-                <tr>
-                    <td><span class="name">ip_adjust_log</span></td>
-                    <td>风险池调整历史主表</td>
-                    <td><span class='tag r'>查询</span></td>
-                    <td>分页和全部历史筛选</td>
-                </tr>
-                <tr>
-                    <td><span class="name">ip_investment_pool</span></td>
-                    <td>限定债券禁止库、提供池名和路径</td>
-                    <td><span class='tag r'>查询</span></td>
-                    <td>范围过滤与路径回填</td>
-                </tr>
-                <tr>
-                    <td><span class="name">dict_security_type</span></td>
-                    <td>证券大类</td>
-                    <td><span class='tag r'>查询</span></td>
-                    <td>区分主体和证券类型</td>
-                </tr>
-                <tr>
-                    <td><span class="name">rrs_securityinfo</span></td>
-                    <td>债券发行人代码与名称</td>
-                    <td><span class='tag r'>查询</span></td>
-                    <td>主体/发行人条件筛选</td>
-                </tr>
-                <tr>
-                    <td><span class="name">ais_inv_ods.wind_compintroduction</span></td>
-                    <td>主体全称（security_type=company）</td>
-                    <td><span class='tag r'>查询</span></td>
-                    <td>主体级日志发行人展示与筛选</td>
-                </tr>
-                </tbody>
-            </table>
-        </div>
-    </section>
-    <section class="panel" id="notes"><h2>关键规则与当前实现说明</h2>
-        <ul class="notes">
-            <li>页面只读。点名称/代码按 <code>categoryType</code> 分流主体/证券详情；<code>resolveAdjustLogId(row, true)</code>（可回退行 <code>id</code>）与 <code>adjustBatchNo</code>。</li>
-            <li>以目标池 <code>pool_type='forbidden'</code>（债券禁止库）过滤：主体级手工、联动/互斥、以及旗下债券<strong>自动同步</strong>日志都可能出现（债同步看本页；主体流水另见「主体池调整历史」）。</li>
-            <li>默认全 audit_status；VIEWABLE 与管理员 null 语义同禁投查询。</li>
-            <li>同批多行分条展示；靠 <code>submit_time</code> + 批次号排序聚拢，不合并为一行。</li>
-            <li>审核状态展示原始 code，中文由前端字典映射。</li>
-        </ul>
-        <div class="note">本页依据当前 Controller、Service、Mapper
-            XML、需求文档和前端调用链整理；后续代码规则变化时应同步维护。
-        </div>
-    </section>
-    <p><a class="back" href="module-tables-index.html">← 返回模块文档目录</a></p></main>
-<footer>znty-rrs-ui/docs · 静态业务数据文档</footer>
+            </div>
+        </section>
+
+        <section id="tables" class="section">
+            <h2 class="section-title">4. 接口清单与涉及数据库表</h2>
+            <p class="section-subtitle">仅 2 个只读查询/导出接口，涉及 7 张表。</p>
+
+            <div class="table-wrap">
+                <table aria-label="禁投池历史接口清单">
+                    <thead>
+                        <tr>
+                            <th style="width: 42%;">POST 接口</th>
+                            <th style="width: 30%;">后端方法</th>
+                            <th style="width: 28%;">说明</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr><td><code>/api/v1/forbiddenPoolHistory/queryForbiddenPoolHistoryPage</code></td><td><code>ForbiddenPoolHistoryService.queryForbiddenPoolHistoryPage</code></td><td>分页查询禁投池历史调整日志。</td></tr>
+                        <tr><td><code>/api/v1/forbiddenPoolHistory/exportForbiddenPoolHistoryExcel</code></td><td><code>ForbiddenPoolHistoryService.exportForbiddenPoolHistoryExcel</code></td><td>按当前条件全量导出 Excel（9 列）。</td></tr>
+                    </tbody>
+                </table>
+            </div>
+
+            <details class="fold-box" open>
+                <summary>展开 / 收起：完整数据库只读表清单（7 张）</summary>
+                <div class="fold-body">
+                    <div class="table-wrap">
+                        <table aria-label="禁投池历史涉及表">
+                            <thead>
+                                <tr>
+                                    <th style="width: 32%;">数据表</th>
+                                    <th style="width: 14%;">读写类型</th>
+                                    <th style="width: 54%;">用途</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <tr><td><code>ip_adjust_log</code></td><td><span class="badge b-off">只读</span></td><td>调整日志主表（<code>is_deleted=0</code>，全审核状态）。</td></tr>
+                                <tr><td><code>ip_investment_pool</code></td><td><span class="badge b-off">只读</span></td><td>过滤 <code>pool_type='forbidden'</code>（不过滤 <code>is_deleted</code>）。</td></tr>
+                                <tr><td><code>dict_security_type</code></td><td><span class="badge b-off">只读</span></td><td>关联对象/证券类型。</td></tr>
+                                <tr><td><code>rrs_securityinfo</code></td><td><span class="badge b-off">只读</span></td><td>补充债券主档字段。</td></tr>
+                                <tr><td><code>ais_inv_ods.wind_compintroduction</code></td><td><span class="badge b-off">只读</span></td><td>关联获取主体统一社会信用代码。</td></tr>
+                                <tr><td><code>ip_pool_permission</code></td><td><span class="badge b-off">只读</span></td><td>计算用户 <code>VIEWABLE</code> 可见池权限。</td></tr>
+                                <tr><td><code>ais_inv_analysis.t_sys_user_role</code></td><td><span class="badge b-off">只读</span></td><td>解析用户角色集合。</td></tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </details>
+        </section>
+    </main>
+
+    <footer>智慧风控平台业务文档 · 禁投池历史 · 按当前前后端源码核对生成</footer>
 </body>
 </html>

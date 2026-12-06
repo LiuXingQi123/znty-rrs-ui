@@ -2,475 +2,186 @@
 <html lang="zh-CN">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width,initial-scale=1">
-    <title>主体内评分档规则｜表与业务逻辑</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>主体内评分档规则｜信用债矩阵维护与实时消费速查</title>
     <style>
         body.docs-page-credit-bond-grade-rule-tables {
-            --primary: #2743A4;
-            --primary-light: #E9ECF6;
             --bg: #f4f7fb;
-            --panel: #ffffff;
+            --surface: #ffffff;
+            --surface-soft: #f8fafc;
             --text: #1f2937;
-            --regular: #475467;
             --muted: #64748b;
             --line: #dbe4ef;
-            --success: #15803d;
-            --success-bg: #eaf8ef;
-            --warn: #b45309;
-            --warn-bg: #fff4df;
-            --danger: #b42318;
-            --danger-bg: #fff0ee;
-            --shadow: 0 12px 32px rgba(31, 42, 68, 0.08)
+            --line-soft: #e8eef6;
+            --primary: #2743a4;
+            --primary-dark: #1f3683;
+            --primary-soft: #e9ecf6;
+            --orange: #b45309;
+            --orange-soft: #fff4df;
+            --red: #b42318;
+            --red-soft: #fff0ee;
+            --gray: #475467;
+            --gray-soft: #f1f5f9;
+            --shadow: 0 10px 28px rgba(31, 42, 68, 0.06);
         }
-
-        body.docs-page-credit-bond-grade-rule-tables, body.docs-page-credit-bond-grade-rule-tables * {
-            box-sizing: border-box
-        }
-
-        html {
-            scroll-behavior: smooth
-        }
-
+        body.docs-page-credit-bond-grade-rule-tables,
+        body.docs-page-credit-bond-grade-rule-tables * { box-sizing: border-box; }
+        html { scroll-behavior: smooth; }
         body.docs-page-credit-bond-grade-rule-tables {
-            margin: 0;
-            background: var(--bg);
-            color: var(--text);
-            font: 14px/1.65 "Microsoft YaHei", "PingFang SC", Arial, sans-serif
+            margin: 0; color: var(--text); background: var(--bg);
+            font-family: "PingFang SC", "Microsoft YaHei", Arial, sans-serif;
+            font-size: 13.5px; line-height: 1.65;
         }
-
-        .docs-page-credit-bond-grade-rule-tables .wrap {
-            width: min(1760px, calc(100% - 32px));
-            margin: 0 auto
+        .docs-page-credit-bond-grade-rule-tables .hero { color: #fff; background: linear-gradient(125deg, #1f3683 0%, #2743a4 58%, #4d6ca0 100%); }
+        .docs-page-credit-bond-grade-rule-tables .hero-inner,
+        .docs-page-credit-bond-grade-rule-tables .page { width: min(1760px, calc(100% - 32px)); margin: 0 auto; }
+        .docs-page-credit-bond-grade-rule-tables .hero-inner { padding: 24px 0 22px; }
+        .docs-page-credit-bond-grade-rule-tables .eyebrow { margin: 0 0 4px; font-size: 12px; font-weight: 700; letter-spacing: 0.12em; opacity: 0.82; }
+        .docs-page-credit-bond-grade-rule-tables h1 { margin: 0; font-size: clamp(24px, 2.6vw, 32px); line-height: 1.25; }
+        .docs-page-credit-bond-grade-rule-tables .hero-description { max-width: 1000px; margin: 8px 0 0; color: rgba(255, 255, 255, 0.88); font-size: 13.5px; }
+        .docs-page-credit-bond-grade-rule-tables .summary-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; max-width: 1000px; margin-top: 14px; }
+        .docs-page-credit-bond-grade-rule-tables .summary-item { padding: 9px 13px; border: 1px solid rgba(255, 255, 255, 0.22); border-radius: 10px; background: rgba(255, 255, 255, 0.1); backdrop-filter: blur(6px); }
+        .docs-page-credit-bond-grade-rule-tables .summary-label { display: block; font-size: 11.5px; opacity: 0.82; }
+        .docs-page-credit-bond-grade-rule-tables .summary-value { display: block; margin-top: 2px; font-size: 13.5px; font-weight: 700; }
+        .docs-page-credit-bond-grade-rule-tables .page { padding: 20px 0 48px; }
+        .docs-page-credit-bond-grade-rule-tables .quick-nav {
+            position: sticky; top: 8px; z-index: 20; display: flex; flex-wrap: nowrap; gap: 6px;
+            margin-bottom: 18px; padding: 8px 10px; overflow-x: auto; border: 1px solid var(--line);
+            border-radius: 12px; background: rgba(255, 255, 255, 0.96); box-shadow: 0 6px 18px rgba(31, 42, 68, 0.07);
         }
-
-        .docs-page-credit-bond-grade-rule-tables header {
-            padding: 28px 0 24px;
-            color: #fff;
-            background: linear-gradient(125deg, #1F3683 0%, #2743A4 58%, #4D6CA0 100%);
-            border: 0
-        }
-
-        .docs-page-credit-bond-grade-rule-tables .kicker {
-            margin: 0 0 4px;
-            color: #fff;
-            font-size: 12px;
-            font-weight: 700;
-            letter-spacing: .14em;
-            opacity: .82
-        }
-
-        .docs-page-credit-bond-grade-rule-tables h1 {
-            margin: 0;
-            font-size: clamp(26px, 3vw, 36px);
-            line-height: 1.25
-        }
-
-        .docs-page-credit-bond-grade-rule-tables header p.desc {
-            max-width: 900px;
-            margin: 8px 0 0;
-            color: rgba(255, 255, 255, .86);
-            font-size: 14px
-        }
-
-        .docs-page-credit-bond-grade-rule-tables .stats {
-            display: grid;
-            grid-template-columns: repeat(3, minmax(0, 1fr));
-            gap: 10px;
-            max-width: 760px;
-            margin-top: 16px
-        }
-
-        .docs-page-credit-bond-grade-rule-tables .stat {
-            padding: 10px 14px;
-            color: #fff;
-            border: 1px solid rgba(255, 255, 255, .22);
-            border-radius: 12px;
-            background: rgba(255, 255, 255, .1);
-            font-weight: 700;
-            backdrop-filter: blur(8px)
-        }
-
-        .docs-page-credit-bond-grade-rule-tables main {
-            padding: 28px 0 56px
-        }
-
-        .docs-page-credit-bond-grade-rule-tables .nav {
-            position: sticky;
-            top: 10px;
-            z-index: 10;
-            display: flex;
-            gap: 8px;
-            margin-bottom: 24px;
-            padding: 10px;
-            overflow-x: auto;
-            background: rgba(255, 255, 255, .94);
-            border: 1px solid var(--line);
-            border-radius: 12px;
-            box-shadow: 0 6px 18px rgba(31, 42, 68, .07)
-        }
-
-        .docs-page-credit-bond-grade-rule-tables .nav a {
-            flex: none;
-            padding: 7px 12px;
-            color: #344054;
-            text-decoration: none;
-            border-radius: 8px
-        }
-
-        .docs-page-credit-bond-grade-rule-tables .nav a:hover {
-            color: var(--primary);
-            background: var(--primary-light)
-        }
-
-        .docs-page-credit-bond-grade-rule-tables .panel {
-            margin-bottom: 24px;
-            padding: 26px;
-            background: var(--panel);
-            border: 1px solid var(--line);
-            border-radius: 16px;
-            box-shadow: var(--shadow);
-            scroll-margin-top: 78px
-        }
-
-        .docs-page-credit-bond-grade-rule-tables h2 {
-            margin: 0 0 6px;
-            font-size: 22px
-        }
-
-        .docs-page-credit-bond-grade-rule-tables .sub {
-            margin: 0 0 20px;
-            color: var(--muted);
-            font-size: 14px
-        }
-
-        .docs-page-credit-bond-grade-rule-tables .flow {
-            display: grid;
-            grid-template-columns: repeat(5, minmax(0, 1fr));
-            gap: 30px
-        }
-
-        .docs-page-credit-bond-grade-rule-tables .step {
-            min-height: 150px;
-            padding: 18px;
-            border: 1px solid var(--line);
-            border-top: 4px solid var(--primary);
-            border-radius: 12px;
-            background: #f8fafc
-        }
-
-        .docs-page-credit-bond-grade-rule-tables .step b {
-            display: block;
-            margin-bottom: 8px;
-            color: var(--primary);
-            font-size: 15px
-        }
-
-        .docs-page-credit-bond-grade-rule-tables .step span {
-            color: var(--regular)
-        }
-
-        .docs-page-credit-bond-grade-rule-tables .logic {
-            display: grid;
-            grid-template-columns: repeat(2, minmax(0, 1fr));
-            gap: 16px
-        }
-
-        .docs-page-credit-bond-grade-rule-tables .card {
-            padding: 18px;
-            border: 1px solid var(--line);
-            border-radius: 12px;
-            background: #f8fafc
-        }
-
-        .docs-page-credit-bond-grade-rule-tables .card h3 {
-            margin: 0 0 10px;
-            color: #123d83;
-            font-size: 16px
-        }
-
-        .docs-page-credit-bond-grade-rule-tables .card ul,.docs-page-credit-bond-grade-rule-tables .card ol {
-            margin: 0;
-            padding-left: 20px
-        }
-
-        .docs-page-credit-bond-grade-rule-tables .card li + li {
-            margin-top: 6px
-        }
-
-        .docs-page-credit-bond-grade-rule-tables .api {
-            display: inline-block;
-            margin: 0 0 16px;
-            padding: 5px 9px;
-            color: #0f4cba;
-            background: var(--primary-light);
-            border: 1px solid #c7d7f5;
-            border-radius: 4px;
-            font: 13px Consolas, monospace
-        }
-
-        .docs-page-credit-bond-grade-rule-tables .table-wrap {
-            overflow-x: auto;
-            border: 1px solid var(--line);
-            border-radius: 12px
-        }
-
-        .docs-page-credit-bond-grade-rule-tables table {
-            width: 100%;
-            min-width: 960px;
-            border-collapse: collapse
-        }
-
-        .docs-page-credit-bond-grade-rule-tables th,.docs-page-credit-bond-grade-rule-tables td {
-            padding: 13px 14px;
-            border-bottom: 1px solid var(--line);
-            text-align: left;
-            vertical-align: top
-        }
-
-        .docs-page-credit-bond-grade-rule-tables th {
-            background: #f1f5f9;
-            color: var(--regular);
-            font-size: 13px;
-            white-space: nowrap
-        }
-
-        .docs-page-credit-bond-grade-rule-tables tr:last-child td {
-            border-bottom: 0
-        }
-
-        .docs-page-credit-bond-grade-rule-tables tbody tr:hover {
-            background: #f8fbff
-        }
-
-        .docs-page-credit-bond-grade-rule-tables code,.docs-page-credit-bond-grade-rule-tables .name {
-            font-family: Consolas, monospace
-        }
-
-        .docs-page-credit-bond-grade-rule-tables .name {
-            color: #183A83;
-            font-weight: 700
-        }
-
-        .docs-page-credit-bond-grade-rule-tables .tag {
-            display: inline-block;
-            margin: 1px 3px 1px 0;
-            padding: 2px 8px;
-            border-radius: 999px;
-            font-size: 12px;
-            font-weight: 700;
-            white-space: nowrap
-        }
-
-        .docs-page-credit-bond-grade-rule-tables .r {
-            color: var(--primary);
-            background: var(--primary-light)
-        }
-
-        .docs-page-credit-bond-grade-rule-tables .w {
-            color: var(--success);
-            background: var(--success-bg)
-        }
-
-        .docs-page-credit-bond-grade-rule-tables .u {
-            color: var(--warn);
-            background: var(--warn-bg)
-        }
-
-        .docs-page-credit-bond-grade-rule-tables .d {
-            color: var(--danger);
-            background: var(--danger-bg)
-        }
-
-        .docs-page-credit-bond-grade-rule-tables .note {
-            margin-top: 18px;
-            padding: 14px 16px;
-            color: #5c4508;
-            border: 1px solid #f1d58b;
-            border-left: 4px solid #d1a777;
-            border-radius: 8px;
-            background: #fff9e8
-        }
-
-        .docs-page-credit-bond-grade-rule-tables .notes {
-            margin: 0;
-            padding-left: 20px
-        }
-
-        .docs-page-credit-bond-grade-rule-tables .notes li + li {
-            margin-top: 5px
-        }
-
-        .docs-page-credit-bond-grade-rule-tables .back {
-            color: var(--primary);
-            text-decoration: none
-        }
-
-        .docs-page-credit-bond-grade-rule-tables footer {
-            padding: 0 0 28px;
-            color: var(--muted);
-            text-align: center
-        }
-
-        @media (max-width: 1050px) {
-            .docs-page-credit-bond-grade-rule-tables .stats {
-                grid-template-columns: repeat(2, minmax(0, 1fr))
-            }
-
-            .docs-page-credit-bond-grade-rule-tables .flow,.docs-page-credit-bond-grade-rule-tables .logic {
-                grid-template-columns: 1fr
-            }
-
-            .docs-page-credit-bond-grade-rule-tables .step {
-                min-height: 0
-            }
-        }
-
+        .docs-page-credit-bond-grade-rule-tables .quick-nav a { flex: 0 0 auto; padding: 6px 11px; color: #344054; border-radius: 8px; font-size: 13px; font-weight: 500; text-decoration: none; white-space: nowrap; }
+        .docs-page-credit-bond-grade-rule-tables .quick-nav a:hover { color: var(--primary); background: var(--primary-soft); }
+        .docs-page-credit-bond-grade-rule-tables .quick-nav a.nav-key { color: var(--primary); font-weight: 700; }
+        .docs-page-credit-bond-grade-rule-tables .section { margin-top: 20px; padding: 22px 24px; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); box-shadow: var(--shadow); scroll-margin-top: 68px; }
+        .docs-page-credit-bond-grade-rule-tables .section:first-of-type { margin-top: 0; }
+        .docs-page-credit-bond-grade-rule-tables .section-title { margin: 0 0 4px; color: var(--text); font-size: 19px; font-weight: 700; line-height: 1.35; }
+        .docs-page-credit-bond-grade-rule-tables .section-subtitle { margin: 0 0 14px; color: var(--muted); font-size: 13px; }
+        .docs-page-credit-bond-grade-rule-tables .table-wrap { overflow-x: auto; border: 1px solid var(--line); border-radius: 10px; background: #fff; }
+        .docs-page-credit-bond-grade-rule-tables table { width: 100%; border-collapse: collapse; font-size: 13px; line-height: 1.65; }
+        .docs-page-credit-bond-grade-rule-tables th,
+        .docs-page-credit-bond-grade-rule-tables td { padding: 10px 12px; border-bottom: 1px solid var(--line-soft); text-align: left; vertical-align: top; }
+        .docs-page-credit-bond-grade-rule-tables th { color: #242933; background: #f7f8fa; font-weight: 600; white-space: nowrap; }
+        .docs-page-credit-bond-grade-rule-tables tbody tr:last-child td { border-bottom: 0; }
+        .docs-page-credit-bond-grade-rule-tables tbody tr:hover { background: #f8fbff; }
+        .docs-page-credit-bond-grade-rule-tables code { padding: 1px 5px; color: #0f4cba; border-radius: 4px; background: var(--primary-soft); font-family: Consolas, "SFMono-Regular", monospace; font-size: 12px; word-break: break-word; }
+        .docs-page-credit-bond-grade-rule-tables .badge { display: inline-block; margin: 1px 4px 1px 0; padding: 1px 7px; border-radius: 999px; font-size: 11.5px; font-weight: 700; white-space: nowrap; }
+        .docs-page-credit-bond-grade-rule-tables .b-warn { color: var(--orange); background: var(--orange-soft); }
+        .docs-page-credit-bond-grade-rule-tables .b-off { color: var(--gray); background: var(--gray-soft); }
+        .docs-page-credit-bond-grade-rule-tables .note-warn { margin-top: 12px; padding: 11px 14px; color: #5c4508; border: 1px solid #f1d58b; border-left: 4px solid #d97706; border-radius: 8px; background: #fff9e8; font-size: 13px; }
+        .docs-page-credit-bond-grade-rule-tables .note-warn ul { margin: 5px 0 0; padding-left: 18px; }
+        .docs-page-credit-bond-grade-rule-tables footer { padding: 10px 0 24px; color: var(--muted); font-size: 12.5px; text-align: center; }
+        @media (max-width: 1100px) { .docs-page-credit-bond-grade-rule-tables .summary-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
         @media (max-width: 680px) {
-            .docs-page-credit-bond-grade-rule-tables .wrap {
-                width: calc(100% - 24px)
-            }
-
-            .docs-page-credit-bond-grade-rule-tables header {
-                padding: 24px 0 20px
-            }
-
-            .docs-page-credit-bond-grade-rule-tables .stats {
-                grid-template-columns: 1fr
-            }
-
-            .docs-page-credit-bond-grade-rule-tables .panel {
-                padding: 19px;
-                border-radius: 12px
-            }
+            .docs-page-credit-bond-grade-rule-tables .hero-inner, .docs-page-credit-bond-grade-rule-tables .page { width: min(100% - 20px, 1760px); }
+            .docs-page-credit-bond-grade-rule-tables .section { padding: 16px; }
+            .docs-page-credit-bond-grade-rule-tables .summary-grid { grid-template-columns: 1fr; }
         }
-
         @media print {
-            .docs-page-credit-bond-grade-rule-tables .nav {
-                display: none
-            }
-
-            .docs-page-credit-bond-grade-rule-tables .panel {
-                break-inside: avoid
-            }
+            body.docs-page-credit-bond-grade-rule-tables { background: #fff; }
+            .docs-page-credit-bond-grade-rule-tables .quick-nav { display: none; }
+            .docs-page-credit-bond-grade-rule-tables .section { box-shadow: none; break-inside: avoid; }
         }
     </style>
 </head>
 <body class="docs-page docs-page-credit-bond-grade-rule-tables">
-<header>
-    <div class="wrap"><p class="kicker">ZNTY RRS · MODULE DATA MAP</p>
-        <h1>主体内评分档规则</h1>
-        <p class="desc">维护“信用债期限分组 × 主体内评分档 → 可准入信用债投资池”的全局矩阵，采用查询与全量替换保存。</p>
-        <div class="stats"><span class="stat">4 项表/表组</span><span class="stat">2 个主要接口</span><span
-                class="stat">依据当前代码实现</span></div>
-    </div>
-</header>
-<main class="wrap">
-    <nav class="nav"><a href="#overview">流程总览</a><a href="#logic-1">矩阵查询与展示</a><a
-            href="#logic-2">全量保存</a><a href="#tables">涉及表</a><a href="#notes">规则说明</a><a
-            href="module-tables-index.html">文档目录</a></nav>
-    <section class="panel" id="overview"><h2>业务流程总览</h2>
-        <p class="sub">从页面操作到数据库读写的主要路径。</p>
-        <div class="flow">
-            <div class="step"><b>1. 加载基础维度</b><span>读取启用期限分组、启用评分档和信用债一至五级库。</span></div>
-            <div class="step"><b>2. 加载规则</b><span>读取启用的矩阵关系。</span></div>
-            <div class="step"><b>3. 组装矩阵</b><span>前端按评分档×期限建立单元格。</span></div>
-            <div class="step"><b>4. 编辑选择</b><span>每个单元格多选可准入投资池。</span></div>
-            <div class="step"><b>5. 全量保存</b><span>校验、去重后硬删除旧规则并批量插入。</span></div>
+    <header class="hero">
+        <div class="hero-inner">
+            <p class="eyebrow">ZNTY RRS · RRS 配置 · 信用债准入矩阵手册</p>
+            <h1>主体内评分档规则｜信用债 1~5 级矩阵与实时消费者速查</h1>
+            <p class="hero-description">维护「剩余期限分组 × 主体内评分档 → 信用债大库（1~5 级）」准入矩阵（全表物理删后重建，无跨请求缓存，保存即实时生效）；同时同步当前重点观察名单限制与强担保开关状态。</p>
+            <div class="summary-grid">
+                <div class="summary-item"><span class="summary-label">核心页面 / 服务</span><span class="summary-value">credit_bond_grade_rule.html · CreditBondGradeRuleService</span></div>
+                <div class="summary-item"><span class="summary-label">保存方式与缓存</span><span class="summary-value">整表 DELETE + 批量 INSERT · 无缓存实时生效</span></div>
+                <div class="summary-item"><span class="summary-label">重点观察与强担保实况</span><span class="summary-value">STRONG_GUARANTEE_ENABLED=false（不豁免）</span></div>
+                <div class="summary-item"><span class="summary-label">接口 / 涉及表</span><span class="summary-value">2 个接口 · 4 张表（无 _evt）</span></div>
+            </div>
         </div>
-    </section>
-    <section class="panel" id="logic-1"><h2>矩阵查询与展示</h2>
-        <p class="sub">本模块无搜索条件，矩阵为全局唯一配置。</p><span class="api">POST /api/v1/creditBondGradeRule/queryGradeRuleMatrix</span>
-        <div class="logic">
-            <article class="card"><h3>四组基础数据</h3>
+    </header>
+
+    <main class="page">
+        <nav class="quick-nav" aria-label="页面导航">
+            <a href="#matrix" class="nav-key">1. 矩阵维护规则与硬编码边界</a>
+            <a href="#consumers" class="nav-key">2. 5 大实时消费者清单</a>
+            <a href="#tables">3. 接口与表清单</a>
+            <a href="module-tables-index.html">文档目录</a>
+        </nav>
+
+        <section id="matrix" class="section">
+            <h2 class="section-title">1. 矩阵加载、全量保存与硬编码池边界</h2>
+            <p class="section-subtitle">期限分组与主体内评分档字典仅只读展示，不支持页面增删改。</p>
+
+            <div class="table-wrap">
+                <table aria-label="矩阵维护规则">
+                    <thead>
+                        <tr>
+                            <th style="width: 22%;">维度</th>
+                            <th style="width: 78%;">当前源码真实逻辑</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr><td><strong>加载数据（4 组）</strong></td><td><code>queryGradeRuleMatrix</code> 无入参，返回启用期限分组（<code>credit_bond_term_bucket.enabled=1</code>）、启用内评分档（<code>credit_bond_inner_rating_grade.enabled=1</code>）、信用债 1~5 级池与启用矩阵关系（<code>credit_bond_pool_grade_rule.enabled=1</code>）。</td></tr>
+                        <tr><td><strong>可选池硬编码条件</strong></td><td><code>queryCreditBondPoolList</code> 硬编码：<code>parent_id = 1 AND pool_type = 'credit_bond' AND pool_level = 2 AND inner_sort BETWEEN 1 AND 5 AND status = 'enabled' AND is_deleted = 0</code>；全路径硬编码拼接 <code>"信用债大库(new)/" + poolName</code>。</td></tr>
+                        <tr><td><strong>全量覆盖保存</strong></td><td><code>editGradeRuleMatrix</code> 校验三维度均处于启用状态并按 <code>(termBucketId, innerRatingGradeId, poolId)</code> 静默去重，同事务内<strong>先物理 <code>DELETE FROM credit_bond_pool_grade_rule</code> 再批量 <code>INSERT</code></strong>（传空列表会清空全部矩阵，无审计 <code>_evt</code> 表）。</td></tr>
+                    </tbody>
+                </table>
+            </div>
+
+            <div class="note-warn">
+                <strong>重点观察名单叠加规则勘误（修正旧文档强担保豁免描述）：</strong>
                 <ul>
-                    <li>期限分组只查 enabled=1，并按 sort_no、ID排序。</li>
-                    <li>主体内评分档只查 enabled=1。</li>
-                    <li>投资池固定查询信用债大库下一级至五级的启用二级池：SQL 硬编码 <code>parent_id=1</code> + <code>pool_level=2</code> + <code>inner_sort 1～5</code>（演示种子大库根主键，跨环境可能失效）。</li>
+                    <li>当前源码 <code>BusinessSwitches.STRONG_GUARANTEE_ENABLED = false</code>，<strong>强担保（担保人内评 1 档）默认不豁免重点观察名单限制</strong>；</li>
+                    <li>已在 1~4 级库且主体进重点观察名单的债券，需先复核五级库是否满足完整入库规则，满足方可去五级库，不满足时只能出库。</li>
                 </ul>
-            </article>
-            <article class="card"><h3>前端矩阵</h3>
-                <ul>
-                    <li>行是主体内评分档，列是期限分组。</li>
-                    <li>单元格保存多个 poolId，展示可准入池标签。</li>
-                    <li>投资池根节点仅用于树展示，不可选择。</li>
-                </ul>
-            </article>
-        </div>
-    </section>
-    <section class="panel" id="logic-2"><h2>全量保存</h2>
-        <p class="sub">没有单条新增、编辑、删除或启停接口。</p><span class="api">POST /api/v1/creditBondGradeRule/editGradeRuleMatrix</span>
-        <div class="logic">
-            <article class="card"><h3>校验与去重</h3>
-                <ul>
-                    <li>期限ID必须属于启用期限分组。</li>
-                    <li>评分档ID必须属于启用评分档。</li>
-                    <li>池ID必须属于查询到的信用债一至五级库；重复三元组静默去重。</li>
-                </ul>
-            </article>
-            <article class="card"><h3>事务写入</h3>
-                <ul>
-                    <li>先硬删除 <code>credit_bond_pool_grade_rule</code> 全部记录。</li>
-                    <li>再批量插入关系，并保存池编码/名称快照、enabled=1、sortNo。</li>
-                    <li>删除和插入在同一事务中，失败整体回滚。</li>
-                </ul>
-            </article>
-        </div>
-    </section>
-    <section class="panel" id="tables"><h2>涉及表、用途与触发场景</h2>
-        <p class="sub">读写口径包含页面初始化、主业务接口及其正常后续流程。</p>
-        <div class="table-wrap">
-            <table>
-                <thead>
-                <tr>
-                    <th>表名</th>
-                    <th>用途</th>
-                    <th>读写</th>
-                    <th>触发场景</th>
-                </tr>
-                </thead>
-                <tbody>
-                <tr>
-                    <td><span class="name">credit_bond_term_bucket</span></td>
-                    <td>信用债期限分组维度</td>
-                    <td><span class='tag r'>查询</span></td>
-                    <td>矩阵列、保存合法性校验</td>
-                </tr>
-                <tr>
-                    <td><span class="name">credit_bond_inner_rating_grade</span></td>
-                    <td>主体内评分档维度</td>
-                    <td><span class='tag r'>查询</span></td>
-                    <td>矩阵行、保存合法性校验</td>
-                </tr>
-                <tr>
-                    <td><span class="name">ip_investment_pool</span></td>
-                    <td>信用债大库一级至五级可选池</td>
-                    <td><span class='tag r'>查询</span></td>
-                    <td>单元格池选项、保存校验与快照</td>
-                </tr>
-                <tr>
-                    <td><span class="name">credit_bond_pool_grade_rule</span></td>
-                    <td>期限×评分档×投资池关系</td>
-                    <td><span class='tag r'>查询</span> <span class='tag d'>全量硬删除</span> <span
-                            class='tag w'>批量新增</span></td>
-                    <td>矩阵查询和保存</td>
-                </tr>
-                </tbody>
-            </table>
-        </div>
-    </section>
-    <section class="panel" id="notes"><h2>关键规则与当前实现说明</h2>
-        <ul class="notes">
-            <li>这是信用债<strong>准入矩阵</strong>（主体内评分档 × <strong>剩余期限</strong>档 → 允许池列表），不是外部评级映射表；评分档 code 为 <code>1 / 2+ / 2 / 2- / 3+ / 3 / 3- / 4</code>（与规则引擎预设「主体内评分档」同一套）。</li>
-            <li>调库运行（证券池/批量）：调入 <code>pool_type=credit_bond</code> 时查矩阵；期限档按年匹配：普通债及含权赎回侧解析 <code>date_exists_str</code>（兼容“月/个月”“天/日”；年原值保留、月÷12、日÷365），不再用 <code>date_exists</code> 总天数÷365；含权回售侧用 <code>date_inright_exists</code>/<code>date_repurchase_exists</code>（已是年），两侧都有取更短。<code>date_call_exists</code> 为赎回行权剩余期限（年），不参与矩阵匹配。期限文本无法解析时默认最长档（期限>5 / <code>GT_5</code>）继续走矩阵，不跳过。无可用期限档时报「无法匹配债券期限档」。信用债 1～5 仅境内信用债；<strong>可转债 / 可交换债 / 可分离转债 / CRMW 选池不显示信用债 1～5 级</strong>（不再跳过矩阵后显示 1～5）。<code>releaseRules=true</code> 仍跳过矩阵。<strong>普通债按矩阵精确池</strong>（匹配 2、3 只显示 2、3）。多种类型只留一个标签，后写覆盖先写：私募 → 次级 → 永续 → 担保。口径：私募/永续/次级 <strong>1 档只看发债主体内评</strong>；ABS <strong>1 档只看页面所选担保人内评</strong>（无担保人则不是 1 档）。ABS/私募/次级 1 档只能调入一级库（仅一级）；永续 1 档及次级 2+/2/2- 下调一级（矩阵最好档再降一档且只留那一档）；上述类型其余档至少下调一级（从该降一档开到五级，x～5）。担保债或已在观察池：入库不得高于矩阵最好档，从该档开到五级。已在重点观察名单的禁新增（有担保且担保人内评 1 档可豁免），已在 1～4 级只能去五级或出库。正式证券无内评：可选池去掉 1～5 级，校验失败「主体无内评分」；临时代码无内评默认 <code>grade_code=4</code>。</li>
-            <li>查询信用债池硬编码 <code>parent_id=1</code> + <code>pool_level=2</code> + <code>inner_sort 1～5</code>（大库根种子演示主键，跨环境可能失效）；保存空 rules 会清空全部矩阵关系。</li>
-            <li>operatorId 当前未落审计事件表；期限档/评分档/池定义不在本页维护（池在投资池维护）。</li>
-            <li>批量调库 <code>releaseRules=yes</code> 可跳过本矩阵，其他校验仍执行。主体级禁投池调整与 CRMW 链路目标池非 credit_bond，不消费本矩阵；禁投 ABS 债调整在选池阶段同样消费本矩阵（与证券池调入同构）。</li>
-        </ul>
-        <div class="note">本页依据当前 Controller、Service、Mapper
-            XML、需求文档和前端调用链整理；后续代码规则变化时应同步维护。
-        </div>
-    </section>
-    <p><a class="back" href="module-tables-index.html">← 返回模块文档目录</a></p></main>
-<footer>znty-rrs-ui/docs · 静态业务数据文档</footer>
+            </div>
+        </section>
+
+        <section id="consumers" class="section">
+            <h2 class="section-title">2. 矩阵变更的实时消费者（无跨请求缓存）</h2>
+            <p class="section-subtitle">核实全库 <code>CreditBondGradeRuleMapper</code> 调用点，保存后立即影响以下链路。</p>
+
+            <div class="table-wrap">
+                <table aria-label="矩阵实时消费者">
+                    <thead>
+                        <tr>
+                            <th style="width: 26%;">消费者服务</th>
+                            <th style="width: 74%;">消费方式</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr><td><code>SecurityPoolAdjustService</code> / <code>SecurityPoolCheckRules</code></td><td>证券池单笔选池、<code>checkAdjust</code> 预校验、提交复核、流程匹配（含简易入库判断）及 <code>evaluateGradedInboundForPool</code>。</td></tr>
+                        <tr><td><code>BatchSecurityCheckService</code></td><td>批量调库选池与预检（仅单次批量请求内内存复用，跨请求实时查库；<code>releaseRules=yes</code> 可跳过）。</td></tr>
+                        <tr><td><code>ForbiddenAbsPoolAdjustService</code></td><td>禁投池 ABS 债调整选池与校验。</td></tr>
+                        <tr><td><code>GradeRuleAlertService</code></td><td>定时任务 <code>bond_grade_inconformity_alert</code> 通过 <code>evaluateGradedInboundForPool</code> 实时复核在池信用债。</td></tr>
+                        <tr><td><code>CrmwRuleAlertTaskService</code></td><td><strong>不消费矩阵单元格</strong>，仅读 <code>credit_bond_inner_rating_grade</code> 启用档位排序判断低于 3 档。</td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </section>
+
+        <section id="tables" class="section">
+            <h2 class="section-title">3. 接口清单与涉及数据库表</h2>
+            <p class="section-subtitle">共 2 个接口，涉及 4 张表（无 <code>_evt</code> 表）。</p>
+
+            <div class="table-wrap">
+                <table aria-label="内评分档接口与表">
+                    <thead>
+                        <tr>
+                            <th style="width: 44%;">POST 接口 / 数据表</th>
+                            <th style="width: 14%;">类型</th>
+                            <th style="width: 42%;">说明</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr><td><code>/api/v1/creditBondGradeRule/queryGradeRuleMatrix</code></td><td><span class="badge b-off">查询接口</span></td><td>加载期限分组、内评分档、信用债 1~5 级池与当前矩阵。</td></tr>
+                        <tr><td><code>/api/v1/creditBondGradeRule/editGradeRuleMatrix</code></td><td><span class="badge b-warn">写接口</span></td><td>校验去重后整表物理删除并批量插入。</td></tr>
+                        <tr><td><code>credit_bond_pool_grade_rule</code></td><td><span class="badge b-warn">读 / 写</span></td><td>矩阵配置主表（无 <code>_evt</code> 表）。</td></tr>
+                        <tr><td><code>credit_bond_term_bucket</code> / <code>credit_bond_inner_rating_grade</code> / <code>ip_investment_pool</code></td><td><span class="badge b-off">只读</span></td><td>期限分组、内评分档字典与信用债 1~5 级池。</td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </section>
+    </main>
+
+    <footer>智慧风控平台业务文档 · 主体内评分档规则 · 按当前前后端源码核对生成</footer>
 </body>
 </html>

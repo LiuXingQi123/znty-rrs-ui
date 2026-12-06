@@ -2,597 +2,370 @@
 <html lang="zh-CN">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width,initial-scale=1">
-    <title>证券池 Excel 导入｜表与业务逻辑</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>证券池Excel导入｜模板、提示放行与清空规则速查</title>
     <style>
         body.docs-page-security-pool-excel-import {
-            --primary: #2743A4;
-            --primary-light: #E9ECF6;
             --bg: #f4f7fb;
-            --panel: #ffffff;
+            --surface: #ffffff;
+            --surface-soft: #f8fafc;
             --text: #1f2937;
-            --regular: #475467;
             --muted: #64748b;
             --line: #dbe4ef;
-            --success: #15803d;
-            --success-bg: #eaf8ef;
-            --warn: #b45309;
-            --warn-bg: #fff4df;
-            --danger: #b42318;
-            --danger-bg: #fff0ee;
-            --shadow: 0 12px 32px rgba(31, 42, 68, 0.08)
+            --line-soft: #e8eef6;
+            --primary: #2743a4;
+            --primary-dark: #1f3683;
+            --primary-soft: #e9ecf6;
+            --green: #15803d;
+            --green-soft: #eaf8ef;
+            --orange: #b45309;
+            --orange-soft: #fff4df;
+            --red: #b42318;
+            --red-soft: #fff0ee;
+            --purple: #6941c6;
+            --purple-soft: #f2edff;
+            --gray: #475467;
+            --gray-soft: #f1f5f9;
+            --shadow: 0 10px 28px rgba(31, 42, 68, 0.06);
         }
-
-        body.docs-page-security-pool-excel-import, body.docs-page-security-pool-excel-import * {
-            box-sizing: border-box
-        }
-
-        html {
-            scroll-behavior: smooth
-        }
-
+        body.docs-page-security-pool-excel-import,
+        body.docs-page-security-pool-excel-import * { box-sizing: border-box; }
+        html { scroll-behavior: smooth; }
         body.docs-page-security-pool-excel-import {
-            margin: 0;
-            background: var(--bg);
-            color: var(--text);
-            font: 14px/1.65 "Microsoft YaHei", "PingFang SC", Arial, sans-serif
+            margin: 0; color: var(--text); background: var(--bg);
+            font-family: "PingFang SC", "Microsoft YaHei", Arial, sans-serif;
+            font-size: 13.5px; line-height: 1.65;
         }
-
-        .docs-page-security-pool-excel-import .wrap {
-            width: min(1760px, calc(100% - 32px));
-            margin: 0 auto
+        .docs-page-security-pool-excel-import .hero { color: #fff; background: linear-gradient(125deg, #1f3683 0%, #2743a4 58%, #4d6ca0 100%); }
+        .docs-page-security-pool-excel-import .hero-inner,
+        .docs-page-security-pool-excel-import .page { width: min(1760px, calc(100% - 32px)); margin: 0 auto; }
+        .docs-page-security-pool-excel-import .hero-inner { padding: 24px 0 22px; }
+        .docs-page-security-pool-excel-import .eyebrow { margin: 0 0 4px; font-size: 12px; font-weight: 700; letter-spacing: 0.12em; opacity: 0.82; }
+        .docs-page-security-pool-excel-import h1 { margin: 0; font-size: clamp(24px, 2.6vw, 32px); line-height: 1.25; }
+        .docs-page-security-pool-excel-import .hero-description { max-width: 980px; margin: 8px 0 0; color: rgba(255, 255, 255, 0.88); font-size: 13.5px; }
+        .docs-page-security-pool-excel-import .summary-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; max-width: 960px; margin-top: 14px; }
+        .docs-page-security-pool-excel-import .summary-item { padding: 9px 13px; border: 1px solid rgba(255, 255, 255, 0.22); border-radius: 10px; background: rgba(255, 255, 255, 0.1); backdrop-filter: blur(6px); }
+        .docs-page-security-pool-excel-import .summary-label { display: block; font-size: 11.5px; opacity: 0.82; }
+        .docs-page-security-pool-excel-import .summary-value { display: block; margin-top: 2px; font-size: 13.5px; font-weight: 700; }
+        .docs-page-security-pool-excel-import .page { padding: 20px 0 48px; }
+        .docs-page-security-pool-excel-import .quick-nav {
+            position: sticky; top: 8px; z-index: 20; display: flex; flex-wrap: nowrap; gap: 6px;
+            margin-bottom: 18px; padding: 8px 10px; overflow-x: auto; border: 1px solid var(--line);
+            border-radius: 12px; background: rgba(255, 255, 255, 0.96); box-shadow: 0 6px 18px rgba(31, 42, 68, 0.07);
         }
-
-        .docs-page-security-pool-excel-import header {
-            padding: 28px 0 24px;
-            color: #fff;
-            background: linear-gradient(125deg, #1F3683 0%, #2743A4 58%, #4D6CA0 100%);
-            border: 0
-        }
-
-        .docs-page-security-pool-excel-import .kicker {
-            margin: 0 0 4px;
-            color: #fff;
-            font-size: 12px;
-            font-weight: 700;
-            letter-spacing: .14em;
-            opacity: .82
-        }
-
-        .docs-page-security-pool-excel-import h1 {
-            margin: 0;
-            font-size: clamp(26px, 3vw, 36px);
-            line-height: 1.25
-        }
-
-        .docs-page-security-pool-excel-import header p.desc {
-            max-width: 900px;
-            margin: 8px 0 0;
-            color: rgba(255, 255, 255, .86);
-            font-size: 14px
-        }
-
-        .docs-page-security-pool-excel-import .stats {
-            display: grid;
-            grid-template-columns: repeat(3, minmax(0, 1fr));
-            gap: 10px;
-            max-width: 760px;
-            margin-top: 16px
-        }
-
-        .docs-page-security-pool-excel-import .stat {
-            padding: 10px 14px;
-            color: #fff;
-            border: 1px solid rgba(255, 255, 255, .22);
-            border-radius: 12px;
-            background: rgba(255, 255, 255, .1);
-            font-weight: 700;
-            backdrop-filter: blur(8px)
-        }
-
-        .docs-page-security-pool-excel-import main {
-            padding: 28px 0 56px
-        }
-
-        .docs-page-security-pool-excel-import .nav {
-            position: sticky;
-            top: 10px;
-            z-index: 10;
-            display: flex;
-            gap: 8px;
-            margin-bottom: 24px;
-            padding: 10px;
-            overflow-x: auto;
-            background: rgba(255, 255, 255, .94);
-            border: 1px solid var(--line);
-            border-radius: 12px;
-            box-shadow: 0 6px 18px rgba(31, 42, 68, .07)
-        }
-
-        .docs-page-security-pool-excel-import .nav a {
-            flex: none;
-            padding: 7px 12px;
-            color: #344054;
-            text-decoration: none;
-            border-radius: 8px
-        }
-
-        .docs-page-security-pool-excel-import .nav a:hover {
-            color: var(--primary);
-            background: var(--primary-light)
-        }
-
-        .docs-page-security-pool-excel-import .panel {
-            margin-bottom: 24px;
-            padding: 26px;
-            background: var(--panel);
-            border: 1px solid var(--line);
-            border-radius: 16px;
-            box-shadow: var(--shadow);
-            scroll-margin-top: 78px
-        }
-
-        .docs-page-security-pool-excel-import h2 {
-            margin: 0 0 6px;
-            font-size: 22px
-        }
-
-        .docs-page-security-pool-excel-import .sub {
-            margin: 0 0 20px;
-            color: var(--muted);
-            font-size: 14px
-        }
-
-        .docs-page-security-pool-excel-import .flow {
-            display: grid;
-            grid-template-columns: repeat(5, minmax(0, 1fr));
-            gap: 30px
-        }
-
-        .docs-page-security-pool-excel-import .step {
-            min-height: 150px;
-            padding: 18px;
-            border: 1px solid var(--line);
-            border-top: 4px solid var(--primary);
-            border-radius: 12px;
-            background: #f8fafc
-        }
-
-        .docs-page-security-pool-excel-import .step b {
-            display: block;
-            margin-bottom: 8px;
-            color: var(--primary);
-            font-size: 15px
-        }
-
-        .docs-page-security-pool-excel-import .step span {
-            color: var(--regular)
-        }
-
-        .docs-page-security-pool-excel-import .logic {
-            display: grid;
-            grid-template-columns: repeat(2, minmax(0, 1fr));
-            gap: 16px
-        }
-
-        .docs-page-security-pool-excel-import .card {
-            padding: 18px;
-            border: 1px solid var(--line);
-            border-radius: 12px;
-            background: #f8fafc
-        }
-
-        .docs-page-security-pool-excel-import .card h3 {
-            margin: 0 0 10px;
-            color: #123d83;
-            font-size: 16px
-        }
-
-        .docs-page-security-pool-excel-import .card ul,
-        .docs-page-security-pool-excel-import .card ol {
-            margin: 0;
-            padding-left: 20px
-        }
-
-        .docs-page-security-pool-excel-import .card li + li {
-            margin-top: 6px
-        }
-
-        .docs-page-security-pool-excel-import .api {
-            display: inline-block;
-            margin: 0 0 16px;
-            padding: 5px 9px;
-            color: #0f4cba;
-            background: var(--primary-light);
-            border: 1px solid #c7d7f5;
-            border-radius: 4px;
-            font: 13px Consolas, monospace
-        }
-
-        .docs-page-security-pool-excel-import .table-wrap {
-            overflow-x: auto;
-            border: 1px solid var(--line);
-            border-radius: 12px
-        }
-
-        .docs-page-security-pool-excel-import table {
-            width: 100%;
-            min-width: 960px;
-            border-collapse: collapse
-        }
-
+        .docs-page-security-pool-excel-import .quick-nav a { flex: 0 0 auto; padding: 6px 11px; color: #344054; border-radius: 8px; font-size: 13px; font-weight: 500; text-decoration: none; white-space: nowrap; }
+        .docs-page-security-pool-excel-import .quick-nav a:hover { color: var(--primary); background: var(--primary-soft); }
+        .docs-page-security-pool-excel-import .quick-nav a.nav-key { color: var(--primary); font-weight: 700; }
+        .docs-page-security-pool-excel-import .section { margin-top: 20px; padding: 22px 24px; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); box-shadow: var(--shadow); scroll-margin-top: 68px; }
+        .docs-page-security-pool-excel-import .section:first-of-type { margin-top: 0; }
+        .docs-page-security-pool-excel-import .section-title { margin: 0 0 4px; color: var(--text); font-size: 19px; font-weight: 700; line-height: 1.35; }
+        .docs-page-security-pool-excel-import .section-subtitle { margin: 0 0 14px; color: var(--muted); font-size: 13px; }
+        .docs-page-security-pool-excel-import .sub-heading { margin: 18px 0 8px; padding-left: 9px; border-left: 3px solid var(--primary); color: var(--primary-dark); font-size: 15px; font-weight: 700; }
+        .docs-page-security-pool-excel-import .flow { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 18px; }
+        .docs-page-security-pool-excel-import .flow-step { position: relative; padding: 13px 14px; border: 1px solid var(--line); border-top: 3px solid var(--primary); border-radius: 10px; background: var(--surface-soft); }
+        .docs-page-security-pool-excel-import .flow-step:not(:last-child)::after { position: absolute; top: 42%; right: -15px; color: #8ca2c0; content: "→"; font-size: 18px; font-weight: 700; }
+        .docs-page-security-pool-excel-import .step-index { display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 22px; margin-right: 6px; color: #fff; border-radius: 50%; background: var(--primary); font-size: 12px; font-weight: 700; }
+        .docs-page-security-pool-excel-import .flow-step h3 { display: inline; margin: 0; font-size: 14px; }
+        .docs-page-security-pool-excel-import .flow-step p { margin: 7px 0 0; color: var(--muted); font-size: 12.5px; line-height: 1.55; }
+        .docs-page-security-pool-excel-import .table-wrap { overflow-x: auto; border: 1px solid var(--line); border-radius: 10px; background: #fff; }
+        .docs-page-security-pool-excel-import table { width: 100%; border-collapse: collapse; font-size: 13px; line-height: 1.65; }
+        .docs-page-security-pool-excel-import table.wide-table { min-width: 1100px; }
         .docs-page-security-pool-excel-import th,
-        .docs-page-security-pool-excel-import td {
-            padding: 13px 14px;
-            border-bottom: 1px solid var(--line);
-            text-align: left;
-            vertical-align: top
+        .docs-page-security-pool-excel-import td { padding: 10px 12px; border-bottom: 1px solid var(--line-soft); text-align: left; vertical-align: top; }
+        .docs-page-security-pool-excel-import th { color: #242933; background: #f7f8fa; font-weight: 600; white-space: nowrap; }
+        .docs-page-security-pool-excel-import tbody tr:last-child td { border-bottom: 0; }
+        .docs-page-security-pool-excel-import tbody tr:hover { background: #f8fbff; }
+        .docs-page-security-pool-excel-import td ul { margin: 0; padding-left: 16px; }
+        .docs-page-security-pool-excel-import td li + li { margin-top: 3px; }
+        .docs-page-security-pool-excel-import code { padding: 1px 5px; color: #0f4cba; border-radius: 4px; background: var(--primary-soft); font-family: Consolas, "SFMono-Regular", monospace; font-size: 12px; word-break: break-word; }
+        .docs-page-security-pool-excel-import .loc { display: inline-block; margin-top: 3px; color: var(--muted); font-family: Consolas, "SFMono-Regular", monospace; font-size: 11.5px; word-break: break-all; }
+        .docs-page-security-pool-excel-import .badge { display: inline-block; margin: 1px 4px 1px 0; padding: 1px 7px; border-radius: 999px; font-size: 11.5px; font-weight: 700; white-space: nowrap; }
+        .docs-page-security-pool-excel-import .b-block { color: var(--red); background: var(--red-soft); }
+        .docs-page-security-pool-excel-import .b-warn { color: var(--orange); background: var(--orange-soft); }
+        .docs-page-security-pool-excel-import .b-ok { color: var(--green); background: var(--green-soft); }
+        .docs-page-security-pool-excel-import .b-info { color: var(--primary); background: var(--primary-soft); }
+        .docs-page-security-pool-excel-import .b-off { color: var(--gray); background: var(--gray-soft); }
+        .docs-page-security-pool-excel-import .note-warn { margin-top: 12px; padding: 11px 14px; color: #5c4508; border: 1px solid #f1d58b; border-left: 4px solid #d97706; border-radius: 8px; background: #fff9e8; font-size: 13px; }
+        .docs-page-security-pool-excel-import details.fold-box { margin-top: 14px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface-soft); }
+        .docs-page-security-pool-excel-import details.fold-box summary { padding: 11px 14px; color: var(--primary-dark); font-size: 13.5px; font-weight: 700; cursor: pointer; user-select: none; }
+        .docs-page-security-pool-excel-import details.fold-box .fold-body { padding: 0 14px 14px; }
+        .docs-page-security-pool-excel-import footer { padding: 10px 0 24px; color: var(--muted); font-size: 12.5px; text-align: center; }
+        @media (max-width: 1100px) {
+            .docs-page-security-pool-excel-import .summary-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+            .docs-page-security-pool-excel-import .flow { grid-template-columns: 1fr; gap: 10px; }
+            .docs-page-security-pool-excel-import .flow-step:not(:last-child)::after { display: none; }
         }
-
-        .docs-page-security-pool-excel-import th {
-            background: #f1f5f9;
-            color: var(--regular);
-            font-size: 13px;
-            white-space: nowrap
-        }
-
-        .docs-page-security-pool-excel-import tr:last-child td {
-            border-bottom: 0
-        }
-
-        .docs-page-security-pool-excel-import tbody tr:hover {
-            background: #f8fbff
-        }
-
-        .docs-page-security-pool-excel-import code,
-        .docs-page-security-pool-excel-import .name {
-            font-family: Consolas, monospace
-        }
-
-        .docs-page-security-pool-excel-import .name {
-            color: #183A83;
-            font-weight: 700
-        }
-
-        .docs-page-security-pool-excel-import .tag {
-            display: inline-block;
-            margin: 1px 3px 1px 0;
-            padding: 2px 8px;
-            border-radius: 999px;
-            font-size: 12px;
-            font-weight: 700;
-            white-space: nowrap
-        }
-
-        .docs-page-security-pool-excel-import .r {
-            color: var(--primary);
-            background: var(--primary-light)
-        }
-
-        .docs-page-security-pool-excel-import .w {
-            color: var(--success);
-            background: var(--success-bg)
-        }
-
-        .docs-page-security-pool-excel-import .u {
-            color: var(--warn);
-            background: var(--warn-bg)
-        }
-
-        .docs-page-security-pool-excel-import .d {
-            color: var(--danger);
-            background: var(--danger-bg)
-        }
-
-        .docs-page-security-pool-excel-import .note {
-            margin-top: 18px;
-            padding: 14px 16px;
-            color: #5c4508;
-            border: 1px solid #f1d58b;
-            border-left: 4px solid #d1a777;
-            border-radius: 8px;
-            background: #fff9e8
-        }
-
-        .docs-page-security-pool-excel-import .notes {
-            margin: 0;
-            padding-left: 20px
-        }
-
-        .docs-page-security-pool-excel-import .notes li + li {
-            margin-top: 5px
-        }
-
-        .docs-page-security-pool-excel-import .back {
-            color: var(--primary);
-            text-decoration: none
-        }
-
-        .docs-page-security-pool-excel-import footer {
-            padding: 0 0 28px;
-            color: var(--muted);
-            text-align: center
-        }
-
-        @media (max-width: 1050px) {
-            .docs-page-security-pool-excel-import .stats {
-                grid-template-columns: repeat(2, minmax(0, 1fr))
-            }
-
-            .docs-page-security-pool-excel-import .flow,
-            .docs-page-security-pool-excel-import .logic {
-                grid-template-columns: 1fr
-            }
-
-            .docs-page-security-pool-excel-import .step {
-                min-height: 0
-            }
-        }
-
         @media (max-width: 680px) {
-            .docs-page-security-pool-excel-import .wrap {
-                width: calc(100% - 24px)
-            }
-
-            .docs-page-security-pool-excel-import header {
-                padding: 24px 0 20px
-            }
-
-            .docs-page-security-pool-excel-import .stats {
-                grid-template-columns: 1fr
-            }
-
-            .docs-page-security-pool-excel-import .panel {
-                padding: 19px;
-                border-radius: 12px
-            }
+            .docs-page-security-pool-excel-import .hero-inner, .docs-page-security-pool-excel-import .page { width: min(100% - 20px, 1760px); }
+            .docs-page-security-pool-excel-import .section { padding: 16px; }
+            .docs-page-security-pool-excel-import .summary-grid { grid-template-columns: 1fr; }
         }
-
         @media print {
-            .docs-page-security-pool-excel-import .nav {
-                display: none
-            }
-
-            .docs-page-security-pool-excel-import .panel {
-                break-inside: avoid
-            }
+            body.docs-page-security-pool-excel-import { background: #fff; }
+            .docs-page-security-pool-excel-import .quick-nav { display: none; }
+            .docs-page-security-pool-excel-import .section { box-shadow: none; break-inside: avoid; }
         }
     </style>
 </head>
 <body class="docs-page docs-page-security-pool-excel-import">
-<header>
-    <div class="wrap">
-        <p class="kicker">ZNTY RRS · MODULE DATA MAP</p>
-        <h1>证券池 Excel 导入</h1>
-        <p class="desc">按证券 / 主体模板上传名单，解析父池与子池后暂存批次，校验通过再选择调库流程提交。页面不选手动目标池，池名由 Excel 解析；提交后写 <code>ip_adjust_log</code>，仅 <code>audit_status=20</code> 落池。</p>
-        <div class="stats">
-            <span class="stat">证券 / 主体双模板</span>
-            <span class="stat">7 个主要接口</span>
-            <span class="stat">依据当前代码实现</span>
+    <header class="hero">
+        <div class="hero-inner">
+            <p class="eyebrow">ZNTY RRS · 债券研究 · Excel批量导入与清空手册</p>
+            <h1>证券池Excel导入｜双模板、提示放行与清空规则速查</h1>
+            <p class="hero-description">支持「主体模板」与「证券模板」整批上传（≤5MB / ≤20000 行）、服务端快照分页校验、批量流程推荐、业务失败转「调整提示」放行、Excel 保护/主体跟随排除以及独立的「清空目标池」直通出库。</p>
+            <div class="summary-grid">
+                <div class="summary-item"><span class="summary-label">核心页面 / 服务</span><span class="summary-value">security_pool_excel_import.html · SecurityPoolExcelImportService</span></div>
+                <div class="summary-item"><span class="summary-label">权限与分页口径</span><span class="summary-value">excel_importable 权限 · 默认 10 条/页（最高 4000）</span></div>
+                <div class="summary-item"><span class="summary-label">校验放行特点</span><span class="summary-value">硬阻断 6 类 · 其余规则转提示放行 · 推荐批量流程</span></div>
+                <div class="summary-item"><span class="summary-label">独立清空目标池</span><span class="summary-value">无差集 · 严格出库校验 · 固定 bond:no-approval 直通</span></div>
+            </div>
         </div>
-    </div>
-</header>
-<main class="wrap">
-    <nav class="nav">
-        <a href="#overview">流程总览</a>
-        <a href="#logic-1">导入参数与上传</a>
-        <a href="#logic-2">校验与提交</a>
-        <a href="#tables">涉及表</a>
-        <a href="#notes">规则说明</a>
-        <a href="module-tables-index.html">文档目录</a>
-    </nav>
+    </header>
 
-    <section class="panel" id="overview">
-        <h2>业务流程总览</h2>
-        <p class="sub">前端 <code>pages/security_pool_excel_import.html</code>：上方导入参数与上传，下方「导入明细 / 调库校验结果」双 Tab。API 前缀 <code>/api/v1/securityPoolExcelImport</code>。</p>
-        <p class="sub">主体导入的校验结果使用主体主数据中的全称，手工项（含校验失败项）和主体联动项口径一致；债券互斥项保留债券自身简称。名称为空时留白，不以代码代替。修复前已校验的批次需点击「重新校验」更新结果。</p>
-        <div class="flow">
-            <div class="step"><b>1. 导入参数</b><span>默认主体，可切换证券。选择调入或调出，并填写本批调整信息。</span></div>
-            <div class="step"><b>2. 下载并上传</b><span>按类型下载模板后拖入 xls/xlsx；解析父池/子池名称写入临时表。</span></div>
-            <div class="step"><b>3. 导入明细</b><span>选择担保人/权益人，ABS 可自选权益人；查看内评后校验。</span></div>
-            <div class="step"><b>4. 调库校验</b><span>证券集中取数后逐行执行共用规则，主体走 checkCompanyAdjust，结果分别展示。</span></div>
-            <div class="step"><b>5. 选流程提交</b><span>弹窗与批量调库一致；确认后写申请/步骤，仅 20 落池。</span></div>
-        </div>
-    </section>
+    <main class="page">
+        <nav class="quick-nav" aria-label="页面导航">
+            <a href="#overview">1. 导入主流程</a>
+            <a href="#templates" class="nav-key">2. 证券 vs 主体双模板对比</a>
+            <a href="#blocking-vs-tip" class="nav-key">3. 硬阻断 vs 提示放行</a>
+            <a href="#flow-protect" class="nav-key">4. 流程、提交与Excel保护</a>
+            <a href="#clear-pool" class="nav-key">5. 独立清空目标池</a>
+            <a href="#tables">6. 接口与表清单</a>
+            <a href="security-pool-adjust-flow-tables.html">单笔全景规则</a>
+            <a href="module-tables-index.html">文档目录</a>
+        </nav>
 
-    <section class="panel" id="logic-1">
-        <h2>导入参数与上传</h2>
-        <p class="sub">方向与选项作用于整批；目标池不在页面选择，由 Excel 父池名称 + 子池名称解析。</p>
-        <span class="api">POST /api/v1/commonFile/downloadTemplate · /api/v1/securityPoolExcelImport/uploadExcel</span>
-        <div class="logic">
-            <article class="card">
-                <h3>导入类型与选项</h3>
-                <ul>
-                    <li>导入类型：<code>security</code> 证券 / <code>company</code> 主体；调整方向：<code>in</code> 调入 / <code>out</code> 调出。</li>
-                    <li>调整原因、调整意见均为选填，整批共享，写入临时主表 <code>fld002</code> / <code>fld003</code>。</li>
-                    <li>「清空目标池」独立于导入。点击按钮打开弹窗，在查询区使用投资池树设置筛选条件，点击「查询」应用，点击「重置」恢复全部可操作投资池。结果分页显示序号、投资池全称和在池主体、债券数量，序号跨页连续，可跨页勾选要清空的投资池。</li>
-                    <li>证券和主体都可以勾选「允许联动与互斥调整」，默认勾选。取消勾选时，校验结果只保留手工项。</li>
-                    <li>已生成批次（存在 <code>impId</code>）后参数锁定，需先清空再改类型或方向。</li>
-                </ul>
-            </article>
-            <article class="card">
-                <h3>模板与上传</h3>
-                <ul>
-                    <li>证券模板仅四列：父池名称、子池名称、证券名称、证券代码。证券代码匹配忽略大小写，校验后使用主档中的代码。证券导入的父池名称、子池名称均必填。导入根级叶子池时，两列都填该池的实际名称，例如「CRMW库 / CRMW库」。担保人/权益人改为上传后在「导入明细」页面选择，不在 Excel 填写；旧六列模板中的主体全称和代码不再参与选择。</li>
-                    <li>证券模板保留 5 条完整 Demo 调入示例：24基建担保（DBB001.IB）、24地产担保（DBB002.IB）、25城投担保（DBB003.IB）、24资ABS02（108008902.IB）、25资管ABS（ABN001.IB），均调入信用债大库(new)的一级库，匹配 Demo 中默认第一条关联主体的内评 1。业务修改主体选择后，仍按实际库数据与目标池重新校验。</li>
-                    <li>主体模板列：父池名称、子池名称、统一社会信用代码、主体全称、主体代码。</li>
-                    <li>下载区随导入类型显示父子池填写提示。请选择启用且没有启用子池的目标池。目标池有上级时，父池名称填直接上一级，子池名称填目标池。以没有上级的「债券禁止库」为例，证券模板的父池名称和子池名称都填写「债券禁止库」，主体模板的父池名称留空，子池名称填写「债券禁止库」。</li>
-                    <li>主体匹配按优先级分阶段批量查询，每批最多 1000 个不同条件。高优先级未命中才查下一级，歧义仍报错。校验时统一读取主体资料、池配置、在池及在途状态、容量和所需外评，再逐行执行原规则。清空目标池批量读取各池当前在池成员，主体使用同一套取数方式。每次校验重新查询，回写后直接返回本次主体首屏和校验汇总。2000 个不同主体匹配条件均在第一阶段命中时，上传和一次校验合计执行 4 次主体匹配查询。</li>
-                    <li>主体统一查询 <code>ais_inv_ods.wind_compintroduction</code>：先按统一社会信用代码 <code>REGISTERNUMBER</code> 精确查找（一对一），未填或未找到再按主体代码 <code>COMP_ID</code>，仍未填或未找到再按主体全称 <code>COMP_NAME</code> 或简称 <code>COMP_SNAME</code> 精确查找。唯一命中即停止，回填主体代码；信用代码异常一对多、名称重名、三项均空或全部未命中时显示行级原因。上传和重新校验均遵循此顺序，最终代码用于判重、清空差集及提交；导入明细在子池名称后展示填写的统一社会信用代码。详情和提交同样由公司简介确认主体身份，不再关联旧发行人表；清空目标池成员直接读取状态表中的名称。</li>
-                    <li>模板统一楷体 11 磅、浅蓝加粗表头、行高 20 磅、列宽 18；代码使用文本格式，保留示例内容。</li>
-                    <li>模板下载 <code>templateCode</code>：<code>security_pool_import</code> / <code>company_pool_import</code>。</li>
-                    <li>上传 multipart：<code>request</code> JSON Blob + <code>file</code> + <code>originalFileNameListJson</code>（单元素原始文件名 JSON 数组，用于兼容公司环境中文文件名），与调库附件提交方式一致。支持 xls/xlsx，文件不超过 5MB，最多 20000 个非空数据行。导入明细和校验结果每批最多写入 1000 条。</li>
-                    <li>再次选择文件会覆盖当前未提交批次；上传后生成 <code>impId</code>（形如 <code>IMP202608071347400001</code>）。</li>
-                </ul>
-            </article>
-        </div>
-    </section>
+        <section id="overview" class="section">
+            <h2 class="section-title">1. 导入全流程与参数锁定</h2>
+            <p class="section-subtitle">上传即锁定「导入类型、调整方向、允许联动互斥」；原因/意见前端各限 <code>1000</code> 字；导入明细、调库校验结果和提交弹窗默认每页 <code>10</code> 条（可选 5~4000 条），跨页保留勾选与流程选择。</p>
 
-    <section class="panel" id="logic-2">
-        <h2>校验与提交</h2>
-        <p><strong>强担保豁免开关：</strong>统一使用 <code>common/constants/BusinessSwitches.java</code> 中的代码常量 <code>BusinessSwitches.STRONG_GUARANTEE_ENABLED</code>，当前为 <code>false</code>。改为 <code>true</code> 可恢复豁免，修改后需重新编译并重启服务生效。关闭时，非 ABS 担保人内评 1 档也执行重点观察名单限制；开启时恢复原有重点观察名单准入及池间 <code>in_restrict</code> 豁免。普通担保债评级矩阵不变，ABS、禁止池及其他限制池不享受该豁免。 证券导入继续把原业务失败作为可提交提示，关闭开关不改变该策略。</p>
-        <p class="sub">证券和主体导入均保留单笔调库校验返回的流程候选，并默认推荐目标池已配置的批量调入或调出流程。批量流程留空或选「不需要审批」时，沿用单笔校验结果。单笔未返回候选时，列表只显示已配置的批量流程。</p>
-        <span class="api">POST /api/v1/securityPoolExcelImport/queryItemPage · editRatingCompany · checkImport · queryTask · submitImport · cancelImport</span>
-        <div class="logic">
-            <article class="card">
-                <h3>导入明细与调库校验</h3>
-                <ul>
-                    <li>每次支持 20,000 个非空 Excel 数据行，校验按整批运行。校验结果支持按调整对象名称、调整对象代码、投资池名称查询，并可叠加可调整、不可调整和有调整提示筛选。「有调整提示」只展示仍可调整且有提示的项目。</li>
-                    <li>校验结果按当前批次和校验版本查询。版本按北京时间记录到毫秒，校验明细表可保存备注。</li>
-                    <li>导入明细、调库校验结果和提交弹窗默认每页 10 条，最多可选每页 4000 条，显示总条数，支持翻页、调整页大小和跳页。提交弹窗也支持按以上三个条件查询，查询仅筛选展示的已选项。两个查询区会自动去掉输入的首尾空格，提交项显示实际投资池名称及调入或调出方向，点击卡片右上角的「查看流程」可展开候选流程。页面跨页保留适用的勾选和流程选择，并按整批提交。</li>
-                    <li>明细分页 <code>queryItemPage</code>：可按证券代码或主体代码的前缀、校验结果（待校验 / 通过 / 失败）筛选。校验说明摘要最多 2000 字，完整原因在「调库校验结果」查看。上传、翻页和筛选后，序号、校验状态和校验说明与对应明细行对齐。</li>
-                    <li>仅 ABS 上传行初始化首个权益人，已确认或在途主体优先回显。仅 ABS 展示权益人和自选权益人。仅担保债展示担保人和担保人主体内评分。上传时为担保债行优先回显已保存且仍有效的担保人，否则默认选中首项。评分随选择更新。ABS 担保债的担保人选择独立保存，与权益人及自选权益人一起回显。分页与校验保留手动选择或清除，不重新覆盖为默认值。</li>
-                    <li>仅 ABS 展示「自选权益人」，按代码或名称搜索全市场有效主体，无需与当前证券关联。关联权益人和自选权益人分别保存，自选优先用于评级；清除自选后恢复关联主体内评。ABS 至少选一种；担保债有候选时须选择，无关联候选且单券规则不要求时可留空。自选权益人弹窗采用带标签的主体编码/名称查询区；点击行或单选框选择主体，选中行高亮，最新内评以标签展示；底部显示已选主体全称和编码。确认前仅暂存选择，取消保留原值。主体编码、主体全称和内评列按弹窗可用宽度自适应分配。</li>
-                    <li>各导入行独立保存担保人/权益人和 ABS 自选权益人。同一证券导入不同池时仅上传默认值相同，修改或清除某行不影响其他行，分页和刷新后保留各行选择。修改调用 <code>editRatingCompany</code>，以 <code>impId + itemId</code> 定位当前行，并清空本批旧行级校验、调库展开结果及流程选择，须重新校验；已提交批次不可修改。主体修改后须重新校验，禁止旧校验结果绕过重新校验提交。</li>
-                    <li>证券导入行和清空出库证券分别批量读取资料，再逐行执行规则。独立翻页集中读取当页证券和评级主体。校验首屏使用本次已回写的明细和候选，仅补查当前页尚未读取的数据。主体复用 <code>ForbiddenPoolAdjustService.checkCompanyAdjust</code>。ABS 的关联选择写入 <code>rightsHolderCode</code>，自选写入 <code>selfSelectedRightsHolderCode</code>；非 ABS 写入 <code>guarantorCode</code>。主体代码和标准名称由后端复核，提交读取本批已通过校验的持久化选择并再次校验候选资格；校验结果展示最终用于评级的主体全称和代码。ABS 最终采用的权益人（自选优先）无内评时，调入信用债分级库的校验提示“所选权益人无内评分”，与单券调整一致。</li>
-                    <li>勾选联动互斥时保留 linkage / mutex / related 展开项；不勾选仅手工项。</li>
-                    <li>点击「确认清空」时会再次提示所选池数量和出库影响，确认后才提交。取消或关闭提示会保留当前勾选。清空目标池按每个主体和债券的单笔出库规则校验，并执行联动调整。全部通过后统一走「无需审核审批流程」，立即生效并记录完整流程步骤。可在调库详情的「当前流程状态」查看。存在在途、锁定或未满足调出研究报告要求等失败时，显示具体原因，本次清空不生效。</li>
-                    <li>导入校验结果的手工主项显示「Excel导入」。独立清空的主项日志记录「清空目标池」。</li>
-                    <li>开启「允许联动与互斥调整」时，同一目标池的同券行复用已经展开的结果，明细显示并入哪一行。调库结果中每个市场各显示一行，沿用同券组主行的主体选择。</li>
-                    <li>每个同券市场代码单独显示一条校验记录。主档状态为 <code>D</code>（债券视为到期）或调出时不在目标池等可放行的业务失败显示在对应行的「调整提示」，该行仍为可调整。某证券导入行主券或任一同券关联项触发阻断条件时，整个调库组均不可提交，保留失败代码和具体原因，不影响其他独立校验通过行。提交按校验快照核对实际勾选的市场代码。</li>
-                    <li><strong>item_tag 生命周期：</strong>校验态清空主项 <code>itemTag=clear</code>（<code>ItemType.CLEAR</code>）；提交时因调库服务不识别 clear，清空项 <code>item_tag</code> <strong>改写为 manual</strong>，靠 <code>adjust_type=清空目标池</code> 区分渠道。</li>
-                </ul>
-            </article>
-            <article class="card">
-                <h3>提交、流程与权限</h3>
-                <ul>
-                    <li>证券、主体的「调库校验结果」在序号左侧显示复选框。每次校验默认全选可调整项，表头可全选或取消全选，每条可调整项都可以独立勾选。不可调整项禁选。</li>
-                    <li>同一份证券 Excel 中，证券代码和子池名称重复时，按原行序校验首行，后续重复行显示「不可调整」并禁选。证券代码忽略大小写。</li>
-                    <li>「提交」显示已勾选的调整条数，本次只提交勾选的行。手工项可选择审批流程。配套项跟随已选来源主项时，显示主项名称和代码。仅勾选配套项时，确认弹窗按来源行列出所选代码，并只读显示将沿用的默认流程。提交由已选配套项发起，成功后该批次标记为已提交。</li>
-                    <li>校验结果每批最多回写 1,000 条，随后保存批次摘要。提交成功后只更新实际提交项对应的 Excel 来源明细。</li>
-                    <li>证券每次提交从数据库集中读取评级主体候选。清空出库同样按本次批量查询确定默认主体，编辑单行时重新读取该行候选。各导入行仍采用本行已保存的主体选择。</li>
-                    <li>提交成功返回时，「调库校验结果」回显手工项和清空项本次实际选定的流程。</li>
-                    <li><strong>证券流程策略：</strong>完整执行原单笔校验，包含产品库快速资格及信用债简易资格；Excel 专用入口将原业务未通过项统一设为可提交，保留原因并继续生成流程候选。带有产品库材料豁免资格的主项在提交时复核主券和关联市场代码的有效来源。通过公共方法 <code>BatchAdjustFlowOptionHelper.appendConfiguredBatchFlow</code> 追加目标池配置的 <code>batchIn</code>/<code>batchOut</code> 并设为唯一推荐。未配置 ID/Key 时保留单笔推荐。同定义的快速与批量选项按类型分别保留。</li>
-                    <li><strong>流程中、调入时已在目标池均为校验不通过。</strong> 导入继续保留评级等可放行规则的原因，在“调整说明”显示“调整提示（共 N 项）”，可提交状态及原原因保存在导入快照中。全部可调整但存在调整提示时，弹窗显示“全部可调整，其中 N 条存在调整提示”。证券、主体或目标池无法识别、缺少导入权限等错误仍不可提交。</li>
-                    <li><strong>提交与落池一致：</strong>证券导入不会在提交或审批结束时再被原业务失败及报告必填要求阻断，实际仍按所选流程审批。重复调入先结束旧有效状态再写入，调出已不在库的证券按已完成处理；数据对象、来源明细、关联组完整性和数据库写入异常仍检查，异常整批回滚。</li>
-                    <li><strong>材料按资格豁免：</strong>满足快速资格时，本次信评报告及其他附件免提交，与选择快速、一般、特殊或批量流程无关；行级 materialExemptionType 随提交透传，同组配套项跟随主项。切换流程不改变豁免和提示，所选审批流程仍照常执行。不展示合同投资范围确认提示。</li>
-                    <li>证券按来源导入行 <code>sourceItemId</code> 分组，通过 <code>BatchSecurityAdjustSubmitService</code> 提交。直通项批量写入日志、步骤及池状态（仅 ABS 债与担保债保存证券快照且 <code>analysis</code> 置空，普通债不生成快照），ABS 按原顺序处理身份及同步提醒。非 ABS 同码不同池可独立选择；同一 ABS 跨行主体必须一致；本行主项及联动、互斥、关联项使用该行保存的选择和流程，其中 ABS 债与担保债分别保存本笔证券快照。主体导入和清空通过 <code>BatchCompanyAdjustSubmitService</code> 批量提交，实时读取主体、池和流程配置，批量写入调库日志、初始步骤及直通池状态。待审批项在审批通过后更新池状态。导入生效的当前在池记录受定时调库保护。人工调出或清空后保护结束，仍符合条件的成员可由任务补回。</li>
-                    <li>仅 <code>audit_status=20</code> 落地 <code>ip_pool_status</code>；目标池须 <code>excel_importable</code>；管理员 <code>userId=1</code> 放行。</li>
-                    <li>主体债入池规则提醒跳过 Excel 导入、同批关联和联动调入生效的在池记录，以及「Excel主体跟随」债券。同券其他来源的在池记录仍会复核。</li>
-                    <li>定时任务按在池记录的调库批次号匹配已生效的 Excel 调入流水，识别导入主项及同批配套项。CRMW 组合按各自生效的在池记录判断。各任务的处理口径见「定时任务管理」业务文档。</li>
-                    <li>导入批次号仅管理员可见；<code>impId</code> 仍用于后续校验 / 提交。</li>
-                </ul>
-            </article>
-        </div>
-    </section>
+            <div class="flow">
+                <article class="flow-step">
+                    <span class="step-index">1</span><h3>选参数并上传</h3>
+                    <p>解析首 Sheet（.xls/.xlsx ≤5MB、≤20000 行）写 <code>sys_imp_tmp</code> 与 <code>sys_imp_tmp_detl</code>（千行分片）。</p>
+                </article>
+                <article class="flow-step">
+                    <span class="step-index">2</span><h3>预览与选主体</h3>
+                    <p>证券导入可按行修改担保人 / ABS 权益人或自选权益人；改选即失效旧校验快照，须重校验。</p>
+                </article>
+                <article class="flow-step">
+                    <span class="step-index">3</span><h3>服务端快照校验</h3>
+                    <p>完整执行规则并做提示放行转换，写入版本化 <code>sys_imp_tmp_chk_detl</code>，支持跨页查询筛选。</p>
+                </article>
+                <article class="flow-step">
+                    <span class="step-index">4</span><h3>确认流程提交</h3>
+                    <p>置顶推荐目标池 <code>batchIn/batchOut</code>；免报告必填；按 200 条批量直通写库或回退单组提交。</p>
+                </article>
+                <article class="flow-step">
+                    <span class="step-index">5</span><h3>保护与定时联动</h3>
+                    <p><code>ExcelPoolExclusionService</code> 识别 Excel 入池保护与主体最新决定，约束后续定时任务。</p>
+                </article>
+            </div>
+        </section>
 
-    <section class="panel" id="tables">
-        <h2>涉及表、用途与触发场景</h2>
-        <p class="sub">临时表为全系统通用导入暂存，非本功能独占；调库落库与证券池 / 禁投池单笔同构。</p>
-        <div class="table-wrap">
-            <table>
-                <thead>
-                <tr>
-                    <th>表名</th>
-                    <th>用途</th>
-                    <th>读写</th>
-                    <th>触发场景</th>
-                </tr>
-                </thead>
-                <tbody>
-                <tr>
-                    <td><span class="name">sys_imp_tmp</span></td>
-                    <td>导入临时主表（批次）；biz_type 区分业务；fld001=方向 / fld002=原因 / fld003=意见；option_json 存导入选项</td>
-                    <td><span class="tag w">新增</span> <span class="tag u">更新</span> <span class="tag r">查询</span></td>
-                    <td>上传生成批次、校验回写摘要、取消</td>
-                </tr>
-                <tr>
-                    <td><span class="name">sys_imp_tmp_detl</span></td>
-                    <td>导入临时明细；本业务：fld001=代码，fld002=名称，fld003=父池，fld004=子池，fld009=解析池 ID，fld011/012=关联担保人或权益人代码/名称，fld013/014=ABS 自选权益人代码/名称；使用既有通用槽</td>
-                    <td><span class="tag w">新增</span> <span class="tag u">更新</span> <span class="tag r">查询</span></td>
-                    <td>上传解析行、明细分页、校验结果回写</td>
-                </tr>
-                <tr>
-                    <td><span class="name">ip_investment_pool</span></td>
-                    <td>按父池 / 子池名称解析目标池</td>
-                    <td><span class="tag r">查询</span></td>
-                    <td>上传解析、校验、提交</td>
-                </tr>
-                <tr>
-                    <td><span class="name">ip_pool_permission</span></td>
-                    <td>excel_importable 导入权限</td>
-                    <td><span class="tag r">查询</span></td>
-                    <td>上传与提交前权限校验</td>
-                </tr>
-                <tr>
-                    <td><span class="name">rrs_securityinfo</span></td>
-                    <td>证券主数据（证券导入）</td>
-                    <td><span class="tag r">查询</span></td>
-                    <td>解析代码、逐行校验</td>
-                </tr>
-                <tr>
-                    <td><span class="name">ais_inv_ods.wind_compintroduction</span></td>
-                    <td>Wind 主体主数据（主体导入）</td>
-                    <td><span class="tag r">查询</span></td>
-                    <td>主体代码解析与校验</td>
-                </tr>
-                <tr>
-                    <td><span class="name">ip_pool_status</span></td>
-                    <td>当前在池状态；清空差集与最终落池</td>
-                    <td><span class="tag r">查询</span> <span class="tag w">新增</span> <span class="tag u">逻辑删除</span></td>
-                    <td>校验、清空出库、直通或审批通过</td>
-                </tr>
-                <tr>
-                    <td><span class="name">ip_adjust_log</span></td>
-                    <td>调库申请；手工项 adjust_type 为 Excel导入 / 清空目标池</td>
-                    <td><span class="tag w">新增</span> <span class="tag u">更新</span></td>
-                    <td>提交导入与清空出库</td>
-                </tr>
-                <tr>
-                    <td><span class="name">ip_adjust_step</span></td>
-                    <td>审批运行步骤</td>
-                    <td><span class="tag w">新增</span> <span class="tag u">更新</span></td>
-                    <td>非直通流程及后续审批</td>
-                </tr>
-                <tr>
-                    <td><span class="name">wf_flow_definition / wf_flow_version</span></td>
-                    <td>选定流程及活跃版本</td>
-                    <td><span class="tag r">查询</span></td>
-                    <td>提交流程快照</td>
-                </tr>
-                <tr>
-                    <td><span class="name">sys_attachment</span></td>
-                    <td>模板文件与提交附件</td>
-                    <td><span class="tag r">查询</span> <span class="tag w">新增</span></td>
-                    <td>下载模板、提交材料</td>
-                </tr>
-                </tbody>
-            </table>
-        </div>
-    </section>
+        <section id="templates" class="section">
+            <h2 class="section-title">2. 证券模板 vs 主体模板精确对比（含池匹配与各类债券表现）</h2>
+            <p class="section-subtitle">两套模板在「无上级根叶子池填法」与「是否允许 CRMW 池」上规则相反，上传前务必核对。</p>
 
-    <section class="panel" id="notes">
-        <h2>关键规则与当前实现说明</h2>
-        <ul class="notes">
-            <li>父池和子池名称必须能解析到启用的叶子池。主体导入按解析到的非 CRMW 池校验、提交，并检查 Excel 导入权限。</li>
-            <li>调整类型：Excel 手工主项 <code>Excel导入</code>，清空项 <code>清空目标池</code>；联动/互斥/关联与单笔一致。字典 <code>DICT_ADJUST_TYPE</code> 已登记。</li>
-            <li>同一目标池有调入主项随本次提交时，才提交该池的清空项及配套项。清空先提交，导入随后提交，各项按所选流程生效。清空校验用 <code>item_tag=clear</code>，提交改写为 <code>manual</code> 并以调整类型区分。</li>
-            <li>证券和主体分别使用 <code>checkExcelAdjust</code> 和 <code>checkCompanyExcelAdjust</code> 执行单笔业务规则并生成提示；证券 Excel 模板仅四列，仅 ABS 默认首个权益人并可改用全市场自选权益人。改选择后须重新校验。联动、互斥与关联项展示来源主券选择；清空目标池时，只有无已确认或占用主体的 ABS 取首个关联权益人。证券和主体导入的流程候选均保留单笔匹配，并追加及推荐已配置的批量流程。证券池批量调整和存量证券批量调整见
-                <a href="batch-security-pool-adjust-tables.html">证券池批量调整</a>（共用追加方法）。</li>
-            <li>仅 <code>audit_status=20</code> 落地 <code>ip_pool_status</code>；驳回 / 撤回只改日志与步骤。</li>
-            <li>主体 Excel 调入、调出及同批联动生效后，旗下普通债由定时任务按主体决定补入或撤销跟随记录。补入仍排除退市债券，可跳过评级等常规条件，池关系和在途校验继续生效。ABS 由独立任务处理，债券独立取得的入池依据继续有效。</li>
-            <li>主体 Excel 联动调入黑名单质押库通过校验时，「调整说明」默认显示「联动调整调入」。有实际校验提示时按列表显示。</li>
-            <li>主体存在在途流程时，「调整说明」显示「主体存在进行中的调库流程」，有当前节点时一并显示。主项校验失败影响联动项时，联动项显示「“投资池名称”校验未通过」。</li>
-            <li>主体 Excel 调出勾选允许联动时，按配置展开调出联动池。已在黑名单质押库的主体生成该池的联动调出项，跳过该池的出库三条件，保留在途校验。</li>
-            <li>导入批次号仅管理员可见；目标池须具备 <code>excel_importable</code>，管理员放行。</li>
-            <li>校验分层（check 全量 / submit 不重跑 / recheck 子集）与单券一致，见
-                <a href="security-pool-adjust-flow-tables.html">证券池调库</a>。</li>
-        </ul>
-        <div class="note">本页依据当前 Controller、Service、Mapper
-            XML、需求文档和前端调用链整理；后续代码规则变化时应同步维护。
-        </div>
-    </section>
-    <p><a class="back" href="module-tables-index.html">← 返回模块文档目录</a></p>
-<section><h2>ABS 主体一致性</h2><p>ABS 在所有有效在库和在途申请中只允许一个主体代码；人工申请审核通过或直通成功入库后永久固定主体代码，全部出清也不更换；主体联动自动入池只生成 audit_status=00 的待确认调库日志，暂不写入 ip_pool_status 和主档五字段，也不形成永久绑定；研究员确认主体后才转为 audit_status=20 并正式入池，成功确认后才固定身份。审核通过才保存主档五字段。任意池主体联动和退出提醒共用同一规则，见<a href="security-pool-adjust-flow-tables.html#abs-identity">ABS 跨池唯一主体与主体联动</a>。</p></section>
-</main>
-<footer>znty-rrs-ui/docs · 静态业务数据文档</footer>
-<section class="section">
-    <h2>已查询数据复用</h2>
-    <p>候选查询同时返回主体代码、名称、内评、认可机构最新外评及机构，最新外评按评级日期 <code>ann_dt</code> 选取。选择后随校验、提交传递，后端直接取值；单券已加载的证券信息用于校验、提交和快照，财报保存后返回本次记录，不再逐期回查。在库、在途及同一 ABS 主体一致性仍按业务时点检查。</p>
-</section>
-<section class="section">
-    <h2>CRMW 进入普通池的方式</h2>
-    <p>CRMW 凭证可在证券池调整、批量调整和证券池 Excel 导入中按单券办理。存量证券批量调整也支持凭证，目标限定在债券产品库。前三个入口开放 CRMW 池作为目标池，沿用原调库校验。单券审批通过后写入 <code>ip_pool_status</code>。凭证与标的组合继续走专用 CRMW 调库，状态写入 <code>ip_pool_status_crmw</code>。 清空目标池包含普通状态表中的在池单券，按单券出库规则执行。</p>
-</section>
+            <div class="table-wrap">
+                <table class="wide-table" aria-label="证券模板与主体模板对比">
+                    <thead>
+                        <tr>
+                            <th style="width: 18%;">对比维度</th>
+                            <th style="width: 41%;">证券模板（<code>security_pool_import</code> · 4 列）</th>
+                            <th style="width: 41%;">主体模板（<code>company_pool_import</code> · 5 列）</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <td><strong>Excel 列结构</strong></td>
+                            <td><code>父池名称</code>（fld003）、<code>子池名称</code>（fld004）、<code>证券名称</code>（fld002）、<code>证券代码</code>（fld001）。担保人/ABS 权益人不在表格填，上传后在明细按行选择。</td>
+                            <td><code>父池名称</code>（fld003）、<code>子池名称</code>（fld004）、<code>统一社会信用代码</code>（fld005）、<code>主体全称</code>（fld002）、<code>主体代码</code>（fld001）。</td>
+                        </tr>
+                        <tr>
+                            <td><strong>无上级根叶子池填法</strong></td>
+                            <td><code>父池名称</code> 与 <code>子池名称</code> <strong>均必填</strong>；目标池无上级时须填<strong>父子同名</strong>（例如两者都填「债券禁止库」）。</td>
+                            <td><code>子池名称</code> 必填、<code>父池名称</code> 可留空；目标池无上级时须将<strong>父池名称留空，仅子池名称填目标池</strong>。</td>
+                        </tr>
+                        <tr>
+                            <td><strong>目标池范围与权限</strong></td>
+                            <td>启用、未删且无启用子池的末级池，须具 <code>excel_importable</code> 权限（管理员 <code>1</code> 放行）；<strong>允许 <code>pool_type='crmw'</code> 池</strong>。</td>
+                            <td>同左，但 SQL <strong>强制排除 <code>pool_type='crmw'</code></strong> 池。</td>
+                        </tr>
+                        <tr>
+                            <td><strong>对象识别与文件内判重</strong></td>
+                            <td>按证券代码关联 <code>rrs_securityinfo</code>；文件内按 <code>code.toUpperCase() + "|" + childName</code> 判重。</td>
+                            <td>查 <code>ais_inv_ods.wind_compintroduction</code> 按优先级匹配：<strong>① 统一社会信用代码 → ② 主体代码 → ③ 主体全称/简称</strong>（高优先一对多歧义直接报错不降级）；文件内按 <code>resolvedCode + "|" + childName</code> 判重。</td>
+                        </tr>
+                        <tr>
+                            <td><strong>各类债券 / 特殊对象表现</strong></td>
+                            <td>
+                                <ul>
+                                    <li><strong>ABS 债</strong>：上传默认选首项或回显已确认/在途权益人，支持自选权益人；<strong>跨池/同批 ABS 主体冲突始终硬阻断</strong>（不可提示放行）；不提供快速流程。</li>
+                                    <li><strong>担保债 / ABS 担保债</strong>：自动初始化有效担保人（ABS 担保债独立存 <code>fld020</code>），有候选时必选。</li>
+                                    <li><strong>CRMW 单券 / 转债 / 利率 / 临时代码</strong>：均支持导入（CRMW 凭证可入普通池/CRMW 池落 <code>ip_pool_status</code>）；信用债矩阵、到期等失败转为「调整提示」可放行提交。</li>
+                                    <li><strong>同 ISIN 跨市场</strong>：开启联动互斥时自动展开，后续同池同券行复用结果并注「已并入第 X 行同券组」。</li>
+                                </ul>
+                            </td>
+                            <td>
+                                <ul>
+                                    <li>走 <code>BatchCompanyAdjustCheckService</code> + <code>ForbiddenPoolAdjustService.checkCompanyExcelAdjust</code>；</li>
+                                    <li>调入/调出生效后写入主体级 <code>ip_pool_status</code>（批次前缀 <code>COMP</code>），后续由定时补债/主体出池任务读取 <code>ExcelPoolExclusionService.CompanyDecisions</code> 联动旗下债券。</li>
+                                </ul>
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </section>
+
+        <section id="blocking-vs-tip" class="section">
+            <h2 class="section-title">3. 硬阻断项 vs 提示放行项精确清单（源码实况）</h2>
+            <p class="section-subtitle">Excel 导入仍完整执行原单笔全部风控规则，但在出口 <code>SecurityPoolCheckRules.allowExcelImportResults</code> 仅保留真正不可提交的硬阻断，其余失败转「调整提示」允许勾选提交。</p>
+
+            <div class="table-wrap">
+                <table aria-label="Excel导入硬阻断与提示放行对照">
+                    <thead>
+                        <tr>
+                            <th style="width: 14%;">分类</th>
+                            <th style="width: 64%;">精确规则清单</th>
+                            <th style="width: 22%;">源码位置</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <td><span class="badge b-block">硬阻断</span><br><code>canAdjust=false</code><br>不可勾选提交</td>
+                            <td>
+                                <ul>
+                                    <li><strong>前置解析/权限错</strong>：必填缺失、文件内重复行、未匹配到启用末级池、无 <code>excel_importable</code> 权限、主体未匹配或一对多歧义、担保人/ABS 权益人必选缺失或失效。</li>
+                                    <li><strong>主档或目标池无效</strong>：证券主档缺失或目标池不在有效池表中。</li>
+                                    <li><strong>在途流程冲突</strong>：失败原因以「证券存在进行中的调库流程」或「主体存在进行中的调库流程」开头（提交前再按顶级池组复核）。</li>
+                                    <li><strong>调入已在目标池</strong>：失败原因等于「证券已在目标投资池中」（提交前另拦截本批同对象同池重复调入）。</li>
+                                    <li><strong>ABS 主体身份冲突</strong>：<code>AbsIdentityService.applyIdentityCheckFailures</code> 在 <code>allowExcelImportResults</code> <strong>之后</strong>执行，跨池/在途/同批不同主体均强制硬阻断。</li>
+                                    <li><strong>整组传导</strong>：同券关联码任一有效项命中上述硬阻断，整组不可提交；主项失败时配套联动/互斥/关联项一并阻断。</li>
+                                </ul>
+                            </td>
+                            <td><code>allowExcelImportResults</code><br><code>hasExcelBlockingFailure</code><br><code>validateImportConflicts</code></td>
+                        </tr>
+                        <tr>
+                            <td><span class="badge b-warn">提示放行</span><br><code>canAdjust=true</code><br>保留 <code>failReasons</code> 作调整提示，可提交</td>
+                            <td>除上述 6 类硬阻断外的<strong>全部业务规则失败</strong>：池锁定、投资品种/市场限制、容量上限、来源池缺失、调入/调出限制池、全局禁止池/重点观察名单、非开放日、债券到期（<code>status='D'</code>）、信用债内评矩阵与特殊债档位、调出未在目标池、调出冻结期、报告必填等。</td>
+                            <td><code>SecurityPoolCheckRules</code><br><code>.allowExcelImportResults</code></td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </section>
+
+        <section id="flow-protect" class="section">
+            <h2 class="section-title">4. 流程推荐、提交落地与 Excel 保护 / 主体跟随机制</h2>
+            <p class="section-subtitle">Excel 导入是债券三大人工批量入口中<strong>唯一追加并默认推荐批量流程</strong>的入口。</p>
+
+            <div class="table-wrap">
+                <table aria-label="流程推荐与Excel保护机制">
+                    <thead>
+                        <tr>
+                            <th style="width: 22%;">机制</th>
+                            <th style="width: 58%;">真实实现逻辑</th>
+                            <th style="width: 20%;">源码位置</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr><td><strong>流程候选与置顶推荐</strong></td><td>保留单笔校验返回的全部流程候选（含材料豁免信息），对可调整手工项从目标池读取 <code>batch_in_flow_* / batch_out_flow_*</code> <strong>置顶追加并设为唯一默认推荐</strong>（目标池未配批量流程时保留原单笔推荐）。仅勾选配套项未勾选主项时，首个配套项沿用主项默认流程提交。</td><td><code>BatchAdjustFlowOptionHelper</code><br><code>.appendConfiguredBatchFlow</code></td></tr>
+                        <tr><td><strong>报告必填豁免与来源核对</strong></td><td><code>adjustType = "Excel导入"</code> <strong>免除报告必填校验</strong>；若手工项带 <code>productSource</code> 快速豁免，提交时仍复核产品库来源；若自愿附带报告引用，仍校报告库来源有效（不强卡内部库）。</td><td><code>SecurityPoolAdjustService</code><br><code>.isExcelAdjustType</code></td></tr>
+                        <tr><td><strong>批量直通与快照写入</strong></td><td>证券分支按 <code>sourceItemId</code> 分组交 <code>BatchSecurityAdjustSubmitService</code>（<code>BATCH_SIZE=200</code> 批量直通写日志/步骤/快照/池状态；非直通或带材料/产品豁免回退单组提交；<strong>仅 ABS/担保债写快照且 <code>analysis=NULL</code></strong>）；主体分支交 <code>BatchCompanyAdjustSubmitService</code>（<code>BATCH_SIZE=200</code> 批量直通写主体级日志/步骤/池状态，先软删出库再新增入库；<strong>直通提交时不同步旗下债券、不实时重判 17 池</strong>，交由后续定时任务结合 Excel 主体决定处理）。</td><td><code>BatchSecurityAdjustSubmitService</code><br><code>BatchCompanyAdjustSubmitService</code></td></tr>
+                        <tr><td><strong>服务端校验快照分页</strong></td><td>校验结果按 17 位毫秒版本号写入 <code>sys_imp_tmp_chk_detl</code>，<code>sys_imp_tmp.result_json</code> 仅存 <code>SnapshotSummary</code>；支持跨页全选例外模式与跨页流程改选，提交时以服务端快照还原核对。</td><td><code>ExcelImportCheckSnapshotService</code></td></tr>
+                        <tr><td><strong>Excel 在池保护与主体跟随排除</strong></td><td>
+                            <ul>
+                                <li><strong>在池保护</strong>：<code>loadProtectedStatusIds</code> / <code>loadProtectedCrmwStatusIds</code> 识别生效 <code>Excel导入</code> 调入（含同批配套及 <code>【Excel主体跟随】</code>）的在池记录，防止被定时任务误出池。</li>
+                                <li><strong>主体决定覆盖</strong>：<code>CompanyDecisions</code> 按主体+池取最近生效主体 Excel 决定——最新为<strong>调出</strong>时拦截定时补债回补且不再作为留池依据；最新为<strong>调入</strong>时标记主体跟随并允许跳过普通摘牌日门槛。</li>
+                            </ul>
+                        </td><td><code>ExcelPoolExclusionService</code></td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </section>
+
+        <section id="clear-pool" class="section">
+            <h2 class="section-title">5. 独立「清空目标池」规则（无差集 · 严格出库校验）</h2>
+            <p class="section-subtitle">点击导入参数区的「清空目标池」按钮触发，完全独立于当前 Excel 批次，直接将所选叶子池内全部有效主体和债券出库。</p>
+
+            <div class="table-wrap">
+                <table aria-label="清空目标池规则">
+                    <thead>
+                        <tr>
+                            <th style="width: 22%;">规则维度</th>
+                            <th style="width: 58%;">当前源码真实逻辑</th>
+                            <th style="width: 20%;">源码位置</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr><td><strong>可选池范围与弹窗交互</strong></td><td><code>status='enabled'</code>、无启用子池、<code>variety_codes</code> 含 <code>"bond"</code> 或 <code>"company"</code>、且具 <code>excel_importable</code> 权限（管理员 <code>1</code> 放行）的叶子池；弹窗支持投资池树筛选、前端分页（默认 10 条/页，可选 10/20/30/50）与跨页多选多个池一次性提交清空。</td><td><code>queryClearablePools</code></td></tr>
+                        <tr><td><strong>清空成员范围</strong></td><td><code>ip_pool_status</code>（<code>audit_status='20', is_deleted=0</code>）中 <code>security_type='company'</code> 或 <code>category_type='bond'</code> 的记录；<strong>包含</strong>普通池表中的 CRMW 凭证单券（不含 <code>ip_pool_status_crmw</code> 组合表）。清空软删后原 Excel 保护同步解除。</td><td><code>queryPoolMemberList</code></td></tr>
+                        <tr><td><strong>校验口径（严格拦截）</strong></td><td><span class="badge b-block">不做提示放行</span> 证券走 <code>checkClearItem</code>（<code>excelWarningsOnly=false</code>），主体走 <code>checkCompanyAdjust</code>，并逐项校验目标池 <code>out_report_restriction</code> 及近 6 个月信评报告豁免；<strong>任一成员不通过（在途、锁池、冻结期、缺报告等）即抛异常整批回滚</strong>（展示前 10 条错误）。</td><td><code>clearPools</code><br><code>checkClearReportRequirements</code></td></tr>
+                        <tr><td><strong>流程与提交落地</strong></td><td>固定使用 <code>CLEAR_POOL_FLOW_KEY = "bond:no-approval"</code>（强校验已发布且直通），<code>adjustType = "清空目标池"</code>、原因「清空目标池」，按主体与证券分别批量直通落池（清空证券 <code>clear=true</code> 不新建普通快照）。</td><td><code>SecurityPoolExcelImportService</code><br><code>.clearPools</code></td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </section>
+
+        <section id="tables" class="section">
+            <h2 class="section-title">6. 接口与数据库表清单（开发定位附录）</h2>
+            <p class="section-subtitle">前缀 <code>/api/v1/securityPoolExcelImport</code>（共 10 个接口，另调模板下载 <code>/api/v1/commonFile/downloadTemplate</code>）。</p>
+
+            <h3 class="sub-heading">6.1 Controller 接口清单（共 10 个）</h3>
+            <div class="table-wrap">
+                <table aria-label="证券池Excel导入接口">
+                    <thead>
+                        <tr>
+                            <th style="width: 44%;">接口路径（均为 POST）</th>
+                            <th style="width: 28%;">后端方法</th>
+                            <th style="width: 28%;">用途</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr><td><code>/api/v1/securityPoolExcelImport/uploadExcel</code></td><td><code>SecurityPoolExcelImportService.uploadExcel</code></td><td>上传解析首 Sheet 并写临时批次/明细表</td></tr>
+                        <tr><td><code>/api/v1/securityPoolExcelImport/queryTask</code></td><td><code>SecurityPoolExcelImportService.queryTask</code></td><td>查询当前批次摘要与统计计数</td></tr>
+                        <tr><td><code>/api/v1/securityPoolExcelImport/queryItemPage</code></td><td><code>SecurityPoolExcelImportService.queryItemPage</code></td><td>分页查询导入明细及担保人/ABS 权益人选项</td></tr>
+                        <tr><td><code>/api/v1/securityPoolExcelImport/editRatingCompany</code></td><td><code>SecurityPoolExcelImportService.editRatingCompany</code></td><td>修改单行担保人/权益人并清空旧校验快照</td></tr>
+                        <tr><td><code>/api/v1/securityPoolExcelImport/checkImport</code></td><td><code>SecurityPoolExcelImportService.checkImport</code></td><td>整批基础+规则校验并写服务端分页快照</td></tr>
+                        <tr><td><code>/api/v1/securityPoolExcelImport/queryCheckPage</code></td><td><code>SecurityPoolExcelImportService.queryCheckPage</code></td><td>分页/筛选查询校验结果或提交确认清单</td></tr>
+                        <tr><td><code>/api/v1/securityPoolExcelImport/submitImport</code></td><td><code>SecurityPoolExcelImportService.submitImport</code></td><td>按勾选集合与改选流程批量提交落库</td></tr>
+                        <tr><td><code>/api/v1/securityPoolExcelImport/queryClearPoolList</code></td><td><code>SecurityPoolExcelImportService.queryClearPoolList</code></td><td>查询可清空的叶子池及成员统计</td></tr>
+                        <tr><td><code>/api/v1/securityPoolExcelImport/clearPools</code></td><td><code>SecurityPoolExcelImportService.clearPools</code></td><td>独立清空目标池（严格校验 + 固定直通）</td></tr>
+                        <tr><td><code>/api/v1/securityPoolExcelImport/cancelImport</code></td><td><code>SecurityPoolExcelImportService.cancelImport</code></td><td>取消/清空未提交临时批次</td></tr>
+                    </tbody>
+                </table>
+            </div>
+
+            <details class="fold-box" open>
+                <summary>6.2 涉及数据库表清单（临时快照表 + 核心业务读写表）</summary>
+                <div class="fold-body">
+                    <div class="table-wrap">
+                        <table aria-label="证券池Excel导入涉及表">
+                            <thead>
+                                <tr>
+                                    <th style="width: 6%;">序</th>
+                                    <th style="width: 30%;">表名</th>
+                                    <th style="width: 14%;">读写</th>
+                                    <th style="width: 50%;">用途</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <tr><td>1</td><td><code>sys_imp_tmp</code> / <code>sys_imp_tmp_detl</code> <span class="badge b-block">核心</span></td><td>读 / 增 / 改 / 软删</td><td>导入批次主表（含 <code>SnapshotSummary</code>）与千行分片导入明细。</td></tr>
+                                <tr><td>2</td><td><code>sys_imp_tmp_chk_detl</code> <span class="badge b-block">核心</span></td><td>批量增 / 查 / 改 / 物理删旧版</td><td>版本化服务端校验结果快照，支撑最高 4000 条/页翻页与提交还原。</td></tr>
+                                <tr><td>3</td><td><code>ip_adjust_log</code> / <code>ip_adjust_step</code> / <code>ip_pool_status</code> <span class="badge b-block">核心</span></td><td>读 / 批量增 / 改 / 逻辑删</td><td>调库申请、步骤与池状态落地（含清空出库）。</td></tr>
+                                <tr><td>4</td><td><code>ip_adjust_security_snapshot</code></td><td>读 / 条件增</td><td>证券导入仅 ABS/担保债批量写入快照（<code>analysis=NULL</code>）。</td></tr>
+                                <tr><td>5</td><td><code>ip_investment_pool</code> / <code>ip_pool_permission</code> / <code>ip_pool_relation</code> / <code>ip_pool_open_day</code></td><td>只读</td><td>叶子池匹配、<code>excel_importable</code> 权限、关系与开放日。</td></tr>
+                                <tr><td>6</td><td><code>rrs_securityinfo</code> / <code>rrs_temp_security_code</code> / <code>dict_*</code> / <code>credit_bond_*</code> / <code>sys_attachment</code></td><td>只读</td><td>主档、临时市场、矩阵规则与自愿所选报告有效性核对。</td></tr>
+                                <tr><td>7</td><td><code>ip_pool_status_crmw</code> / <code>ip_adjust_security_snapshot_crmw</code> / <code>wf_*</code> / <code>ais_inv_*</code></td><td>只读</td><td>ABS 身份、流程模板、主体三序匹配（<code>wind_compintroduction</code>）与跨市场映射。</td></tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </details>
+        </section>
+    </main>
+
+    <footer>证券池Excel导入 · 模板、提示放行与清空规则速查（依据当前后端源码整理）</footer>
 </body>
 </html>
