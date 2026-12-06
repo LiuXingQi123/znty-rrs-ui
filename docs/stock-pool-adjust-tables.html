@@ -359,7 +359,7 @@
     <div class="wrap"><p class="kicker">ZNTY RRS · MODULE DATA MAP</p>
         <h1>股票池调整</h1>
         <p class="desc">从股票查询、实时基础信息、当前所在池到可调整池、调库校验及报告材料提交，说明单笔股票申请如何进入一般或快速流程。</p>
-        <div class="stats"><span class="stat">16 项表/表组</span><span class="stat">13 个主要接口</span><span class="stat">依据当前代码实现</span></div>
+        <div class="stats"><span class="stat">17 项表/表组</span><span class="stat">13 个主要接口</span><span class="stat">依据当前代码实现</span></div>
     </div>
 </header>
 <main class="wrap">
@@ -394,7 +394,7 @@
     <li>评级按 <code>rating_date DESC, id DESC</code> 取最近两次未删除记录；<code>buy / overweight / neutral / underweight / sell</code> 分别展示买入 / 增持 / 中性 / 减持 / 卖出，无评级留白。</li>
     <li>详情展示 15 项基础信息：股票简称、股票代码、所属行业、市场、昨收、最高、最低、平均、换手率、交易总量(手)、交易市值(万)、总股本(百万)、总市值(百万)、流通A股(百万)、A股市值(百万)。</li>
     <li>昨收、最高、最低使用浅蓝底、左侧品牌色标线和加粗大数字突出展示，展示块宽度随数值长度自适应并靠左显示；申请、审核与详情页保持一致，空值留白，零值正常显示。</li>
-    <li>基础信息实时读取 <code>rrs_stockinfo</code>；空值留白，零值正常显示。换手率原值 1.25 展示 1.25%，不再乘 100；交易市值为当日成交金额，币种跟随市场；港股交易量按来源的“手”展示。</li>
+    <li>新发起页面传 <code>newAdjustment=true</code> 实时读取 <code>rrs_stockinfo</code>；单笔调库提交时同步写入 <code>ip_adjust_stock_snapshot</code> 冻结快照，历史详情与审核页传 <code>adjustLogId / adjustBatchNo</code> 优先读快照（批量/Excel/存量无快照时回退实时主档）。空值留白，零值正常显示。换手率原值 1.25 展示 1.25%，不再乘 100；交易市值为当日成交金额，币种跟随市场；港股交易量按来源的“手”展示。</li>
     <li>市场 <code>SSE / SZSE / HKEX</code> 和评级由前端字典转换，枚举使用标签；后端返回 code，不写中文映射。</li>
 </ul>
 </article>
@@ -464,9 +464,9 @@
 </article>
 <article class="card"><h3>联动、互斥与来源规则</h3>
 <ul>
-    <li><code>checkAdjust</code> 传股票、用户及 <code>items</code> 中的目标池、方向、项标识和调整组；服务端展开联动调入、互斥调出等关系项。</li>
+    <li><code>checkAdjust</code> 传股票、用户及 <code>items</code> 中的目标池、方向、项标识和调整组；服务端展开联动调入、调入互斥调出等关系项（<code>out_mutex</code> 仅阻断调出不反向展开调入）。</li>
     <li>同一组来源池按 OR 判断，允许该组计划调入作为来源；主项失败阻断所属关系组，失败关系保留具体原因供页面展示。</li>
-    <li>同股票同池去重并拦截相反方向；硬性限制与在途防重不能通过删除客户端关系项绕过。</li>
+    <li>同股票同池去重并拦截相反方向，在途冲突按顶级投资池组拦截；硬性限制与在途防重不能通过删除客户端关系项绕过。</li>
 </ul>
 </article>
 <article class="card"><h3>候选流程、报告与分层复核</h3>
@@ -515,6 +515,7 @@
     <tr><td><span class="name">ip_pool_open_day</span></td><td>投资池开放日区间。</td><td><span class="tag r">查询</span></td><td>启用开放日限制时，校验当前日期是否允许调整。</td></tr>
     <tr><td><span class="name">ip_pool_status_stock</span></td><td>股票当前生效成员；只认 audit_status=20 且未删除。</td><td><span class="tag r">查询</span> <span class="tag w">新增</span> <span class="tag d">逻辑删除</span></td><td>当前所在池、有效数量、来源/冻结期；审批通过后入池或出池。</td></tr>
     <tr><td><span class="name">ip_adjust_log_stock</span></td><td>STOCK 批次、每池调整明细、原因建议及提交时名称/行业/评级。</td><td><span class="tag r">查询</span> <span class="tag w">新增</span> <span class="tag u">更新</span></td><td>提交申请、在途防重、同批审批状态更新及历史追溯。</td></tr>
+    <tr><td><span class="name">ip_adjust_stock_snapshot</span></td><td>单笔股票调库提交瞬间的股票主档行情与评级冻结快照。</td><td><span class="tag r">查询</span> <span class="tag w">新增</span></td><td>单笔提交时写入；审核与详情页传 adjustLogId / adjustBatchNo 时优先读取，批量/Excel 导入不新增快照。</td></tr>
     <tr><td><span class="name">ip_adjust_step_stock</span></td><td>股票审批运行步骤与处理意见。</td><td><span class="tag r">查询</span> <span class="tag w">新增</span> <span class="tag u">更新</span></td><td>开始/提交、人工待办、会签抢占、驳回修改和结束节点。</td></tr>
     <tr><td><span class="name">wf_flow_definition / wf_flow_version</span></td><td>流程定义、启用状态及发布版本。</td><td><span class="tag r">查询</span></td><td>校验可选流程、提交选定一般或快速流程。</td></tr>
     <tr><td><span class="name">wf_flow_node / wf_flow_edge</span></td><td>发布版本节点、动作路由及结束分支。</td><td><span class="tag r">查询</span></td><td>初始化步骤、审批沿当前步骤所属版本流转。</td></tr>
@@ -530,8 +531,8 @@
 <div class="logic">
 <article class="card"><h3>调整日志与步骤</h3>
 <ul>
-    <li>一组股票申请共享 <code>adjust_batch_no</code>，每池一条 <code>ip_adjust_log_stock</code>；<code>ip_adjust_step_stock</code> 保存待办和操作记录。</li>
-    <li>名称、行业、最近两次评级保存提交时留痕，基础行情不做整份快照。</li>
+    <li>一组股票申请共享 <code>adjust_batch_no</code>，每池一条 <code>ip_adjust_log_stock</code>；单笔发起同时写入 <code>ip_adjust_stock_snapshot</code> 保存提交瞬间主档行情与评级冻结快照，<code>ip_adjust_step_stock</code> 保存待办和操作记录。</li>
+    <li>批量调库与 Excel 导入不写入快照；历史详情与审核页优先读取快照，无快照时回退主档，新发起页面始终读取实时主档。</li>
 </ul>
 </article>
 <article class="card"><h3>当前池与版本配置</h3>
@@ -564,7 +565,7 @@
 <ul class="notes">
     <li>股票、债券、基金流程结构相近，但股票日志/步骤/当前池表与业务域独立，禁止用其他域日志 ID 查询或绑定附件。</li>
     <li>来源池 OR、整组关系与报告要求在校验、提交、终审保持同一口径；同组计划来源允许，其他批次在途来源不允许。</li>
-    <li>股票主档和评级用于实时展示，日志只留名称、行业、两次评级；历史不能由最新资料覆盖。</li>
+    <li>股票主档与评级用于新发起页面实时展示；单笔提交除日志留存名称、行业与两次评级外，还在 <code>ip_adjust_stock_snapshot</code> 保存提交时行情与评级快照，避免历史审核与详情被最新行情覆盖。</li>
     <li>申请页负责查询、校验和提交；审核及详情的 PDF、附件修改、会签和返回行为见对应审核与详情文档。</li>
 </ul>
 <div class="note">本页依据 <code>StockPoolAdjustController / StockPoolAdjustService / StockPoolAdjustMapper.xml</code>、股票页面与需求 [41]、对应需求文档和前端调用链整理；后续代码规则变化时应同步维护。</div>

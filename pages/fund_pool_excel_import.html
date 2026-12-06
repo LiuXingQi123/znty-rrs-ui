@@ -31,8 +31,9 @@
                         <div class="field field-inline field-col"><span class="field-label">导入类型</span><el-tag size="small" type="info">基金</el-tag></div>
                         <div class="field field-inline field-col">
                             <span class="field-label"><span class="req">*</span>调整方向</span>
-                            <el-radio-group v-model="form.direction" size="small" class="dir-group" :disabled="parametersLocked">
-                                <el-radio-button label="in">调入</el-radio-button><el-radio-button label="out">调出</el-radio-button>
+                            <el-radio-group v-model="form.direction" :disabled="parametersLocked">
+                                <el-radio label="in">调入</el-radio>
+                                <el-radio label="out">调出</el-radio>
                             </el-radio-group>
                         </div>
                     </div>
@@ -45,8 +46,8 @@
                         </div>
                     </div>
                     <div class="field field-row field-last">
-                        <div class="field field-inline field-reason field-col"><span class="field-label">调整原因</span><el-input type="textarea" v-model="form.adjustReason" :rows="3" maxlength="1000" show-word-limit placeholder="选填，本批调整原因" resize="none" :disabled="busy || isSubmitted"></el-input></div>
-                        <div class="field field-inline field-reason field-col"><span class="field-label">调整意见</span><el-input type="textarea" v-model="form.adjustAdvice" :rows="3" maxlength="1000" show-word-limit placeholder="选填，本批调整意见" resize="none" :disabled="busy || isSubmitted"></el-input></div>
+                        <div class="field field-inline field-reason field-col"><span class="field-label">调整原因</span><el-input type="textarea" v-model="form.adjustReason" :rows="6" maxlength="1000" show-word-limit placeholder="选填，本批调整原因" resize="none" :disabled="busy || isSubmitted"></el-input></div>
+                        <div class="field field-inline field-reason field-col"><span class="field-label">调整意见</span><el-input type="textarea" v-model="form.adjustAdvice" :rows="6" maxlength="1000" show-word-limit placeholder="选填，本批调整意见" resize="none" :disabled="busy || isSubmitted"></el-input></div>
                     </div>
                 </div>
             </section>
@@ -68,7 +69,7 @@
                         <i class="el-icon-upload upload-icon"></i><div class="upload-text">将<strong>基金</strong> Excel 拖到此处，或 <em>点击选择</em></div>
                         <div class="upload-tip">再次选择覆盖未提交批次；修改导入参数须先清空，再上传</div>
                         <div class="upload-tip">投资类型填写 stock / equity_hybrid / money_market / bond_hybrid / other；领导审批填写 0 / 1</div>
-                        <div class="upload-tip">导入数据只读，错误请修改 Excel 后重传；不提供报告或附件，需报告的调库项将校验失败</div>
+                        <div class="upload-tip">导入数据只读，错误请修改 Excel 后重传；不提供报告或附件</div>
                     </el-upload>
                     <div class="tpl-cols"><span class="tpl-col-tag" v-for="col in templateColumns" :key="col">{{ col }}</span></div>
                 </div>
@@ -81,7 +82,7 @@
                     <div class="tab-pane-body">
                         <div class="filter-row">
                             <el-radio-group v-model="filterChkRslt" size="small" :disabled="!impId || busy" @change="onFilterChange"><el-radio-button label="">全部</el-radio-button><el-radio-button label="0">待校验</el-radio-button><el-radio-button label="1">通过</el-radio-button><el-radio-button label="2">失败</el-radio-button></el-radio-group>
-                            <el-input v-model.trim="keyword" size="small" clearable placeholder="基金代码" prefix-icon="el-icon-search" style="width:160px;" :disabled="!impId || busy" @keyup.enter.native="onFilterChange" @clear="onFilterChange"></el-input>
+                            <el-input v-model.trim="keyword" size="small" clearable placeholder="基金代码/名称" prefix-icon="el-icon-search" style="width:160px;" :disabled="!impId || busy" @keyup.enter.native="onFilterChange" @clear="onFilterChange"></el-input>
                             <el-button size="small" type="primary" icon="el-icon-search" :disabled="!impId || busy" @click="onFilterChange">查询</el-button>
                             <div class="hd-stats filter-stats"><span class="stat">合计 <strong>{{ task.totalCount || 0 }}</strong></span><span class="stat pass">通过 <strong>{{ task.passCount || 0 }}</strong></span><span class="stat fail">失败 <strong>{{ task.failCount || 0 }}</strong></span></div>
                             <div class="filter-actions"><el-button size="small" icon="el-icon-delete" :disabled="busy" @click="handleReset">清空</el-button><el-button size="small" type="primary" plain icon="el-icon-circle-check" :disabled="!impId || busy || isSubmitted" :loading="checking" @click="handleCheck">校验</el-button></div>
@@ -165,9 +166,11 @@
                                 <el-table-column label="风管领导审批" min-width="120" align="center"><template slot-scope="{ row }"><el-tag v-if="hasValue(row.needRiskLeaderApproval)" size="mini" type="info">{{ riskLeaderLabel(row.needRiskLeaderApproval) }}</el-tag></template></el-table-column>
                                 <el-table-column label="审批流程" min-width="200">
                                     <template slot-scope="{ row }">
-                                        <el-select v-if="row.canAdjust && isManualItem(row)" v-model="row.selectedFlowOptionKey" size="small" placeholder="请选择流程" popper-class="fund-excel-flow-select-dropdown" :disabled="busy || isSubmitted" @change="handleRowFlowChange(row)">
-                                            <el-option v-for="option in row.flowOptions" :key="option.optionKey" :label="resolveFlowDisplayName(option)" :value="option.optionKey" :disabled="!option.selectable"><span class="batch-flow-option-name" :title="flowDesc(option)">{{ resolveFlowDisplayName(option) }}</span><span class="batch-flow-type-tag" :class="'is-' + flowTypeClass(option.flowType)">{{ flowTypeLabel(option.flowType) }}</span></el-option>
-                                        </el-select>
+                                        <el-tooltip v-if="row.canAdjust && isManualItem(row)" :content="flowDesc(selectedRowFlowOption(row))" :disabled="!flowDesc(selectedRowFlowOption(row))" placement="top" :open-delay="150" :append-to-body="true" popper-class="rrs-flow-tip">
+                                            <el-select v-model="row.selectedFlowOptionKey" size="small" placeholder="请选择流程" popper-class="fund-excel-flow-select-dropdown" :disabled="busy || isSubmitted" @change="handleRowFlowChange(row)">
+                                                <el-option v-for="option in row.flowOptions" :key="option.optionKey" :label="resolveFlowDisplayName(option)" :value="option.optionKey" :disabled="!option.selectable"><span class="batch-flow-option-name" :title="flowDesc(option)">{{ resolveFlowDisplayName(option) }}</span><span class="batch-flow-type-tag" :class="'is-' + flowTypeClass(option.flowType)">{{ flowTypeLabel(option.flowType) }}</span></el-option>
+                                            </el-select>
+                                        </el-tooltip>
                                         <span v-else-if="row.canAdjust" class="flow-placeholder muted">随手工项</span>
                                     </template>
                                 </el-table-column>
@@ -322,7 +325,7 @@
                 <div class="flow-option-head">
                     <span class="flow-option-name flow-pool-name">{{ row.fundShortName || row.fundCode }}（{{ row.fundCode }}）</span>
                     <el-tag size="mini" :type="row.adjustDirection === 'in' ? 'success' : 'danger'">{{ directionLabel(row.adjustDirection) }}</el-tag>
-                    <span v-if="row.sourceDefaultFlowName" class="flow-placeholder">沿用默认流程 {{ row.sourceDefaultFlowName }}</span>
+                    <el-tooltip v-if="row.sourceDefaultFlowName" :content="flowDesc({ flowId: row.sourceDefaultFlowId })" :disabled="!flowDesc({ flowId: row.sourceDefaultFlowId })" placement="top" :open-delay="150" :append-to-body="true" popper-class="rrs-flow-tip"><span class="flow-placeholder flow-name-tip">沿用默认流程 {{ row.sourceDefaultFlowName }}</span></el-tooltip>
                     <span v-else class="flow-placeholder muted">随来源主项审批 <strong v-if="row.sourcePrimaryLabel">{{ row.sourcePrimaryLabel }}</strong></span>
                 </div>
                 <div v-if="row.poolName"><span class="flow-target-pool">{{ row.poolName }}</span></div>
@@ -365,12 +368,12 @@
                 // 流程 ID → 流程描述，悬停展示用
                 flowDescMap: {},
                 loading: false, checking: false, submitting: false, // 串行处理上传、校验与提交
-                form: {
+                form: { // 整批导入参数
                     direction: 'in',
                     allowLinkMutex: true,
                     adjustReason: '',
                     adjustAdvice: ''
-                }, // 整批参数
+                },
                 investmentTypeOptions: [ // 基金投资类型选项
                     { value: 'stock', label: '股票型' }, { value: 'equity_hybrid', label: '偏股混合型' },
                     { value: 'money_market', label: '货币型' }, { value: 'bond_hybrid', label: '偏债混合型' }, { value: 'other', label: '其余类型' }
@@ -379,11 +382,11 @@
                 fileList: [], fileName: '', impId: '', task: {}, // 当前批次与文件
                 tableData: [], checkItems: [], activeResultTab: 'import', // 预览与调库校验结果
                 flowDialogVisible: false, filterChkRslt: '', keyword: '', // 弹窗与明细筛选
-                pagination: {
+                pagination: { // 导入明细分页参数
                     pageIndex: 1,
                     pageSize: 5,
                     total: 0
-                }, // 导入明细分页
+                },
                 clearPoolDialogVisible: false, // 是否显示清空弹窗
                 clearPoolLoading: false, // 是否正在加载目标池
                 clearPoolSubmitting: false, // 是否正在确认或提交清空
@@ -405,27 +408,33 @@
             usesPagedChecks() {
                 return !!this.task.checkVersion
             },
+
             // 取得整批校验结果数
             checkTotal() {
                 return this.usesPagedChecks ? this.checkPassedTotal + Number(this.task.checkFailCount || 0) : this.checkItems.length
             },
+
             // 取得整批可调整项数
             checkPassedTotal() {
                 return Number(this.task.checkPassCount || 0)
             },
+
             // 按全选或逐项勾选模式统计已选数量
             pagedSelectedCount() {
                 return this.checkSelectAll ? this.checkPassedTotal - this.checkSelectionIds.size : this.checkSelectionIds.size
             },
+
             // 找出已勾选但仍需选择流程的校验项
             pagedPendingFlowIds() {
                 return (this.task.missingFlowIds || []).filter(id => !this.flowEdits[id] && this.isPagedCheckSelected(id))
             },
+
             // 取得提交弹窗中的流程主项
             dialogManualItems() {
                 if (this.usesPagedChecks) return this.flowPageRows.filter(row => this.isManualItem(row))
                 return this.validManualCheckItems
             },
+
             // 取得提交弹窗当前页的配套调整项
             dialogCompanionItems() {
                 return this.flowPageRows.filter(row => !this.isManualItem(row))
@@ -453,57 +462,69 @@
                 return this.filteredClearPools.slice(offset, offset + pageSize)
             },
 
-            // 顶栏日期。
+            // 顶栏日期
             currentDateText() {
                 return moment().format('YYYY-MM-DD')
             },
-            // 正在处理的操作禁止交叉请求。
+
+            // 正在处理的操作禁止交叉请求
             busy() {
                 return this.loading || this.checking || this.submitting
             },
-            // 提交后只读展示该批次。
+
+            // 提交后只读展示该批次
             isSubmitted() {
                 return String(this.task.saveRslt) === '1'
             },
-            // 导入选项与清空信息上传后锁定。
+
+            // 导入选项与清空信息上传后锁定
             parametersLocked() {
                 return !!this.impId || this.busy
             },
-            // 上传区域在处理期间和已提交时禁用。
+
+            // 上传区域在处理期间和已提交时禁用
             isUploadDisabled() {
                 return this.busy || this.isSubmitted
             },
-            // 导入批次号沿用证券页，仅管理员可见。
+
+            // 导入批次号沿用证券页，仅管理员可见
             isAdmin() {
                 return String(this.currentUserId) === '1'
             },
-            // 主项未通过时，同来源的附属项也不进入提交集合。
+
+            // 主项未通过时，同来源的附属项也不进入提交集合
             validCheckItems() {
                 const failedSources = new Set(this.checkItems.filter(row => this.isManualItem(row) && !row.canAdjust).map(row => this.sourceKey(row)))
                 return this.checkItems.filter(row => row.canAdjust && !failedSources.has(this.sourceKey(row)))
             },
-            // 手工与清空主项均需要选择流程。
+
+            // 手工与清空主项均需要选择流程
             validManualCheckItems() {
                 return this.validCheckItems.filter(row => this.isManualItem(row))
             },
+
             // 统计跨页勾选的主项及其配套调整项
             selectedCheckCount() {
                 return this.usesPagedChecks ? this.pagedSelectedCount : this.validCheckItems.length
             },
+
             // 表头勾选表示整批可调整项均已选中
             allCheckItemsSelected() {
                 return this.checkPassedTotal > 0 && this.selectedCheckCount === this.checkPassedTotal
             },
-            // 每个主项必须选择已有且可选的流程候选。
+
+            // 每个主项必须选择已有且可选的流程候选
             allValidRowsHaveFlow() {
                 if (this.usesPagedChecks) return this.task.checkPrimaryCount > 0 && !this.pagedPendingFlowIds.length
                 return this.validManualCheckItems.length > 0 && this.validManualCheckItems.every(row => !!this.selectedRowFlowOption(row))
             },
-            // 仅校验完成、未提交且流程完备的批次允许提交。
+
+            // 仅校验完成、未提交且流程完备的批次允许提交
             canSubmit() {
                 return !!this.impId && !this.busy && !!this.task.checkDone && !this.isSubmitted && !this.checkPageLoading && this.selectedCheckCount > 0 && this.allValidRowsHaveFlow
             },
-            // 禁用提交时提示缺少的前置步骤。
+
+            // 禁用提交时提示缺少的前置步骤
             submitDisabledTip() {
                 if (!this.impId) {
                     return '请先上传 Excel'
@@ -523,7 +544,8 @@
                 }
                 return ''
             },
-            // 校验结果区说明。
+
+            // 校验结果区说明
             checkHint() {
                 if (!this.impId) {
                     return '上传并校验后展示'
@@ -542,6 +564,7 @@
             createExcelImportCheckSearch() {
                 return { checkObjectName: '', checkObjectCode: '', checkPoolName: '' }
             },
+
             // 清空校验结果和提交弹窗的分页、搜索及勾选状态
             resetCheckPaging() {
                 this.checkPage = { pageIndex: 1, pageSize: this.checkPage.pageSize, total: 0 }
@@ -559,10 +582,12 @@
                 this.checkSelectionIds = new Set()
                 this.flowEdits = {}
             },
+
             // 按当前勾选模式判断一条校验项是否选中
             isPagedCheckSelected(id) {
                 return this.checkSelectAll !== this.checkSelectionIds.has(id)
             },
+
             // 更新单条校验项的跨页勾选状态
             setPagedCheckSelected(id, selected) {
                 const ids = new Set(this.checkSelectionIds)
@@ -570,6 +595,7 @@
                 else ids.add(id)
                 this.checkSelectionIds = ids
             },
+
             // 更新本页可调整项的勾选状态
             setPagedPageSelected(selected) {
                 const ids = new Set(this.checkSelectionIds)
@@ -579,6 +605,7 @@
                 })
                 this.checkSelectionIds = ids
             },
+
             // 记录改选的流程，供翻页后恢复及提交时使用
             recordPagedFlow(row, option) {
                 if (!row.checkResultId || !option) return
@@ -593,6 +620,7 @@
                     .find(item => item.checkResultId === row.checkResultId)
                 if (other) this.restorePagedFlow(other)
             },
+
             // 用已记录的候选流程恢复当前行的选择
             restorePagedFlow(row) {
                 const edit = this.flowEdits[row.checkResultId]
@@ -605,6 +633,7 @@
                 row.selectedFlowOptionKey = option.optionKey
                 this.handleRowFlowChange(row, false)
             },
+
             // 整理提交时所需的校验版本、勾选范围及流程改选
             pagedSelectionRequest() {
                 return {
@@ -614,6 +643,7 @@
                     flowChoices: Object.values(this.flowEdits),
                 }
             },
+
             // 按当前分页和筛选条件加载校验结果或提交确认项
             async loadCheckResults(confirmation = false) {
                 if (!this.usesPagedChecks || !this.impId) return
@@ -658,17 +688,20 @@
                         && index === page.pageIndex && size === page.pageSize) this[loadingKey] = false
                 }
             },
+
             // 切换校验结果页
             handleCheckPageChange(index) {
                 if (index === this.checkPage.pageIndex && this.checkPageLoading) return
                 this.checkPage.pageIndex = index
                 return this.loadCheckResults()
             },
+
             // 修改校验结果页大小并回到第一页
             handleCheckSizeChange(size) {
                 this.checkPage.pageSize = size
                 return this.handleCheckPageChange(1)
             },
+
             // 切换提交确认页并收起展开的流程
             handleFlowPageChange(index) {
                 if (index === this.flowPage.pageIndex && this.flowPageLoading) return
@@ -676,6 +709,7 @@
                 this.expandedFlowId = ''
                 return this.loadCheckResults(true)
             },
+
             // 修改提交确认页大小并回到第一页
             handleFlowSizeChange(size) {
                 this.flowPage.pageSize = size
@@ -683,6 +717,7 @@
                 this.expandedFlowId = ''
                 return this.loadCheckResults(true)
             },
+
             // 应用查询条件并从第一页读取结果
             searchCheckResults(confirmation = false) {
                 if (confirmation ? this.flowPageLoading : this.checkPageLoading) return
@@ -691,6 +726,7 @@
                 this[query] = Object.assign({}, this[input])
                 return confirmation ? this.handleFlowPageChange(1) : this.handleCheckPageChange(1)
             },
+
             // 清空查询条件并重新加载第一页
             resetCheckSearch(confirmation = false) {
                 const input = confirmation ? 'flowSearch' : 'checkSearch'
@@ -734,9 +770,9 @@
                 }
             },
 
-            // 按树节点名称过滤池树
+            // 按树节点名称过滤池树（忽略大小写）
             filterClearPoolNode(keyword, node) {
-                return !keyword || (node.poolFullName || node.poolName || '').includes(keyword)
+                return !keyword || (node.poolFullName || node.poolName || '').toLowerCase().includes(keyword.toLowerCase())
             },
 
             // 缓存待应用的树筛选条件
@@ -819,32 +855,40 @@
                     this.$message.error({ message: e, duration: 10000, showClose: true });
                 }
             },
+
+            // 按流程 ID 读取流程描述文案
             flowDesc(flow) {
-                return this.flowDescMap[flow.flowId] || '';
+                return flow && flow.flowId != null ? (this.flowDescMap[flow.flowId] || '') : '';
             },
-            // 空值保持空白，数字 0 仍为有效值。
+
+            // 空值保持空白，数字 0 仍为有效值
             hasValue(value) {
                 return value !== null && value !== undefined && String(value).trim() !== ''
             },
-            // 投资类型展示中文，非法编码保留原始值供定位。
+
+            // 投资类型展示中文，非法编码保留原始值供定位
             investmentTypeLabel(value) {
                 const found = this.investmentTypeOptions.find(item => item.value === String(value).trim())
                 return found ? found.label : (this.hasValue(value) ? String(value) : '')
             },
-            // 领导审批展示中文，非法原始值不隐藏。
+
+            // 领导审批展示中文，非法原始值不隐藏
             riskLeaderLabel(value) {
                 const text = this.hasValue(value) ? String(value).trim() : ''
                 return text === '0' ? '否' : (text === '1' ? '是' : text)
             },
-            // 方向文案与基金单笔一致。
+
+            // 方向文案与基金单笔一致
             directionLabel(value) {
                 return value === 'in' ? '调入' : (value === 'out' ? '调出' : value || '')
             },
+
             // 校验本批导入方向
             validateImportParameters() {
                 return this.form.direction === 'in' || this.form.direction === 'out' ? '' : '请选择调整方向'
             },
-            // 下载后端维护的基金模板。
+
+            // 下载后端维护的基金模板
             async handleDownloadTemplate() {
                 try {
                     const data = await this.apiPost('/api/v1/commonFile/downloadTemplate', { templateCode: 'fund_pool_import' })
@@ -852,14 +896,15 @@
                         this.$message.error('模板内容为空')
                         return
                     }
-                    // 将 Base64 模板转为浏览器下载。
+                    // 将 Base64 模板转为浏览器下载
                     this.downloadBase64File(data.contentBase64, data.fileName || '基金池导入模板.xlsx', data.contentType)
                     this.$message.success('基金模板已开始下载')
                 } catch (e) {
                     this.$message.error({ message: e, duration: 10000, showClose: true })
                 }
             },
-            // Base64 文件下载与证券 Excel 导入一致。
+
+            // Base64 文件下载与证券 Excel 导入一致
             downloadBase64File(base64, fileName, contentType) {
                 const bytes = Uint8Array.from(atob(base64), character => character.charCodeAt(0))
                 const url = URL.createObjectURL(new Blob([bytes], { type: contentType || 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }))
@@ -871,13 +916,15 @@
                 document.body.removeChild(anchor)
                 URL.revokeObjectURL(url)
             },
-            // 单文件区域再次选择时替换未提交批次。
+
+            // 单文件区域再次选择时替换未提交批次
             async handleFileExceed(files) {
                 if (files && files.length) {
                     await this.processSelectedFile(files[0])
                 }
             },
-            // 只处理新选择的 ready 文件。
+
+            // 只处理新选择的 ready 文件
             async handleFileChange(file) {
                 if (file && file.status && file.status !== 'ready') {
                     return
@@ -887,7 +934,8 @@
                     await this.processSelectedFile(raw)
                 }
             },
-            // 验证文件及参数，成功取消旧批次后上传新文件。
+
+            // 验证文件及参数，成功取消旧批次后上传新文件
             async processSelectedFile(file) {
                 if (this.isUploadDisabled) {
                     return
@@ -900,7 +948,7 @@
                     this.$message.warning('Excel 文件不能超过 5MB')
                     return
                 }
-                // 校验整批参数，领导审批否值 0 不按空值处理。
+                // 校验整批参数，领导审批否值 0 不按空值处理
                 const error = this.validateImportParameters()
                 if (error) {
                     this.$message.warning(error)
@@ -910,7 +958,7 @@
                 try {
                     if (this.impId) {
                         await this.apiPost('/api/v1/fundPoolExcelImport/cancelImport', { impId: this.impId })
-                        // 成功取消后清除旧结果，保留本批参数。
+                        // 成功取消后清除旧结果，保留本批参数
                         this.clearTaskDataKeepForm()
                     }
                     const request = {
@@ -928,7 +976,7 @@
                     formData.append('file', file)
                     formData.append('originalFileNameListJson', JSON.stringify([file.name || '']))
                     const data = await this.apiPost('/api/v1/fundPoolExcelImport/uploadExcel', formData)
-                    // 回填后端批次、原始七列和统计。
+                    // 回填后端批次、原始七列和统计
                     this.applyTask(data)
                     this.fileName = file.name || ''
                     this.fileList = [{ name: this.fileName, raw: file }]
@@ -940,7 +988,8 @@
                     this.loading = false
                 }
             },
-            // 清除批次结果但保留方向、原因和清空参数。
+
+            // 清除批次结果但保留方向、原因和清空参数
             clearTaskDataKeepForm() {
                 this.impId = ''
                 this.task = {}
@@ -958,7 +1007,8 @@
                     total: 0
                 }
             },
-            // 回填服务端批次，部分提交响应不覆盖本地已有数据。
+
+            // 回填服务端批次，部分提交响应不覆盖本地已有数据
             applyTask(data) {
                 if (!data) {
                     return
@@ -990,7 +1040,8 @@
                     this.checkItems = this.normalizeCheckItems(data.checkItems)
                 }
             },
-            // 筛选明细时返回第一页。
+
+            // 筛选明细时返回第一页
             onFilterChange() {
                 if (!this.impId || this.busy) {
                     return
@@ -998,7 +1049,8 @@
                 this.pagination.pageIndex = 1
                 this.loadItemPage()
             },
-            // 分页与批次摘要串行刷新。
+
+            // 分页与批次摘要串行刷新
             async loadItemPage() {
                 if (!this.impId || this.busy) {
                     return
@@ -1044,7 +1096,8 @@
                     this.loading = false
                 }
             },
-            // 切换明细页。
+
+            // 切换明细页
             handlePageChange(page) {
                 if (this.busy) {
                     return
@@ -1052,7 +1105,8 @@
                 this.pagination.pageIndex = page
                 this.loadItemPage()
             },
-            // 修改每页条数。
+
+            // 修改每页条数
             handleSizeChange(size) {
                 if (this.busy) {
                     return
@@ -1061,7 +1115,8 @@
                 this.pagination.pageIndex = 1
                 this.loadItemPage()
             },
-            // 执行整批校验，重新校验时清除旧流程与结果。
+
+            // 执行整批校验，重新校验时清除旧流程与结果
             async handleCheck() {
                 if (!this.impId || this.busy || this.isSubmitted) {
                     return
@@ -1106,11 +1161,13 @@
                     this.checking = false
                 }
             },
+
             // 全选或取消整批可调整项，保留已经改选的流程
             setAllCheckItemsSelected(selected) {
                 this.checkSelectAll = selected
                 this.checkSelectionIds = new Set()
             },
+
             // 打开已选调库项的流程确认弹窗
             openSubmitDialog() {
                 if (this.canSubmit) {
@@ -1121,6 +1178,7 @@
                     }
                 }
             },
+
             // 提交已有校验快照及其候选流程，不修改业务字段
             async confirmFlowSelection() {
                 if (!this.canSubmit || this.flowPageLoading) {
@@ -1167,7 +1225,8 @@
                     this.submitting = false
                 }
             },
-            // 取消未提交批次并解除参数锁定。
+
+            // 取消未提交批次并解除参数锁定
             async handleReset() {
                 if (this.busy) {
                     return
@@ -1177,7 +1236,7 @@
                     if (this.impId && !this.isSubmitted) {
                         await this.apiPost('/api/v1/fundPoolExcelImport/cancelImport', { impId: this.impId })
                     }
-                    // 仅成功取消或已提交后清除页面数据。
+                    // 仅成功取消或已提交后清除页面数据
                     this.clearTaskDataKeepForm()
                     this.form.allowLinkMutex = true
                 } catch (e) {
@@ -1187,14 +1246,17 @@
                     this.loading = false
                 }
             },
-            // 主项类型包含 Excel 清空。
+
+            // 主项类型包含 Excel 清空
             isManualItem(row) {
                 return row.itemTag === 'manual' || row.itemTag === 'clear'
             },
-            // 来源行独立分组，避免同基金不同池互相影响。
+
+            // 来源行独立分组，避免同基金不同池互相影响
             sourceKey(row) {
                 return row.fundCode + '_' + (row.sourceItemId != null ? row.sourceItemId : row.adjustGroupKey || row.rowNo || row.targetPoolId)
             },
+
             // 整理调整提示和流程候选，优先保留已选流程
             normalizeCheckItems(list) {
                 const groupIndexes = new Map()
@@ -1218,15 +1280,17 @@
                         selectedFlowOptionKey: selected ? selected.optionKey : '',
                         groupColorIndex: groupIndexes.get(group)
                     })
-                    // 将界面默认选中同步到提交用流程三字段。
+                    // 将界面默认选中同步到提交用流程三字段
                     this.handleRowFlowChange(next, false)
                     return next
                 })
             },
-            // 从原始候选中取得可选流程，禁止任意 optionKey。
+
+            // 从原始候选中取得可选流程，禁止任意 optionKey
             selectedRowFlowOption(row) {
                 return (row.flowOptions || []).find(option => option.selectable && option.optionKey === row.selectedFlowOptionKey) || null
             },
+
             // 同步当前行的流程选择，需要时保存跨页改选
             handleRowFlowChange(row, remember = true) {
                 // 根据候选项更新这一行的流程标识
@@ -1236,10 +1300,12 @@
                 row.selectedFlowType = option ? option.flowType : ''
                 if (remember) this.recordPagedFlow(row, option)
             },
-            // 优先展示流程名称，避免展示纯编码。
+
+            // 优先展示流程名称，避免展示纯编码
             resolveFlowDisplayName(option) {
                 return option.flowName || (this.flowTypeLabel(option.flowType) + '流程')
             },
+
             // 审批流程标签沿用证券池 Excel 导入的显示方式
             flowTypeLabel(type) {
                 return {
@@ -1254,7 +1320,8 @@
                     batchOutbound: '批量调出'
                 }[type] || '一般'
             },
-            // 流程类型样式复用基金单笔。
+
+            // 流程类型样式复用基金单笔
             flowTypeClass(type) {
                 return {
                     whitelistInbound: 'whitelist',
@@ -1268,28 +1335,34 @@
                     batchOutbound: 'batch'
                 }[type] || 'normal'
             },
-            // 流程卡片标签颜色复用基金单笔。
+
+            // 流程卡片标签颜色复用基金单笔
             getFlowOptionTagType(option) {
                 if (option.flowType === 'batchInbound' || option.flowType === 'batchOutbound') return ''
                 return option.flowType === 'whitelistInbound' || option.flowType === 'simpleInbound' ? 'success' : (option.flowType === 'specialInbound' || option.flowType === 'downgradeInbound' ? 'warning' : 'info')
             },
-            // 流程弹窗行类名与证券导入一致。
+
+            // 流程弹窗行类名与证券导入一致
             getFlowRowColorClass(index) {
                 return 'flow-row-color-' + (index % 5)
             },
-            // 调库校验同组底色。
+
+            // 调库校验同组底色
             getAdjustReviewRowClass({ row }) {
                 return 'adjust-group-color-' + (row.groupColorIndex || 0)
             },
-            // 校验枚举标签颜色。
+
+            // 校验枚举标签颜色
             chkTagType(value) {
                 return String(value) === '1' ? 'success' : (String(value) === '2' ? 'danger' : 'info')
             },
-            // 校验枚举文案。
+
+            // 校验枚举文案
             chkLabel(value) {
                 return String(value) === '1' ? '通过' : (String(value) === '2' ? '失败' : '待校验')
             },
-            // 调整类型使用既有渠道及联动、互斥配色。
+
+            // 调整类型使用既有渠道及联动、互斥配色
             adjustTypeTagType(type) {
                 return type === '互斥调整' ? 'danger' : (type === '联动调整' || type === 'Excel清空' ? 'warning' : 'info')
             }

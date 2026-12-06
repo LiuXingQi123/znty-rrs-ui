@@ -101,10 +101,11 @@
                     value-format="yyyy-MM-dd">
                 </el-date-picker>
 
-                <el-input v-model.trim="searchForm.adjusterName" placeholder="调整人" clearable size="small" style="width:140px;">
+                <el-input v-model.trim="searchForm.adjusterName" placeholder="调整人" clearable size="small" style="width:140px;" @keyup.enter.native="handleSearch">
                     <i slot="prefix" class="el-input__icon el-icon-user"></i>
                 </el-input>
 
+                <el-checkbox v-model="searchForm.myFunds" @change="handleSearch">我的自选基金</el-checkbox>
                 <el-button type="primary" size="small" icon="el-icon-search" @click="handleSearch">查询</el-button>
                 <el-button size="small" icon="el-icon-refresh" @click="handleReset">重置</el-button>
                 <el-button size="small" icon="el-icon-download" :loading="exporting" @click="handleExport">导出</el-button>
@@ -132,17 +133,17 @@
         <!-- 表格卡片 -->
         <div class="table-card">
             <el-table ref="fundTableRef" :data="tableData" v-loading="loading" stripe border size="small" style="width:100%;">
-                <el-table-column label="序号" width="50" align="center">
+                <el-table-column label="序号" width="50" fixed="left" align="center">
                     <template slot-scope="{ $index }">
                         {{ (pagination.pageIndex - 1) * pagination.pageSize + $index + 1 }}
                     </template>
                 </el-table-column>
-                <el-table-column prop="fundName" label="基金名称" min-width="240" show-overflow-tooltip>
+                <el-table-column prop="fundName" label="基金名称" width="220" fixed="left" show-overflow-tooltip>
                     <template slot-scope="{ row }">
                         <span class="desc-link" @click="openFundAdjustDetail(row)">{{ row.fundName || '' }}</span>
                     </template>
                 </el-table-column>
-                <el-table-column prop="fundCode" label="基金代码" min-width="130">
+                <el-table-column prop="fundCode" label="基金代码" width="130" fixed="left">
                     <template slot-scope="{ row }">
                         <span class="desc-link" @click="openFundAdjustDetail(row)">{{ row.fundCode || '' }}</span>
                     </template>
@@ -150,7 +151,7 @@
                 <el-table-column prop="targetPoolName" label="投资池" min-width="180" show-overflow-tooltip></el-table-column>
                 <el-table-column prop="adjusterName" label="调整人" min-width="100"></el-table-column>
                 <el-table-column prop="entryTime" label="入池时间" min-width="170" align="center">
-                    <template slot-scope="{ row }">{{ row.entryTime ? moment(row.entryTime).format('YYYY-MM-DD HH:mm') : '' }}</template>
+                    <template slot-scope="{ row }">{{ row.entryTime ? moment(row.entryTime).format('YYYY-MM-DD HH:mm:ss') : '' }}</template>
                 </el-table-column>
                 <el-table-column prop="securityTypeName" label="基金类型" min-width="130" align="center" show-overflow-tooltip>
                     <template slot-scope="{ row }">
@@ -174,6 +175,18 @@
                 <el-table-column prop="previousClosePrice" label="昨收盘" min-width="110" align="right"></el-table-column>
                 <el-table-column prop="premiumDiscountRate" label="折/溢价" min-width="110" align="right">
                     <template slot-scope="{ row }">{{ formatPercent(row.premiumDiscountRate) }}</template>
+                </el-table-column>
+                <el-table-column label="操作" width="60" fixed="right" align="center">
+                    <template slot-scope="{ row }">
+                        <el-button
+                                class="favorite-action"
+                                :class="{ 'is-favorite': isFavorited(row) }"
+                                :title="isFavorited(row) ? '点击取消收藏' : '点击添加收藏'"
+                                :disabled="!!favoriteLoading[row.fundCode]"
+                                @click="toggleFavorite(row)" size="mini" type="text">
+                            <i :class="favoriteLoading[row.fundCode] ? 'el-icon-loading' : (isFavorited(row) ? 'el-icon-star-on' : 'el-icon-star-off')"></i>
+                        </el-button>
+                    </template>
                 </el-table-column>
             </el-table>
             <div class="pagination-wrap">
@@ -210,6 +223,8 @@
                     securityType: '',      // 基金类型（下拉选中值）
                     entryTimeRange: null,  // 入池时间范围 [startDate, endDate]
                     adjusterName: '',      // 调整人姓名关键词
+                    myFunds: false,        // 仅查询当前用户自选基金
+                    currentUserId: window.RrsAuth.getCurrentUser().userId, // 当前登录用户 ID
                 },
                 fundTypeOptions: [],   // 基金类型下拉（动态加载）
                 // 投资池树相关
@@ -228,6 +243,8 @@
                 // 表格与分页
                 tableData: [],             // 当前页表格数据
                 loading: false,            // 表格加载状态
+                listRequestId: 0,          // 列表请求序号，忽略迟到响应
+                favoriteLoading: {},       // 按基金代码记录自选操作加载状态
                 exporting: false,          // 导出文件处理中状态
                 pagination: {             // 分页参数
                     pageIndex: 1,          // 当前页码
@@ -260,11 +277,50 @@
             window.clearTimeout(this.resizeLayoutTimer);
         },
         methods: {
-            // 格式化百分数展示。
+            // 当前用户的自选状态来自基金查询结果
+            isFavorited(row) {
+                return row.myFundPoolId != null;
+            },
+
+            // 添加自选，或确认后移除，同一基金代码所有池记录同步展示
+            async toggleFavorite(row) {
+                const code = row.fundCode;
+                if (!code || this.favoriteLoading[code]) return;
+                this.$set(this.favoriteLoading, code, true);
+                try {
+                    const removing = this.isFavorited(row);
+                    if (removing) {
+                        await this.$confirm('该基金已在我的基金池列表中，确认移除？', '提示', {
+                            confirmButtonText: '确认移除',
+                            cancelButtonText: '取消',
+                            type: 'warning'
+                        });
+                    }
+                    const result = await this.apiPost(
+                        '/api/v1/fundPoolQuery/' + (removing ? 'deleteFundFromMyPool' : 'addFundToMyPool'),
+                        { fundCode: code, currentUserId: this.searchForm.currentUserId }
+                    );
+                    const id = removing ? null : (result && result.id);
+                    this.tableData.filter(item => item.fundCode === code).forEach(item => this.$set(item, 'myFundPoolId', id));
+                    this.$message.success(removing ? '已从我的基金池移除' : '已添加到我的基金池');
+                    if (removing && this.searchForm.myFunds) {
+                        await this.loadList();
+                    }
+                } catch (e) {
+                    if (e !== 'cancel' && e !== 'close') {
+                        this.$message.error(e.message || '操作失败');
+                    }
+                } finally {
+                    this.$set(this.favoriteLoading, code, false);
+                }
+            },
+
+            // 格式化百分数展示
             formatPercent(value) {
                 return value === null || value === undefined || value === '' ? '' : value + '%';
             },
-            // 基金类型编码映射固定标签颜色。
+
+            // 基金类型编码映射固定标签颜色
             fundTypeTagType(code) {
                 const map = {
                     closed_fund: 'danger',
@@ -275,7 +331,8 @@
                 };
                 return map[code] || 'info';
             },
-            // 在工作台打开对应基金的调库详情页。
+
+            // 在工作台打开对应基金的调库详情页
             openFundAdjustDetail(row) {
                 const code = row.fundCode || '';
                 const name = row.fundName || code;
@@ -295,6 +352,7 @@
                 window.RrsAuth.appendUserParams(params);
                 window.location.href = this.pagePaths.fundPoolAdjustDetail + '?' + params.toString();
             },
+
             // 加载投资池树
             async loadPoolTree() {
                 try {
@@ -308,7 +366,7 @@
                 }
             },
 
-            // 加载基金类型下拉选项。
+            // 加载基金类型下拉选项
             async loadFundTypeOptions() {
                 try {
                     this.fundTypeOptions = await this.apiPost('/api/v1/fundPoolQuery/queryFundTypeList', {});
@@ -423,29 +481,26 @@
             // 加载列表
             async loadList() {
                 this.loading = true;
+                const requestId = ++this.listRequestId;
                 try {
-                    const params = {
-                        poolIds: this.searchForm.poolIds.length > 0 ? this.searchForm.poolIds : null,
-                        fundCode: this.searchForm.fundCode || null,
-                        fundName: this.searchForm.fundName || null,
-                        securityType: this.searchForm.securityType || null,
-                        entryTimeStart: this.searchForm.entryTimeRange && this.searchForm.entryTimeRange[0]
-                            ? this.searchForm.entryTimeRange[0] + ' 00:00:00' : null,
-                        entryTimeEnd: this.searchForm.entryTimeRange && this.searchForm.entryTimeRange[1]
-                            ? this.searchForm.entryTimeRange[1] + ' 23:59:59' : null,
-                        adjusterName: this.searchForm.adjusterName || null,
+                    const params = Object.assign({}, this.buildQueryParams(), {
                         pageIndex: this.pagination.pageIndex,
                         pageSize: this.pagination.pageSize,
-                    };
+                    });
                     const data = await this.apiPost('/api/v1/fundPoolQuery/queryFundPoolPage', params);
+                    if (requestId !== this.listRequestId) return;
                     this.tableData = data.records || [];
                     this.pagination.total = data.total || 0;
                 } catch (e) {
-                    this.$message.error({ message: e, duration: 10000, showClose: true });
+                    if (requestId === this.listRequestId) {
+                        this.$message.error({ message: e, duration: 10000, showClose: true });
+                    }
                 }
-                this.loading = false;
-                // 数据渲染后同步列表固定列布局
-                this.refreshTableLayout('fundTableRef');
+                if (requestId === this.listRequestId) {
+                    this.loading = false;
+                    // 数据渲染后同步列表固定列布局
+                    this.refreshTableLayout('fundTableRef');
+                }
             },
 
             // 构建当前筛选条件请求参数
@@ -458,6 +513,8 @@
                     entryTimeStart: this.searchForm.entryTimeRange && this.searchForm.entryTimeRange[0] ? this.searchForm.entryTimeRange[0] + ' 00:00:00' : null,
                     entryTimeEnd: this.searchForm.entryTimeRange && this.searchForm.entryTimeRange[1] ? this.searchForm.entryTimeRange[1] + ' 23:59:59' : null,
                     adjusterName: this.searchForm.adjusterName || null,
+                    myFunds: this.searchForm.myFunds,
+                    currentUserId: this.searchForm.currentUserId,
                 };
             },
 
@@ -515,6 +572,8 @@
                     securityType: '',
                     entryTimeRange: null,
                     adjusterName: '',
+                    myFunds: false,
+                    currentUserId: window.RrsAuth.getCurrentUser().userId,
                 };
                 this.selectedPoolTags = [];
                 this.pagination.pageIndex = 1;

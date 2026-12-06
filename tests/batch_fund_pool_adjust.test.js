@@ -139,11 +139,13 @@ test('校验按跨页基金调用批量接口，保留相反方向关系项及�
     assert.equal(request.url, '/api/v1/batchFundPoolAdjust/checkAdjust');
     assert.deepEqual(Array.from(request.body.funds, fund => fund.fundCode), ['A', 'B']);
     assert.equal(request.body.direction, 'in');
-    assert.equal('fundScore' in request.body, false);
+    assert.equal(request.body.fundScore, 0);
     assert.equal(page.adjustStep, 2);
     assert.equal(page.adjustReviewList[0].direction, '调入');
     assert.equal(page.adjustReviewList[1].direction, '调出');
     assert.equal(page.adjustReviewList[0].flowId, 7);
+    assert.equal(page.adjustReviewList[0].selected, true);
+    assert.equal(page.adjustReviewList[1].selected, true);
     assert.equal(page.adjustReviewList[0].groupColorIndex, page.adjustReviewList[1].groupColorIndex);
 });
 

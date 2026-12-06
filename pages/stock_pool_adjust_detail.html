@@ -22,6 +22,7 @@
         <div style="display:flex;align-items:center;gap:8px;"><span style="font-size:14px;font-weight:700;color:var(--c-text);">股票池调库详情</span><span v-if="stock.stockCode" style="font-family:'Courier New',monospace;font-size:13px;font-weight:600;color:var(--c-primary);background:var(--c-primary-l);padding:2px 10px;border-radius:5px;border:1px solid rgba(23,70,212,.15);">{{ stock.stockCode }}</span><span v-if="stock.stockShortName || stock.stockName" style="color:var(--c-text-2);font-weight:500;font-size:13px;">{{ stock.stockShortName || stock.stockName }}</span></div>
     </div>
     <div class="detail-body" v-loading="loading">
+        <el-alert v-if="pageError" :title="pageError" type="error" show-icon :closable="false" style="margin-bottom:12px;"></el-alert>
         <div class="print-doc-header"><div class="print-doc-title">股票池调库详情</div><div class="print-doc-sub">{{ [stock.stockCode, stock.stockShortName || stock.stockName].filter(Boolean).join(' ') }}</div></div>
         <div class="section-card section-bond-info print-section">
             <div class="section-header" @click="toggleSection('stockInfo')" style="cursor:pointer;user-select:none;"><div class="section-dot"></div><div class="section-title">股票基础信息</div><i :class="sectionExpanded.stockInfo ? 'el-icon-arrow-up' : 'el-icon-arrow-down'" style="margin-left:auto;font-size:13px;color:var(--c-text-3);"></i></div>
@@ -49,7 +50,7 @@
         </div>
         <div class="section-card section-adjust-log print-section">
             <div class="section-header" @click="toggleSection('adjustLog')" style="cursor:pointer;user-select:none;"><div class="section-dot"></div><div class="section-title">调库记录</div><i :class="sectionExpanded.adjustLog ? 'el-icon-arrow-up' : 'el-icon-arrow-down'" style="margin-left:auto;font-size:13px;color:var(--c-text-3);"></i></div>
-            <div v-show="sectionExpanded.adjustLog" class="section-body"><el-table :data="adjustLogs" size="small" stripe border style="width:100%;" :empty-text="'暂无调库记录'"><el-table-column prop="stockCode" label="股票代码" min-width="130"></el-table-column><el-table-column prop="targetPoolName" label="投资池名称" min-width="180"></el-table-column><el-table-column prop="adjustType" label="调整类型" min-width="100" align="center" class-name="print-vertical-column" label-class-name="print-vertical-column"><template slot-scope="{ row }"><el-tag v-if="row.adjustType" size="mini" :type="adjustTypeTagType(row.adjustType)">{{ row.adjustType }}</el-tag></template></el-table-column><el-table-column label="调整方向" min-width="90" align="center" class-name="print-vertical-column" label-class-name="print-vertical-column"><template slot-scope="{ row }"><el-tag v-if="adjustModeLabel(row.adjustMode) === '调入'" size="mini" type="success">调入</el-tag><el-tag v-else-if="adjustModeLabel(row.adjustMode) === '调出'" size="mini" type="danger">调出</el-tag></template></el-table-column><el-table-column prop="adjustReason" label="调整原因" min-width="180" show-overflow-tooltip></el-table-column><el-table-column label="股票报告" min-width="150"><template slot-scope="{ row }">
+            <div v-show="sectionExpanded.adjustLog" class="section-body"><el-table :data="adjustLogs" size="small" stripe border style="width:100%;" :row-class-name="getCurrentAdjustBatchRowClass" :empty-text="'暂无调库记录'"><el-table-column label="序号" width="50" align="center"><template slot-scope="{ $index }">{{ $index + 1 }}</template></el-table-column><el-table-column prop="stockCode" label="股票代码" min-width="130"></el-table-column><el-table-column prop="targetPoolName" label="投资池名称" min-width="180"></el-table-column><el-table-column prop="adjustType" label="调整类型" min-width="100" align="center" class-name="print-vertical-column" label-class-name="print-vertical-column"><template slot-scope="{ row }"><el-tag v-if="row.adjustType" size="mini" :type="adjustTypeTagType(row.adjustType)">{{ row.adjustType }}</el-tag></template></el-table-column><el-table-column label="调整方向" min-width="90" align="center" class-name="print-vertical-column" label-class-name="print-vertical-column"><template slot-scope="{ row }"><el-tag v-if="adjustModeLabel(row.adjustMode) === '调入'" size="mini" type="success">调入</el-tag><el-tag v-else-if="adjustModeLabel(row.adjustMode) === '调出'" size="mini" type="danger">调出</el-tag></template></el-table-column><el-table-column prop="adjustReason" label="调整原因" min-width="180" show-overflow-tooltip></el-table-column><el-table-column label="股票报告" min-width="150"><template slot-scope="{ row }">
                 <rrs-report-materials
                     :files="attachmentsByLog(row.id, 'stock_report_')"
                     @download="downloadAttachment">
@@ -59,7 +60,7 @@
                     :files="attachmentsByLog(row.id, 'stock_material_')"
                     @download="downloadAttachment">
                 </rrs-report-materials>
-                </template></el-table-column><el-table-column prop="submitTime" label="提交时间" width="170" align="center"></el-table-column><el-table-column prop="flowName" label="审批流程" min-width="175"><template slot-scope="{ row }"><el-tooltip v-if="row.flowName" :content="flowDesc(row)" :disabled="!flowDesc(row)" placement="top" :open-delay="150" :append-to-body="true" popper-class="rrs-flow-tip"><span class="flow-name-tip">{{ row.flowName }}</span></el-tooltip><span v-else></span></template></el-table-column><el-table-column prop="auditStatus" label="审核状态" width="150" fixed="right" align="center" class-name="print-vertical-column" label-class-name="print-vertical-column"><template slot-scope="{ row }"><el-tag v-if="row.auditStatus" size="mini" :type="auditStatusType(row.auditStatus)">{{ auditStatusLabel(row.auditStatus) }}</el-tag></template></el-table-column></el-table></div>
+                </template></el-table-column><el-table-column prop="submitTime" label="提交时间" width="170" align="center"></el-table-column><el-table-column prop="flowName" label="审批流程" min-width="175"><template slot-scope="{ row }"><span v-if="row.flowName" style="display:inline-flex;align-items:center;gap:6px;"><el-tag v-if="row.flowType" class="flow-type-tag" size="mini" :type="flowTypeTagType(row.flowType)">{{ flowTypeLabel(row.flowType) }}</el-tag><el-tooltip :content="flowDesc(row)" :disabled="!flowDesc(row)" placement="top" :open-delay="150" :append-to-body="true" popper-class="rrs-flow-tip"><span class="flow-name-tip">{{ row.flowName }}</span></el-tooltip></span><span v-else></span></template></el-table-column><el-table-column prop="auditStatus" label="审核状态" width="150" fixed="right" align="center" class-name="print-vertical-column" label-class-name="print-vertical-column"><template slot-scope="{ row }"><el-tag v-if="row.auditStatus" size="mini" :type="auditStatusType(row.auditStatus)">{{ auditStatusLabel(row.auditStatus) }}</el-tag></template></el-table-column></el-table></div>
         </div>
         <div class="section-card section-reason-advice print-section"><div class="section-header" @click="toggleSection('reasonAdvice')" style="cursor:pointer;user-select:none;"><div class="section-dot"></div><div class="section-title">原因和建议</div><i :class="sectionExpanded.reasonAdvice ? 'el-icon-arrow-up' : 'el-icon-arrow-down'" style="margin-left:auto;font-size:13px;color:var(--c-text-3);"></i></div><div v-show="sectionExpanded.reasonAdvice" class="reason-advice-body" style="padding:20px 22px;"><div class="reason-advice-grid" style="display:grid;grid-template-columns:1fr 1fr;gap:16px;"><div><div style="font-size:12px;font-weight:600;color:var(--c-text-2);margin-bottom:6px;">调整原因</div><el-input :value="activeLog.adjustReason || ''" type="textarea" :rows="4" size="small" disabled></el-input></div><div><div style="font-size:12px;font-weight:600;color:var(--c-text-2);margin-bottom:6px;">调整建议</div><el-input :value="activeLog.adjustAdvice || ''" type="textarea" :rows="4" size="small" disabled></el-input></div></div></div></div>
         <div class="section-card section-flow-status print-section"><div class="section-header" @click="toggleSection('flowStatus')" style="cursor:pointer;user-select:none;"><div class="section-dot"></div><div class="section-title">当前流程状态</div><el-tooltip v-if="activeLog.flowName" :content="flowDesc(activeLog)" :disabled="!flowDesc(activeLog)" placement="top" :open-delay="150" :append-to-body="true" popper-class="rrs-flow-tip"><el-tag size="mini" type="info">流程名称：{{ activeLog.flowName }}</el-tag></el-tooltip><i :class="sectionExpanded.flowStatus ? 'el-icon-arrow-up' : 'el-icon-arrow-down'" style="margin-left:auto;font-size:13px;color:var(--c-text-3);"></i></div><div v-show="sectionExpanded.flowStatus" class="section-body"><div v-if="flowStepList.length === 0" style="color:var(--c-text-3);font-size:13px;padding:8px 0;">暂无流程步骤</div><el-table
@@ -94,7 +95,7 @@
                         </el-table-column>
                         <el-table-column label="处理结果" min-width="100">
                             <template slot-scope="{ row }">
-                                <el-tag v-if="row.processAction" size="mini" :type="row.processAction === 'approve' ? 'success' : (row.processAction === 'reject' ? 'danger' : 'info')">{{ processActionLabel(row.processAction) }}</el-tag>
+                                <el-tag v-if="row.processAction" size="mini" :type="row.processAction === 'approve' ? 'success' : (row.processAction === 'reject' ? 'danger' : 'info')">{{ processActionLabel(row.processAction, row) }}</el-tag>
                             </template>
                         </el-table-column>
                         <el-table-column label="处理时间" min-width="160" align="center">
@@ -170,10 +171,13 @@
                     this.$message.error({ message: e, duration: 10000, showClose: true });
                 }
             },
+
+            // 按流程 ID 读取流程描述文案
             flowDesc(flow) {
-                return this.flowDescMap[flow.flowId] || '';
+                return flow && flow.flowId != null ? (this.flowDescMap[flow.flowId] || '') : '';
             },
-            // 投资池类型按前端字典显示。
+
+            // 投资池类型按前端字典显示
             poolTypeLabel(code) {
                 return {
                     stock: '股票',
@@ -186,19 +190,23 @@
                     other: '其他'
                 }[code] || code || '';
             },
-            // 联动、互斥与手工调整使用统一标签颜色。
+
+            // 联动、互斥与手工调整使用统一标签颜色
             adjustTypeTagType(type) {
                 return type === '互斥调整' ? 'danger' : type === '联动调整' ? 'warning' : 'info';
             },
-            // 可空数值保持空白，零值仍显示为 0。
+
+            // 可空数值保持空白，零值仍显示为 0
             emptyNumber(value) {
                 return value == null ? '' : value;
             },
-            // 按原始百分数值显示换手率。
+
+            // 按原始百分数值显示换手率
             formatPercent(value) {
                 return value == null || value === '' ? '' : value + '%';
             },
-            // 交易市场由前端字典显示中文。
+
+            // 交易市场由前端字典显示中文
             marketLabel(code) {
                 return {
                     SSE: '上海证券交易所',
@@ -206,7 +214,8 @@
                     HKEX: '香港交易所'
                 }[code] || code || '';
             },
-            // 股票研究评级编码转展示文案。
+
+            // 股票研究评级编码转展示文案
             ratingLabel(code) {
                 return {
                     buy: '买入',
@@ -216,15 +225,51 @@
                     sell: '卖出'
                 }[code] || code || '';
             },
-            // 股票评级沿用证券评级标签配色。
-            ratingTagType() {
-                return 'success';
+
+            // 股票评级按正向/中性/负向区分标签配色
+            ratingTagType(code) {
+                return {
+                    buy: 'success',
+                    overweight: 'success',
+                    neutral: 'info',
+                    underweight: 'warning',
+                    sell: 'danger'
+                }[code] || 'info';
+            },
+
+            // 当前批次调库记录高亮样式
+            getCurrentAdjustBatchRowClass({ row }) {
+                if (!row) return '';
+                if (this.adjustBatchNo && row.adjustBatchNo === this.adjustBatchNo) return 'current-adjust-batch-row';
+                if (this.adjustLogId != null && String(row.id) === String(this.adjustLogId)) return 'current-adjust-batch-row';
+                return '';
+            },
+
+            // 审批流程类型展示名称
+            flowTypeLabel(type) {
+                const map = {
+                    whitelistInbound: '白名单', simpleInbound: '简易', normalInbound: '默认调入',
+                    specialInbound: '特殊审批', upgradeInbound: '上调', downgradeInbound: '下调',
+                    normalOutbound: '调出', fastInbound: '快速调入', fastOutbound: '快速调出',
+                    batchInbound: '批量调入', batchOutbound: '批量调出'
+                };
+                return map[type] || type || '';
+            },
+
+            // 审批流程类型标签颜色
+            flowTypeTagType(type) {
+                if (type === 'batchInbound' || type === 'batchOutbound') return '';
+                if (type === 'whitelistInbound' || type === 'simpleInbound' || type === 'fastInbound' || type === 'fastOutbound') return 'success';
+                if (type === 'specialInbound' || type === 'downgradeInbound') return 'warning';
+                if (type === 'normalOutbound') return 'danger';
+                return 'info';
             },
 
             // 切换详情区块的展开状态
             toggleSection(name) {
                 this.$set(this.sectionExpanded, name, !this.sectionExpanded[name]);
             },
+
             // 展开详情内容并导出 PDF，完成后恢复展开状态
             handleExportPdf() {
                 if (this.loading) {
@@ -246,10 +291,12 @@
                     }
                 });
             },
+
             // 将调整方向编码转换为展示文案
             adjustModeLabel(value) {
                 return value === 'in' || value === '调入' ? '调入' : value === 'out' || value === '调出' ? '调出' : value || '';
             },
+
             // 将审核状态编码转换为展示文案
             auditStatusLabel(value) {
                 const labels = {
@@ -263,6 +310,7 @@
                 };
                 return labels[String(value)] || value || '';
             },
+
             // 根据审核状态返回统一标签配色
             auditStatusType(value) {
                 const types = {
@@ -276,6 +324,7 @@
                 };
                 return types[String(value)] || 'info';
             },
+
             // 将流程步骤状态转换为展示文案
             stepStatusLabel(value) {
                 const labels = {
@@ -288,10 +337,12 @@
                 };
                 return labels[value] || value || '';
             },
+
             // 根据流程步骤状态返回标签配色
             stepStatusType(value) {
                 return value === 'approve' ? 'success' : value === 'reject' ? 'danger' : value === 'pending' ? 'warning' : 'info';
             },
+
             // 当前流程状态表格行合并：前三列按各自业务含义分别合并
             flowStepSpanMethod({ rowIndex, columnIndex }) {
                 if (columnIndex > 2) return { rowspan: 1, colspan: 1 };
@@ -384,7 +435,11 @@
             },
 
             // 将流程处理动作转换为展示文案
-            processActionLabel(value) {
+            processActionLabel(value, row) {
+                if (row && row.nodeLabel && row.nodeLabel.indexOf('修改') >= 0) {
+                    if (value === 'approve') return '提交';
+                    if (value === 'reject') return '终止流程';
+                }
                 const labels = {
                     approve: '通过',
                     reject: '驳回',
@@ -394,10 +449,12 @@
                 };
                 return labels[value] || value || '';
             },
+
             // 按调库日志和附件分类筛选已保存的附件
             attachmentsByLog(logId, prefix) {
                 return this.attachments.filter(file => String(file.mainId) === String(logId) && String(file.attachmentCategory || '').indexOf(prefix) === 0);
             },
+
             // 下载已保存的附件并保留原始文件名
             async downloadAttachment(file) {
                 try {
@@ -413,15 +470,19 @@
                     this.$message.error(e.message || '附件下载失败');
                 }
             },
-            // 实时加载基础信息，日志保留申请时的行业和评级。
+
+            // 实时加载基础信息，日志保留申请时的行业和评级
             async loadDetail(stockCode) {
                 this.loading = true;
                 this.pageError = '';
                 const requestId = ++this.detailRequestId;
                 try {
                     const query = { stockCode, adjustLogId: this.adjustLogId, adjustBatchNo: this.adjustBatchNo, targetPoolId: this.targetPoolId };
+                    const detailReq = { stockCode };
+                    if (this.adjustLogId != null && this.adjustLogId !== '') detailReq.adjustLogId = this.adjustLogId;
+                    if (this.adjustBatchNo) detailReq.adjustBatchNo = this.adjustBatchNo;
                     const [stock, pools, logs] = await Promise.all([
-                        this.apiPost('/api/v1/stockPoolAdjust/queryStockDetail', { stockCode }),
+                        this.apiPost('/api/v1/stockPoolAdjust/queryStockDetail', detailReq),
                         this.apiPost('/api/v1/stockPoolAdjust/queryStockPoolStatus', { stockCode }),
                         this.apiPost('/api/v1/stockPoolAdjust/queryAdjustLogList', query)
                     ]);
@@ -444,11 +505,14 @@
                     this.adjustBatchNo = adjustBatchNo;
                     this.flowStepList = steps || [];
                 } catch (e) {
-                    if (requestId === this.detailRequestId) this.pageError = e.message || '股票调库详情加载失败';
+                    if (requestId === this.detailRequestId) {
+                        this.pageError = e.message || '股票调库详情加载失败';
+                    }
                 } finally {
                     if (requestId === this.detailRequestId) this.loading = false;
                 }
             },
+
             // 关闭当前工作台页签，独立打开时返回上一页
             backToList() {
                 if (window.RrsWorkbench.closeActiveTab()) return;

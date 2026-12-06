@@ -81,7 +81,9 @@
                     <i slot="prefix" class="el-input__icon el-icon-document"></i>
                 </el-input>
 
-
+                <el-input v-model.trim="searchForm.stockName" placeholder="股票名称" clearable size="small" style="width:180px;" @keyup.enter.native="handleSearch">
+                    <i slot="prefix" class="el-input__icon el-icon-tickets"></i>
+                </el-input>
 
                 <el-date-picker
                     v-model="searchForm.entryTimeRange"
@@ -95,12 +97,12 @@
                     value-format="yyyy-MM-dd">
                 </el-date-picker>
 
-                <el-input v-model.trim="searchForm.adjusterName" placeholder="调整人" clearable size="small" style="width:140px;">
+                <el-input v-model.trim="searchForm.adjusterName" placeholder="调整人" clearable size="small" style="width:140px;" @keyup.enter.native="handleSearch">
                     <i slot="prefix" class="el-input__icon el-icon-user"></i>
                 </el-input>
 
-                <el-checkbox v-model="searchForm.myManagedStocks">我分管股票</el-checkbox>
-                <el-checkbox v-model="searchForm.myStocks">我的自选股</el-checkbox>
+                <el-checkbox v-model="searchForm.myManagedStocks" @change="handleSearch">我分管股票</el-checkbox>
+                <el-checkbox v-model="searchForm.myStocks" @change="handleSearch">我的自选股</el-checkbox>
                 <el-button type="primary" size="small" icon="el-icon-search" @click="handleSearch">查询</el-button>
                 <el-button size="small" icon="el-icon-refresh" @click="handleReset">重置</el-button>
                 <el-button size="small" icon="el-icon-download" :loading="exporting" @click="handleExport">导出</el-button>
@@ -128,17 +130,17 @@
         <!-- 表格卡片 -->
         <div class="table-card">
             <el-table ref="stockTableRef" :data="tableData" v-loading="loading" stripe border size="small" style="width:100%;">
-                <el-table-column label="序号" width="50" align="center">
+                <el-table-column label="序号" width="50" fixed="left" align="center">
                     <template slot-scope="{ $index }">
                         {{ (pagination.pageIndex - 1) * pagination.pageSize + $index + 1 }}
                     </template>
                 </el-table-column>
-                <el-table-column prop="stockName" label="股票名称" min-width="240" show-overflow-tooltip>
+                <el-table-column prop="stockName" label="股票名称" width="200" fixed="left" show-overflow-tooltip>
                     <template slot-scope="{ row }">
                         <span class="desc-link" @click="openStockAdjustDetail(row)">{{ row.stockName || '' }}</span>
                     </template>
                 </el-table-column>
-                <el-table-column prop="stockCode" label="股票代码" min-width="130">
+                <el-table-column prop="stockCode" label="股票代码" width="130" fixed="left">
                     <template slot-scope="{ row }">
                         <span class="desc-link" @click="openStockAdjustDetail(row)">{{ row.stockCode || '' }}</span>
                     </template>
@@ -149,9 +151,20 @@
                 <el-table-column prop="targetPoolName" label="投资池" min-width="180" show-overflow-tooltip></el-table-column>
                 <el-table-column prop="adjusterName" label="调整人" min-width="100"></el-table-column>
                 <el-table-column prop="entryTime" label="入池时间" min-width="170" align="center">
-                    <template slot-scope="{ row }">{{ row.entryTime ? moment(row.entryTime).format('YYYY-MM-DD HH:mm') : '' }}</template>
+                    <template slot-scope="{ row }">{{ row.entryTime ? moment(row.entryTime).format('YYYY-MM-DD HH:mm:ss') : '' }}</template>
                 </el-table-column>
-                <el-table-column label="操作" min-width="170" fixed="right" align="center"><template slot-scope="{ row }"><el-button type="text" size="mini" :loading="!!favoriteLoading[row.stockCode]" @click="toggleFavorite(row)">{{ isFavorited(row) ? '从我的股票池移除' : '添加到我的股票池' }}</el-button></template></el-table-column>
+                <el-table-column label="操作" width="60" fixed="right" align="center">
+                    <template slot-scope="{ row }">
+                        <el-button
+                                class="favorite-action"
+                                :class="{ 'is-favorite': isFavorited(row) }"
+                                :title="isFavorited(row) ? '点击取消收藏' : '点击添加收藏'"
+                                :disabled="!!favoriteLoading[row.stockCode]"
+                                @click="toggleFavorite(row)" size="mini" type="text">
+                            <i :class="favoriteLoading[row.stockCode] ? 'el-icon-loading' : (isFavorited(row) ? 'el-icon-star-on' : 'el-icon-star-off')"></i>
+                        </el-button>
+                    </template>
+                </el-table-column>
             </el-table>
             <div class="pagination-wrap">
                 <el-pagination
@@ -183,6 +196,7 @@
                 searchForm: { // 列表查询条件
                     poolIds: [], // 选中的投资池 ID 列表
                     stockCode: '', // 股票代码关键词
+                    stockName: '', // 股票名称关键词（含简称）
                     entryTimeRange: null,  // 入池时间范围 [startDate, endDate]
                     adjusterName: '', // 调整人姓名关键词
                     myManagedStocks: false, // 仅查询当前用户分管股票
@@ -237,11 +251,12 @@
             window.clearTimeout(this.resizeLayoutTimer);
         },
         methods: {
-            // 当前用户的自选状态来自股票查询结果。
+            // 当前用户的自选状态来自股票查询结果
             isFavorited(row) {
                 return row.myStockPoolId != null;
             },
-            // 添加自选，或确认后移除，同一代码所有池记录同步展示。
+
+            // 添加自选，或确认后移除，同一代码所有池记录同步展示
             async toggleFavorite(row) {
                 const code = row.stockCode;
                 if (!code || this.favoriteLoading[code]) return;
@@ -260,15 +275,18 @@
                     this.$set(this.favoriteLoading, code, false);
                 }
             },
-            // 可空数值保持空白，零值仍显示为 0。
+
+            // 可空数值保持空白，零值仍显示为 0
             emptyNumber(value) {
                 return value == null ? '' : value;
             },
-            // 按原始百分数值显示换手率。
+
+            // 按原始百分数值显示换手率
             formatPercent(value) {
                 return value == null || value === '' ? '' : value + '%';
             },
-            // 交易市场由前端字典显示中文。
+
+            // 交易市场由前端字典显示中文
             marketLabel(code) {
                 return {
                     SSE: '上海证券交易所',
@@ -276,7 +294,8 @@
                     HKEX: '香港交易所'
                 }[code] || code || '';
             },
-            // 股票研究评级编码转展示文案。
+
+            // 股票研究评级编码转展示文案
             ratingLabel(code) {
                 return {
                     buy: '买入',
@@ -286,11 +305,19 @@
                     sell: '卖出'
                 }[code] || code || '';
             },
-            // 股票评级沿用证券评级标签配色。
-            ratingTagType() {
-                return 'success';
+
+            // 股票评级按正向/中性/负向区分标签配色
+            ratingTagType(code) {
+                return {
+                    buy: 'success',
+                    overweight: 'success',
+                    neutral: 'info',
+                    underweight: 'warning',
+                    sell: 'danger'
+                }[code] || 'info';
             },
-            // 在工作台打开对应股票的调库详情页。
+
+            // 在工作台打开对应股票的调库详情页
             openStockAdjustDetail(row) {
                 const code = row.stockCode || '';
                 const name = row.stockName || code;
@@ -310,6 +337,7 @@
                 window.RrsAuth.appendUserParams(params);
                 window.location.href = this.pagePaths.stockPoolAdjustDetail + '?' + params.toString();
             },
+
             // 加载投资池树
             async loadPoolTree() {
                 try {
@@ -451,6 +479,7 @@
                 return {
                     poolIds: this.searchForm.poolIds.length > 0 ? this.searchForm.poolIds : null,
                     stockCode: this.searchForm.stockCode || null,
+                    stockName: this.searchForm.stockName || null,
                     entryTimeStart: this.searchForm.entryTimeRange && this.searchForm.entryTimeRange[0] ? this.searchForm.entryTimeRange[0] : null,
                     entryTimeEnd: this.searchForm.entryTimeRange && this.searchForm.entryTimeRange[1] ? this.searchForm.entryTimeRange[1] : null,
                     adjusterName: this.searchForm.adjusterName || null,
@@ -508,6 +537,7 @@
                 this.searchForm = {
                     poolIds: [],
                     stockCode: '',
+                    stockName: '',
                     entryTimeRange: null,
                     adjusterName: '', myManagedStocks: false, myStocks: false, currentUserId: window.RrsAuth.getCurrentUser().userId,
                 };

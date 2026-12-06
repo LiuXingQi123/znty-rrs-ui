@@ -363,8 +363,8 @@
 <header>
     <div class="wrap"><p class="kicker">ZNTY RRS · MODULE DATA MAP</p>
         <h1>基金临时代码管理</h1>
-        <p class="desc">维护临时基金登记与占位主档，人工选择正式基金转换，或办理取消发行、删除登记，并记录操作事件和替换明细。</p>
-        <div class="stats"><span class="stat">8 项表/表组</span><span class="stat">7 个模块接口</span><span class="stat">依据当前代码实现</span></div>
+        <p class="desc">维护临时基金登记与占位主档，支持人工选择或定时任务自动转正式基金，或办理取消发行、物理删除未引用登记，并记录操作事件和替换明细。</p>
+        <div class="stats"><span class="stat">9 项表/表组</span><span class="stat">7 个模块接口</span><span class="stat">依据当前代码实现</span></div>
     </div>
 </header>
 <main class="wrap" id="temp_fund_code_doc">
@@ -382,8 +382,8 @@
         <div class="flow">
             <div class="step"><b>1. 查询登记</b><span>按临时代码、简称、状态和操作来源筛选。</span></div>
             <div class="step"><b>2. 新增临时基金</b><span>填写四项基础信息，创建临时登记与 L 状态占位主档。</span></div>
-            <div class="step"><b>3. 人工转正式</b><span>选择已有正式基金，锁定主档并替换在途代码和有效在池关系。</span></div>
-            <div class="step"><b>4. 取消或删除</b><span>按状态和业务引用限制办理取消发行或删除登记。</span></div>
+            <div class="step"><b>3. 人工/定时转正式</b><span>选择已有正式基金或由定时任务扫描已补齐正式码的记录，锁定主档并替换在途代码和有效在池关系。</span></div>
+            <div class="step"><b>4. 取消或物理删除</b><span>按状态和业务引用限制办理取消发行或物理删除登记与临时占位主档。</span></div>
             <div class="step"><b>5. 保留追溯</b><span>保存生命周期事件、转正明细及终态业务历史。</span></div>
         </div>
     </section>
@@ -394,9 +394,9 @@
         <div class="logic">
             <article class="card"><h3>列表查询与筛选条件</h3>
                 <ul>
-                    <li>主表 <code>rrs_temp_fund_code</code>，列表允许展示软删除映射，便于检索 deleted 状态。</li>
-                    <li><code>tempFundCode / tempFundShortName</code> 模糊匹配；<code>statusList / oprtSourceList</code> 多选，页面默认来源为人工。</li>
-                    <li>按 temporary、updated、cancelled、deleted 的状态顺序，再按更新时间、创建时间、ID倒序排列；状态名称由前端字典展示。</li>
+                    <li>主表 <code>rrs_temp_fund_code</code>，列表展示未删除登记（临时、已更新、已取消）；无引用的临时登记删除时直接物理删除，删除审计留存在 <code>rrs_temp_fund_code_evt</code>。</li>
+                    <li><code>tempFundCode / tempFundShortName</code> 模糊匹配；<code>statusList</code> 支持临时、已更新、已取消多选，<code>oprtSourceList</code> 支持人工与定时任务多选，页面默认来源为人工。</li>
+                    <li>按 temporary、updated、cancelled 的状态顺序，再按更新时间、创建时间、ID倒序排列；状态名称由前端字典展示。</li>
                 </ul>
             </article>
             <article class="card"><h3>选项与正式选基金</h3>
@@ -410,22 +410,22 @@
     </section>
     <section class="panel" id="logic-2">
         <h2>新增、转正式、取消与删除</h2>
-        <p class="sub">操作使用独立基金临时代码服务，不安排定时自动转正。</p>
+        <p class="sub">人工操作与定时任务 <code>fund_temp_code_replace</code> 复用同一转正式事务与校验口径。</p>
         <span class="api">POST /api/v1/tempFundCode/addTempFundCode · editTempFundCodeToUpdated · editTempFundCodeToCancelled · deleteTempFundCode</span>
         <div class="logic">
             <article class="card"><h3>新增</h3>
                 <ul>
-                    <li>必填 <code>tempFundCode / tempFundShortName / tempMarketCode / tempSecurityType</code> 四项；不采集主体、担保或财务字段。</li>
-                    <li>校验映射和主档代码未被占用，新增登记 temporary、人工来源，并创建未删除的基金占位主档。</li>
+                    <li>必填 <code>tempFundCode / tempFundShortName / tempMarketCode / tempSecurityType</code> 四项，并支持选填 <code>tempIssueDate</code>（预计发行/成立日期）；市场选项为场外（OTC）、上交所（SSE）、深交所（SZSE）、北交所（BSE）、银行间（NIB）、港交所（HKEX）。</li>
+                    <li>校验映射和主档代码未被占用，新增登记 temporary、人工来源，并创建未删除的基金占位主档（<code>security_source='temporary'</code>、<code>source_system='MANUAL'</code>，若有预计发行日期则同步写入 <code>establishment_date</code>）。</li>
                     <li>主档全称等于简称，<code>security_status=L</code>；新增事件保存完整 INSERT 快照。</li>
                 </ul>
             </article>
-            <article class="card"><h3>转正式（核心）</h3>
+            <article class="card"><h3>转正式（人工与定时共用）</h3>
                 <ul>
-                    <li>只允许 temporary 映射；临时与正式代码必须不同，正式基金必须仍有效。按主档 ID 顺序加锁后重新读取映射并校验。</li>
-                    <li>映射保存正式主档资料，不覆盖正式基金主档。替换未删除且审核00/11的在途日志代码、名称和品种，保留批次、步骤、附件及调库资料。</li>
-                    <li>处理有效在池关系后将映射改 updated、临时主档停用为D，并写 UPDATE 事件与成功替换明细；任一失败整体回滚，不留失败技术明细。</li>
-                    <li>正式代码存在同池在途申请不阻止转换；后续审批落池时仍执行最终状态校验。</li>
+                    <li>只允许 temporary 映射；临时与正式代码必须不同，正式基金必须仍有效、未被其他临时代码关联且在 <code>ip_adjust_log_fund</code> 无历史调库记录。按主档 ID 顺序加锁后重新读取映射并校验。</li>
+                    <li>校验目标池存在、正式基金市场匹配、在途申请方向与池状态无冲突及来源/限制/互斥池关系；不重查容量、池启停和冻结期。</li>
+                    <li>映射保存正式主档资料，不覆盖正式基金主档。替换未删除且审核00/11的在途日志及其 <code>ip_adjust_fund_snapshot</code> 快照中的代码、名称、简称、市场和品种，保留批次、步骤、附件及调库资料；定时来源标记 <code>oprt_source=job</code>。</li>
+                    <li>处理有效在池关系后将映射改 updated、临时主档停用为D，并写 UPDATE 事件及登记级与业务级替换明细（<code>rrs_temp_fund_code_update_log</code>）；任一失败整体回滚。</li>
                 </ul>
             </article>
             <article class="card"><h3>取消发行</h3>
@@ -434,17 +434,17 @@
                     <li>已有申请、步骤和池状态保持原记录；不自动驳回、清理或恢复申请，后续处理可能因主档停用而受阻。</li>
                 </ul>
             </article>
-            <article class="card"><h3>删除登记</h3>
+            <article class="card"><h3>删除登记（物理删除）</h3>
                 <ul>
                     <li>只允许 temporary，且不得存在任何未删除的基金日志或基金池状态引用，终态日志也计入引用检查。</li>
-                    <li>映射改 deleted 并软删除，记录 DELETE 事件；不删除或停用占位主档，主档仍为L。</li>
+                    <li>先在 <code>rrs_temp_fund_code_evt</code> 记录 DELETE 审计快照，再物理删除 <code>rrs_temp_fund_code</code> 登记与 <code>security_source='temporary'</code> 的临时占位主档，释放该临时代码供后续重新登记。</li>
                 </ul>
             </article>
         </div>
     </section>
     <section class="panel" id="logic-3">
         <h2>转正时调库日志与池状态处理</h2>
-        <p class="sub">在途申请改码，有效在池成员按池执行“临时出 / 正式入”，已结束业务保留原样。</p>
+        <p class="sub">在途申请改码，有效在池成员按池执行“临时出 / 正式入”并统一系统日志口径，已结束业务保留原样。</p>
         <div class="logic">
             <article class="card"><h3>在途申请替换</h3>
                 <ul>
@@ -455,10 +455,10 @@
             </article>
             <article class="card"><h3>有效在池转换分支</h3>
                 <ul>
-                    <li>逐池读取 <code>audit_status=20</code>、未删除的临时代码状态，生成临时出池审计日志并软删除该状态。</li>
-                    <li>正式代码尚未在同池时，创建正式入池日志和有效状态，继承原池信息，复制所需附件；不另起新的审批流程。</li>
+                    <li>逐池读取 <code>audit_status=20</code>、未删除的临时代码状态，按统一系统口径（<code>adjuster_id=0</code>、<code>adjuster_name=系统</code>、清空流程字段、共用换码批次号、调整原因追加“临时代码→正式代码”说明）生成临时出池审计日志并软删除该状态。</li>
+                    <li>正式代码尚未在同池时，创建正式入池日志和有效状态，继承原池信息，复制所需附件，并按调入互斥配置处理配套调出；不另起新的审批流程。</li>
                     <li>正式代码已在同池时仅处理临时出池，不重复建立正式池状态；终态原日志保持原代码。</li>
-                    <li>每次成功替换写 <code>rrs_temp_fund_code_update_log</code>，与映射、主档、日志及状态变更同事务。</li>
+                    <li>每次成功替换固定写登记级映射记录及逐条业务替换明细到 <code>rrs_temp_fund_code_update_log</code>，与映射、主档、日志及状态变更同事务。</li>
                 </ul>
             </article>
         </div>
@@ -469,13 +469,14 @@
         <div class="table-wrap"><table>
             <thead><tr><th>表名</th><th>用途</th><th>读写</th><th>触发场景</th></tr></thead>
             <tbody>
-            <tr><td class="name">rrs_temp_fund_code</td><td>临时四字段、正式资料快照和生命周期映射。</td><td><span class="tag r">查询</span><span class="tag w">新增</span><span class="tag u">更新</span></td><td>登记查询、占用检查、新增、转正、取消和软删除。</td></tr>
-            <tr><td class="name">rrs_temp_fund_code_evt</td><td>登记操作完整快照与操作审计。</td><td><span class="tag w">新增</span></td><td>新增 INSERT、转正/取消 UPDATE、删除 DELETE 事件。</td></tr>
-            <tr><td class="name">rrs_temp_fund_code_update_log</td><td>成功转正的在途代码和池状态替换明细。</td><td><span class="tag w">新增</span></td><td>转正事务内记录成功替换；失败整体回滚。</td></tr>
-            <tr><td class="name">rrs_fundinfo</td><td>临时占位主档、正式候选与停用状态。</td><td><span class="tag r">查询</span><span class="tag w">新增</span><span class="tag u">更新</span></td><td>新增占位L；转正或取消改临时主档D；删除登记保持主档L。</td></tr>
+            <tr><td class="name">rrs_temp_fund_code</td><td>临时四字段、正式资料快照和生命周期映射。</td><td><span class="tag r">查询</span><span class="tag w">新增</span><span class="tag u">更新</span><span class="tag d">物理删除</span></td><td>登记查询、占用检查、新增、转正、取消和无引用物理删除。</td></tr>
+            <tr><td class="name">rrs_temp_fund_code_evt</td><td>登记操作完整快照与操作审计。</td><td><span class="tag w">新增</span></td><td>新增 INSERT、转正/取消 UPDATE、物理删除前记录 DELETE 事件。</td></tr>
+            <tr><td class="name">rrs_temp_fund_code_update_log</td><td>成功转正的登记级映射与在途/池状态替换明细。</td><td><span class="tag w">新增</span></td><td>转正事务内固定写登记级映射与逐记录替换明细；失败整体回滚。</td></tr>
+            <tr><td class="name">rrs_fundinfo</td><td>临时占位主档、正式候选与停用状态。</td><td><span class="tag r">查询</span><span class="tag w">新增</span><span class="tag u">更新</span><span class="tag d">物理删除</span></td><td>新增占位L；转正或取消改临时主档D；删除未引用临时登记时物理删除占位主档并释放代码。</td></tr>
             <tr><td class="name">dict_security_type</td><td>基金品种字典；限定 category_type=fund 且未删除。</td><td><span class="tag r">查询</span></td><td>品种下拉、基金大类校验与品种名称展示。</td></tr>
-            <tr><td class="name">ip_adjust_log_fund</td><td>在途申请代码和有效在池转换审计。</td><td><span class="tag r">查询</span><span class="tag w">新增</span><span class="tag u">更新</span></td><td>00/11日志改码；在池转换建立已生效出入池日志；删除前检查全部未删除引用。</td></tr>
-            <tr><td class="name">ip_pool_status_fund</td><td>当前有效基金池状态。</td><td><span class="tag r">查询</span><span class="tag w">新增</span><span class="tag u">更新</span></td><td>转正逐池软删除临时状态，必要时新增正式状态；删除前检查引用。</td></tr>
+            <tr><td class="name">ip_adjust_log_fund</td><td>在途申请代码和有效在池转换审计。</td><td><span class="tag r">查询</span><span class="tag w">新增</span><span class="tag u">更新</span></td><td>00/11日志改码；在池转换按系统统一口径建立已生效出入池日志；删除前检查全部未删除引用。</td></tr>
+            <tr><td class="name">ip_adjust_fund_snapshot</td><td>在途单笔基金调库信息快照。</td><td><span class="tag u">更新</span></td><td>00/11在途日志转正时同步更新对应快照中的代码、全称、简称、市场与品种；终态快照保持原样。</td></tr>
+            <tr><td class="name">ip_pool_status_fund</td><td>当前有效基金池状态。</td><td><span class="tag r">查询</span><span class="tag w">新增</span><span class="tag u">更新</span></td><td>转正逐池软删除临时状态，必要时新增正式状态并处理调入互斥；删除前检查引用。</td></tr>
             <tr><td class="name">sys_attachment</td><td>基金日志材料附件关联。</td><td><span class="tag r">查询</span><span class="tag w">新增</span></td><td>有效在池转正式且需新增正式日志时复制所需关联，保留原材料分类；在途改码保留已有附件。</td></tr>
             </tbody>
         </table></div>
@@ -483,9 +484,9 @@
     <section class="panel" id="notes">
         <h2>关键规则与当前实现说明</h2>
         <ul class="notes">
-            <li>本模块只提供人工生命周期操作，不提供定时自动转换；临时基金判定为有效登记且 status=temporary。</li>
+            <li>本模块同时支持人工转正和定时任务 <code>fund_temp_code_replace</code> 自动转正（见 <a class="back" href="scheduled-task-tables.html">定时任务管理</a>）；临时基金判定为有效登记且 status=temporary。</li>
             <li>有效临时基金进入 O32 时默认创建人工待办，开启 <code>BusinessSwitches.TEMPORARY_CODE_O32_AUTO_APPROVAL</code> 后自动通过。转正后已有待办继续由人工处理。</li>
-            <li>取消发行允许引用、会停用主档；删除登记禁止引用、保留主档L，两者业务后果不同。</li>
+            <li>取消发行允许引用、会停用主档；删除登记禁止引用、先写 DELETE 审计再物理删除登记与占位主档并释放代码，两者业务后果不同。</li>
             <li><code>sql/fund/rrs_temp_fund_code_schema.sql</code> 初始化先 DROP 再重建登记、事件、替换明细三表，会清除原数据；不提供动态 SQL 升级入口。</li>
             <li>基金当前池与终态历史分别见 <a class="back" href="fund-pool-query-tables.html">基金池查询</a>、<a class="back" href="fund-pool-adjust-history-tables.html">基金池调整历史</a>。</li>
         </ul>

@@ -57,13 +57,13 @@ test('股票基础数值和评级正确显示空值、零、百分比及市场',
 
 test('股票查询列表和导出使用相同全部筛选条件，导出不传分页', async () => {
     const { page, requests } = harness('stock_pool_query');
-    page.searchForm = { poolIds: [50, 51], stockCode: '600001', entryTimeRange: ['2026-10-01', '2026-10-08'], adjusterName: '研究员', myManagedStocks: true, myStocks: true, currentUserId: '2' };
+    page.searchForm = { poolIds: [50, 51], stockCode: '600001', stockName: '平安', entryTimeRange: ['2026-10-01', '2026-10-08'], adjusterName: '研究员', myManagedStocks: true, myStocks: true, currentUserId: '2' };
     page.apiPost = async (url, body) => { requests.push({ url, body }); return url.includes('/export') ? { contentBase64: '', fileName: '股票.xlsx', contentType: 'application/octet-stream' } : { records: [], total: 0 }; };
     await page.loadList(); await page.handleExport();
     const [list, exported] = requests;
     assert.equal(list.url, '/api/v1/stockPoolQuery/queryStockPoolPage');
     assert.equal(exported.url, '/api/v1/stockPoolQuery/exportStockPoolExcel');
-    assert.deepEqual(JSON.parse(JSON.stringify(exported.body)), { poolIds: [50, 51], stockCode: '600001', entryTimeStart: '2026-10-01', entryTimeEnd: '2026-10-08', adjusterName: '研究员', myManagedStocks: true, myStocks: true, currentUserId: '2' });
+    assert.deepEqual(JSON.parse(JSON.stringify(exported.body)), { poolIds: [50, 51], stockCode: '600001', stockName: '平安', entryTimeStart: '2026-10-01', entryTimeEnd: '2026-10-08', adjusterName: '研究员', myManagedStocks: true, myStocks: true, currentUserId: '2' });
     assert.equal(exported.body.pageIndex, undefined); assert.equal(list.body.pageIndex, 1);
 });
 

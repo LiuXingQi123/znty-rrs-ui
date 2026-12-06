@@ -363,8 +363,8 @@
 <header>
     <div class="wrap"><p class="kicker">ZNTY RRS · MODULE DATA MAP</p>
         <h1>基金池查询</h1>
-        <p class="desc">查询审批通过的基金当前池状态，关联基金资料、投资池层级和品种字典，支持条件筛选、详情查看与 Excel 导出。</p>
-        <div class="stats"><span class="stat">4 项表/表组</span><span class="stat">3 个模块接口</span><span class="stat">依据当前代码实现</span></div>
+        <p class="desc">查询审批通过的基金当前池状态，关联基金资料、投资池层级、品种字典与个人自选状态，支持条件筛选、维护“我的自选基金”、详情查看与 Excel 导出。</p>
+        <div class="stats"><span class="stat">5 项表/表组</span><span class="stat">6 个模块接口</span><span class="stat">依据当前代码实现</span></div>
     </div>
 </header>
 <main class="wrap">
@@ -389,22 +389,22 @@
     <section class="panel" id="logic-1">
         <h2>基金池分页查询</h2>
         <p class="sub">主查询以基金当前池状态为准；基金主档用于补充名称和基础资料。</p>
-        <span class="api">POST /api/v1/fundPoolQuery/queryFundPoolPage · queryFundTypeList</span>
+        <span class="api">POST /api/v1/fundPoolQuery/queryFundPoolPage · queryFundTypeList · addFundToMyPool · deleteFundFromMyPool · queryFavoritedCodeList</span>
         <div class="logic">
             <article class="card"><h3>查询主线</h3>
                 <ul>
                     <li>主表 <code>ip_pool_status_fund ips</code>，固定筛选 <code>ips.audit_status=20</code>、<code>ips.is_deleted=0</code>。</li>
-                    <li>左连接未删除的 <code>ip_investment_pool</code> 与 <code>rrs_fundinfo</code>；内连接有效基金大类 <code>dict_security_type</code>。</li>
+                    <li>左连接未删除的 <code>ip_investment_pool</code> 与 <code>rrs_fundinfo</code>；内连接有效基金大类 <code>dict_security_type</code>，并按当前用户回填个人自选状态 <code>myFundPoolId</code>。</li>
                     <li>名称优先取基金主档，缺失时取池状态：<code>COALESCE(fi.fund_name, ips.fund_name)</code>；由服务补齐投资池完整路径。</li>
                     <li>按 <code>entry_time DESC, id DESC</code> 排序；品种下拉从有效在池记录中去重，并按字典顺序展示。</li>
                 </ul>
             </article>
-            <article class="card"><h3>筛选条件</h3>
+            <article class="card"><h3>筛选条件与个人自选</h3>
                 <ul>
                     <li><code>poolIds</code>：投资池多选；池树由 <code>POST /api/v1/common/queryPoolTreeList</code> 加载，限定 <code>includeVarietyCodes=[fund]</code>。</li>
                     <li><code>fundCode</code>：基金代码模糊查询；<code>fundName</code>：基金全称或简称模糊查询；<code>securityType</code>：品种精确匹配。</li>
-                    <li><code>entryTimeStart / entryTimeEnd</code>：入池时间上下界；<code>adjusterName</code>：调整人模糊查询。</li>
-                    <li><code>pageIndex / pageSize</code>：分页参数；重置后按默认条件重新查询。</li>
+                    <li><code>entryTimeStart / entryTimeEnd</code>：入池时间上下界；<code>adjusterName</code>：调整人模糊查询；勾选“我的自选基金”时按 <code>myFunds + currentUserId</code> 过滤 <code>my_security_pool</code>。</li>
+                    <li>支持在列表行尾一键加入或移出本人自选（<code>addFundToMyPool / deleteFundFromMyPool</code>），复用 <code>my_security_pool</code> 并按基金主档锁幂等写入，不改变正式基金池状态。</li>
                 </ul>
             </article>
         </div>
@@ -440,13 +440,14 @@
             <tr><td class="name">rrs_fundinfo</td><td>基金名称及经理、管理人、托管人、净值等基础资料。</td><td><span class="tag r">查询</span></td><td>分页查询与导出时左连接主档，名称缺失时回退池状态快照。</td></tr>
             <tr><td class="name">ip_investment_pool</td><td>池名称、层级路径和基金投资池树。</td><td><span class="tag r">查询</span></td><td>加载基金池树，查询与导出时关联池名称、补齐完整路径。</td></tr>
             <tr><td class="name">dict_security_type</td><td>有效基金品种及显示名称、排序。</td><td><span class="tag r">查询</span></td><td>主查询限定基金大类；从当前有效池状态中生成品种下拉。</td></tr>
+            <tr><td class="name">my_security_pool</td><td>当前用户的个人基金自选记录（按代码、品种和市场隔离）。</td><td><span class="tag r">查询</span><span class="tag w">新增</span><span class="tag u">更新</span></td><td>我的自选基金筛选、自选状态回显、幂等加入与移除自选。</td></tr>
             </tbody>
         </table></div>
     </section>
     <section class="panel" id="notes">
         <h2>关键规则与当前实现说明</h2>
         <ul class="notes">
-            <li>本模块只读，不生成调整日志、不修改基金池状态，也不提供“我的证券池”收藏功能。</li>
+            <li>本模块不生成正式调整日志、不修改基金池状态；支持“我的自选基金”个人收藏筛选与维护（写入 <code>my_security_pool</code>，仅影响本人视图）。</li>
             <li>当前池查询只展示审核通过的状态；全状态申请流水应进入 <a class="back" href="fund-pool-adjust-history-tables.html">基金池调整历史</a>。</li>
             <li>基金类型标签统一按字典展示：closed_fund 危险色、open_fund 信息色、qdii 主色、lof 警告色、etf 成功色；空值留空。</li>
             <li>基金审核与详情的加载及处理规则见 <a class="back" href="fund-pool-adjust-approve-tables.html">基金池调库审核与详情</a>。</li>

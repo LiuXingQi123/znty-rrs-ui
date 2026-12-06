@@ -364,7 +364,7 @@
     <div class="wrap"><p class="kicker">ZNTY RRS · MODULE DATA MAP</p>
         <h1>基金池调整申请</h1>
         <p class="desc">基金独立调库链路：查询基金、查看当前池、选择调入调出池、校验规则、选择一般流程并提交基金申请。</p>
-        <div class="stats"><span class="stat">15 项表/表组</span><span class="stat">9 个模块接口</span><span class="stat">依据当前代码实现</span></div>
+        <div class="stats"><span class="stat">16 项表/表组</span><span class="stat">9 个模块接口</span><span class="stat">依据当前代码实现</span></div>
     </div>
 </header>
 <main class="wrap">
@@ -390,7 +390,7 @@
     </section>
     <section class="panel" id="logic-1">
         <h2>主页面基金查询逻辑</h2>
-        <p class="sub">基金资料直接读取主档；申请不建立单独基金信息快照表。</p>
+        <p class="sub">新发起调库传 <code>newAdjustment=true</code> 直接读取实时主档；单笔提交时同步写入 <code>ip_adjust_fund_snapshot</code> 冻结快照，供详情与审核页回放（批量调库与 Excel 导入不新增快照）。</p>
         <span class="api">POST /api/v1/fundPoolAdjust/queryFundPage · queryFundTypeList · queryFundDetail</span>
         <div class="logic">
             <article class="card"><h3>查询主线</h3>
@@ -438,8 +438,8 @@
             <article class="card"><h3>基金与投资池规则</h3>
                 <ul>
                     <li>检查基金有效性、品种、市场、证券状态，池启用与锁池、用户权限、调入调出资格和当前池状态。</li>
-                    <li>校验容量、同基金同池在途申请、近期重复、来源池、调入/调出/弹性限制、联动互斥、冻结期和开放日。</li>
-                    <li>基金不适用债券到期、主体评级矩阵、担保人、主体禁投和财务校验；不启用 <code>fund_rate_limit</code> 评分区间。</li>
+                    <li>校验容量、同顶级投资池组在途申请、近期重复（排除无效与已撤回）、来源池、调入/调出/弹性限制、联动互斥（<code>out_mutex</code> 仅阻断调出不反向展开调入）、冻结期、开放日以及目标池 <code>fund_rate_limit</code> 基金评分范围表达式。</li>
+                    <li>基金不适用债券到期、主体评级矩阵、担保人、主体禁投和财务校验；基金评分 <code>fundScore</code> 参与目标池 <code>fund_rate_limit</code> 准入校验。</li>
                     <li>报告要求按目标池和方向区分“不限 / 任一 / 内部”等配置；不能仅凭前端已通过结果跳过服务复核。</li>
                 </ul>
             </article>
@@ -462,7 +462,7 @@
                 <ul>
                     <li>服务重读权威基金名称、简称和品种，复核完整手工及关联项，不信任客户端传入的主档快照。</li>
                     <li>仅使用投资池配置的已发布一般 <code>in_flow_id / out_flow_id</code>；不展示快速或批量流程。</li>
-                    <li>生成 <code>FUND</code> 批次，手工项及联动、互斥项共享批次及流程快照，写入 <code>ip_adjust_log_fund / ip_adjust_step_fund</code>。</li>
+                    <li>生成 <code>FUND</code> 批次，手工项及联动、互斥项共享批次及流程快照，写入 <code>ip_adjust_log_fund / ip_adjust_step_fund</code>；单笔发起同时为每条调整日志写入 <code>ip_adjust_fund_snapshot</code> 主档信息快照。</li>
                     <li>初始审核状态00；审批按快照推进。最终20新增调入状态或软删除调出状态，11/21/99不落池。</li>
                 </ul>
             </article>
@@ -490,6 +490,7 @@
             <tr><td class="name">ip_pool_open_day</td><td>投资池开放日区间。</td><td><span class="tag r">查询</span></td><td>基金调入受开放日限制的投资池时校验。</td></tr>
             <tr><td class="name">ip_pool_status_fund</td><td>基金当前有效在池状态及入池时间。</td><td><span class="tag r">查询</span><span class="tag w">新增</span><span class="tag u">更新</span></td><td>申请阶段读取 audit_status=20、is_deleted=0；最终审批通过后新增调入状态或软删除调出状态。</td></tr>
             <tr><td class="name">ip_adjust_log_fund</td><td>手工及关联调整日志、基金调库字段、批次与一般流程信息。</td><td><span class="tag r">查询</span><span class="tag w">新增</span><span class="tag u">更新</span></td><td>提交生成 FUND 批次、状态 00；审批更新状态；驳回修改阶段更新调整原因和建议。</td></tr>
+            <tr><td class="name">ip_adjust_fund_snapshot</td><td>单笔基金调库提交瞬间的基金主档信息冻结快照（净值、规模、基金经理等）。</td><td><span class="tag r">查询</span><span class="tag w">新增</span></td><td>单笔提交时写入；审核与详情页传 adjustLogId / adjustBatchNo 时优先读取，批量/Excel 导入不新增快照。</td></tr>
             <tr><td class="name">ip_adjust_step_fund</td><td>基金批次节点、处理人及处理记录。</td><td><span class="tag r">查询</span><span class="tag w">新增</span><span class="tag u">更新</span></td><td>提交建立开始、发起和待处理步骤；审批推进、会签、驳回与重提时读写。</td></tr>
             <tr><td class="name">wf_flow_definition / wf_flow_version / wf_flow_node / wf_flow_edge</td><td>一般流程定义、已发布版本、节点与连线。</td><td><span class="tag r">查询</span></td><td>选择一般流程并生成申请流程快照；本模块不提供快速或批量流程选项。</td></tr>
             <tr><td class="name">wf_node_approval_config / wf_node_approval_handler</td><td>一般审批节点策略与配置处理人。</td><td><span class="tag r">查询</span></td><td>读取发布版本的审批配置和处理人，识别人工、自动及 O32 策略，生成或推进步骤。</td></tr>
@@ -503,7 +504,7 @@
     <section class="panel" id="notes">
         <h2>关键规则与当前实现说明</h2>
         <ul class="notes">
-            <li>基金使用独立日志、步骤和池状态表；不存在额外基金信息快照表。日志记录一般流程信息，步骤关联发布版本节点。</li>
+            <li>基金使用独立日志、步骤、池状态与单笔信息快照表（<code>ip_adjust_fund_snapshot</code>，遵循无二级索引规范）。新发起页面读取实时主档，历史详情与审核页优先展示快照值；批量调库和 Excel 导入不写入快照，查看时自动回退主档。</li>
             <li>最终审批落池前锁定基金主档，按最新基金、目标池和关系重新校验整批调整项；在途冲突检查排除当前审批批次。</li>
             <li>有效临时基金主档状态 L 可参加申请。有效临时基金进入 O32 时默认创建人工待办，开启 <code>BusinessSwitches.TEMPORARY_CODE_O32_AUTO_APPROVAL</code> 后自动通过。</li>
             <li>转正式仅替换00/11在途基金日志代码及相关正式资料，保留原批次、步骤和附件；终态、已提交 Excel 历史及净值历史不迁移。</li>

@@ -120,14 +120,14 @@ test('基金四字段、只读正式快照和工作台文档入口完整', () =>
     const { page } = harness();
     const addDialog = html.split('title="新增基金临时代码"')[1].split('</el-dialog>')[0];
     assert.deepEqual([...addDialog.matchAll(/prop="([^"]+)"/g)].map(match => match[1]), [
-        'tempFundShortName', 'tempFundCode', 'tempMarketCode', 'tempSecurityType'
+        'tempFundShortName', 'tempFundCode', 'tempMarketCode', 'tempSecurityType', 'tempIssueDate'
     ]);
     assert.match(html, /:value="updateForm.tempFundCode" disabled/);
-    assert.match(html, /:value="marketName\(updateForm.marketCode\)" disabled/);
+    assert.match(html, /:value="marketName\(updateForm\.marketCode\)"[^>]*disabled/);
     assert.match(html, /:remote-method="searchFormalFundOptions"/);
-    assert.doesNotMatch(html, /tempCompany|tempMitigation|tempIssueDate|tempMaturityDate|el-date-picker/);
+    assert.doesNotMatch(html, /tempCompany|tempMitigation|tempMaturityDate/);
     assert.deepEqual(plain(page.marketOptions).map(item => item.value), [
-        'SSE', 'SZSE', 'NIB', 'BSE', 'COMPANY', 'OTC', 'HKEX', 'QDII', 'JWCW', 'UNKNOWN', 'OTHER'
+        'SSE', 'SZSE', 'NIB', 'BSE', 'OTC', 'HKEX', 'QDII', 'JWCW', 'UNKNOWN', 'OTHER'
     ]);
     const index = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
     assert.match(index, /page: 'pages\/temp_fund_code\.html\?v=1'/);
@@ -212,7 +212,7 @@ test('产品类型来自基金接口，新增默认值仅包含四字段', async
     assert.deepEqual(request.body, {});
     page.openAddDialog();
     assert.deepEqual(plain(page.addForm), {
-        tempFundCode: '', tempFundShortName: '', tempMarketCode: 'SSE', tempSecurityType: 'open_fund'
+        tempFundCode: '', tempFundShortName: '', tempMarketCode: 'SSE', tempSecurityType: 'open_fund', tempIssueDate: ''
     });
     assert.equal(page.securityTypeName('open_fund'), '开放式基金');
     assert.equal(page.securityTypeName('open_fund', '后端不同简称'), '开放式基金');
@@ -415,10 +415,10 @@ test('取消确认说明停用和阻塞影响，确认取消不请求业务接�
     assert.equal(page.actionBusy, false);
 });
 
-test('删除确认说明仅删映射且保留主档，拒绝确认不请求', async () => {
+test('删除确认说明物理删除临时登记与占位主档并释放代码，拒绝确认不请求', async () => {
     const { page, requests, confirmations } = harness();
     await page.handleDelete(temporaryRow());
-    assert.match(confirmations[0].text, /仅删除临时代码映射.*基金占位主档将保留/);
+    assert.match(confirmations[0].text, /物理移除临时登记与临时基金占位主档.*释放该临时代码/);
     assert.equal(requests[0].url, '/api/v1/tempFundCode/deleteTempFundCode');
     assert.deepEqual(requests[0].body, { id: 7, operatorId: '42' });
     const count = requests.length;

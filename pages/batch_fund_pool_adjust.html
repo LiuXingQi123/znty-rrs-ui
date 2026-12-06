@@ -274,7 +274,7 @@
                     </el-table-column>
                     <!-- 固定列须用 width 不用 min-width，否则 Element UI 列宽计算不稳定导致错位 -->
                     <el-table-column prop="fundShortName" label="基金简称" width="150" fixed="left" show-overflow-tooltip></el-table-column>
-                    <el-table-column prop="fundCode" label="基金代码" min-width="130">
+                    <el-table-column prop="fundCode" label="基金代码" width="130" fixed="left">
                         <template slot-scope="{ row }"><span class="security-code">{{ row.fundCode || '' }}</span></template>
                     </el-table-column>
                     <el-table-column prop="fundName" label="基金全称" min-width="220" show-overflow-tooltip></el-table-column>
@@ -327,6 +327,20 @@
                     </div>
                 </div>
                 <el-table ref="adjustReviewTableRef" :data="adjustReviewList" stripe border size="small" style="width:100%;" :row-class-name="getAdjustReviewRowClass" empty-text="暂无校验结果">
+                    <el-table-column width="48" align="center" class-name="check-selection-column"
+                                     label-class-name="check-selection-column">
+                        <template slot="header" slot-scope="scope">
+                            <el-checkbox :value="allReviewRowsSelected"
+                                         :indeterminate="selectedAdjustReviewList.length > 0 && !allReviewRowsSelected"
+                                         :disabled="submitLoading || !selectableAdjustReviewList.length"
+                                         aria-label="全选可调整项" @change="setAllReviewRowsSelected"></el-checkbox>
+                        </template>
+                        <template slot-scope="{ row }">
+                            <el-checkbox :value="row.groupValid && row.selected" :disabled="submitLoading || !row.groupValid"
+                                         :aria-label="'勾选调库项 ' + row.fundCode"
+                                         @change="setReviewRowSelected(row, $event)"></el-checkbox>
+                        </template>
+                    </el-table-column>
                     <el-table-column label="序号" width="50" align="center">
                         <template slot-scope="{ $index }">{{ $index + 1 }}</template>
                     </el-table-column>
@@ -358,6 +372,10 @@
                                 </el-option>
                             </el-select>
                             </el-tooltip>
+                            <!-- 只读流程用标签展示，悬停展示流程定义里的描述 -->
+                            <el-tooltip v-else-if="row.itemTag !== 'manual' && row.flowType" :content="flowDesc(row)" :disabled="!flowDesc(row)" placement="top" :open-delay="150" :append-to-body="true" popper-class="rrs-flow-tip">
+                                <el-tag size="mini" :type="getFlowOptionTagType(row)">{{ row.flowName || flowTypeLabel(row.flowType) }}</el-tag>
+                            </el-tooltip>
                         </template>
                     </el-table-column>
                     <el-table-column label="调整说明" min-width="280">
@@ -367,6 +385,7 @@
                                 <ol class="fail-reason-list">
                                     <li v-for="(reason, ri) in row.failReasons" :key="ri">{{ reason }}</li>
                                 </ol>
+                                <div v-if="row.warningStr">提示：{{ row.warningStr }}</div>
                             </div>
                             <span v-else class="fail-reason-pass">{{ row.adjustNote || '' }}</span>
                         </template>
@@ -747,6 +766,8 @@
                 materialCardExpanded: true,              // 调整材料展开状态
                 checkLoading: false,                     // 下一步校验加载状态
                 checkSeq: 0,                             // 校验请求序号，忽略退出工作台后的旧响应
+                fundListSeq: 0,                          // 候选基金列表请求序号，防止慢响应覆盖新状态
+                reportRequestIds: { internal: 0, external: 0 }, // 报告分页请求序号
                 submitLoading: false,                    // 提交加载状态
                 flowDialogVisible: false,                // 调库流程确认弹窗显示状态
                 searchForm: { poolIds: [] },             // 投资池筛选条件
@@ -879,7 +900,7 @@
                 return Object.keys(this.selectedFundMap).map(code => this.selectedFundMap[code])
             },
 
-            // 只保留主项存在且所有关系明细都通过的完整基金组。
+            // 只保留主项存在且所有关系明细都通过的完整基金组
             submittableReviewList() {
                 const groups = {}
                 this.adjustReviewList.forEach(row => {
@@ -891,14 +912,30 @@
                 return this.adjustReviewList.filter(row => validKeys.indexOf(this.reviewGroupKey(row)) >= 0)
             },
 
-            // 可提交调库项数量
-            validCount() {
-                return this.submittableReviewList.length
+            // 可勾选的调库项（完整通过的基金调库组）
+            selectableAdjustReviewList() {
+                return this.submittableReviewList
             },
 
-            // 可提交的手工调整项（联动/互斥项共用同组手工项的流程，无需单独选流程）
+            // 当前已勾选的调库项
+            selectedAdjustReviewList() {
+                return this.selectableAdjustReviewList.filter(row => row.selected)
+            },
+
+            // 是否已全选可调整项
+            allReviewRowsSelected() {
+                return this.selectableAdjustReviewList.length > 0
+                    && this.selectedAdjustReviewList.length === this.selectableAdjustReviewList.length
+            },
+
+            // 已勾选可提交调库项数量
+            validCount() {
+                return this.selectedAdjustReviewList.length
+            },
+
+            // 已勾选可提交的手工调整项（联动/互斥项共用同组手工项的流程，无需单独选流程）
             validManualAdjustReviewList() {
-                return this.submittableReviewList.filter(item => item.itemTag === 'manual')
+                return this.selectedAdjustReviewList.filter(item => item.itemTag === 'manual')
             },
 
             // 有效手工调整项是否都已选择审批流程（仅手工项需要选流程）
@@ -911,30 +948,37 @@
             internalReportPageData() {
                 return this.internalReportData
             },
+
             // 外部报告当前页数据
             externalReportPageData() {
                 return this.externalReportData
             },
+
             // 报告类型选项
             reportTypeOptions() {
                 return Object.keys(this.reportTypeDict)
             },
+
             // 内部报告类型选项
             internalReportTypeOptions() {
                 return this.reportTypeOptions
             },
+
             // 外部报告类型选项
             externalReportTypeOptions() {
                 return this.reportTypeOptions
             },
+
             // 弹窗临时已选报告总数
             totalSelectedReports() {
                 return this.selectedInternalReports.length + this.selectedExternalReports.length
             },
+
             // 基金报告材料总数
             creditMaterialCount() {
                 return this.selectedCreditReports.length + this.creditReportFiles.length
             },
+
             // 其他附件材料总数
             otherMaterialCount() {
                 return this.selectedMaterialReports.length + this.materialFiles.length
@@ -976,8 +1020,10 @@
                     this.$message.error({ message: e, duration: 10000, showClose: true });
                 }
             },
+
+            // 按流程 ID 读取流程描述文案
             flowDesc(flow) {
-                return this.flowDescMap[flow.flowId] || '';
+                return flow && flow.flowId != null ? (this.flowDescMap[flow.flowId] || '') : '';
             },
 
             // 在池数量类型 code → 中文（后端只返 code）
@@ -1004,7 +1050,8 @@
                 if (adjustType === '关联调整') return 'info'
                 return 'info'
             },
-            // 初始化基金池筛选树、产品类型及当前用户可调整投资池。
+
+            // 初始化基金池筛选树、产品类型及当前用户可调整投资池
             async initPage() {
                 this.loading = true
                 try {
@@ -1012,10 +1059,10 @@
                         this.apiPost('/api/v1/common/queryPoolTreeList', { includeVarietyCodes: ['fund'] }),
                         this.apiPost('/api/v1/fundPoolAdjust/queryFundTypeList', {})
                     ])
-                    // 构建既有投资池筛选树。
+                    // 构建既有投资池筛选树
                     this.poolTreeData = this.buildPoolTree(poolTreeList || [])
                     this.fundTypeOptions = fundTypeList || []
-                    // 加载用户有权限的基金叶子池。
+                    // 加载用户有权限的基金叶子池
                     await this.loadPoolPage()
                 } catch (e) {
                     this.$message.error({ message: e, duration: 10000, showClose: true })
@@ -1180,7 +1227,9 @@
             // 重置工作台状态
             resetWorkbench() {
                 this.checkSeq++
+                this.fundListSeq++
                 this.checkLoading = false
+                this.selectionSyncing = false
                 this.adjustStep = 1
                 this.fundSearchForm = { fundCode: '', fundShortName: '', securityType: '', fundAdministrator: '' }
                 this.fundPagination = { pageIndex: 1, pageSize: 10, total: 0 }
@@ -1199,28 +1248,36 @@
                 this.adjustReviewList = []
             },
 
-            // 查询选定投资池及方向下的候选基金。
+            // 查询选定投资池及方向下的候选基金
             async loadFundList() {
                 if (!this.currentPool.id) return
+                const requestSeq = ++this.fundListSeq
+                const poolId = this.currentPool.id
+                const direction = this.direction
                 this.fundLoading = true
                 try {
                     const data = await this.apiPost('/api/v1/batchFundPoolAdjust/queryFundPage', {
-                        currentUserId: this.currentUserId, poolId: this.currentPool.id, direction: this.direction,
+                        currentUserId: this.currentUserId, poolId: poolId, direction: direction,
                         fundCode: this.fundSearchForm.fundCode || null,
                         fundShortName: this.fundSearchForm.fundShortName || null,
                         securityType: this.fundSearchForm.securityType || null,
                         fundAdministrator: this.fundSearchForm.fundAdministrator || null,
                         pageIndex: this.fundPagination.pageIndex, pageSize: this.fundPagination.pageSize
                     })
+                    if (requestSeq !== this.fundListSeq || poolId !== this.currentPool.id || direction !== this.direction) return
                     this.selectionSyncing = true
                     this.fundTableData = data.records || []
                     this.fundPagination.total = data.total || 0
                 } catch (e) {
+                    if (requestSeq !== this.fundListSeq) return
+                    this.selectionSyncing = false
                     this.$message.error({ message: e, duration: 10000, showClose: true })
                     return
-                } finally { this.fundLoading = false }
+                } finally {
+                    if (requestSeq === this.fundListSeq) this.fundLoading = false
+                }
                 this.$nextTick(() => {
-                    // 恢复跨页基金勾选并重新计算固定列。
+                    // 恢复跨页基金勾选并重新计算固定列
                     this.restoreCurrentPageSelection()
                     this.refreshTableLayout('fundTableRef')
                 })
@@ -1289,14 +1346,14 @@
                 if (this.$refs.fundTableRef) this.$refs.fundTableRef.clearSelection()
             },
 
-            // 逐基金校验目标池调整，并保留完整手工、联动和互斥结果。
+            // 逐基金校验目标池调整，并保留完整手工、联动和互斥结果
             async goToStep2() {
                 if (this.checkLoading) return
                 if (!this.selectedFunds.length) {
                     this.$message.warning('请至少选择一只基金');
                     return
                 }
-                // 进入校验结果前确认整批基金调库信息已经填写完整。
+                // 进入校验结果前确认整批基金调库信息已经填写完整
                 const infoError = this.validateFundAdjustInfo()
                 if (infoError) {
                     this.$message.warning(infoError)
@@ -1310,15 +1367,17 @@
                 try {
                     const data = await this.apiPost('/api/v1/batchFundPoolAdjust/checkAdjust', {
                         currentUserId: this.currentUserId, poolId: this.currentPool.id, direction: this.direction,
+                        fundScore: Number(this.fundAdjustForm.fundScore),
                         funds: this.selectedFunds.map(item => ({ fundCode: item.fundCode }))
                     })
                     if (currentSeq !== this.checkSeq) return
-                    // 转换基金结果并按完整调库组着色。
-                    this.adjustReviewList = this.applyAdjustGroupColors((data.items || []).map((item, index) => this.buildReviewRow(item, index)))
+                    // 转换基金结果、将可调整分组排在前面并按完整调库组着色
+                    const built = (data.items || []).map((item, index) => this.buildReviewRow(item, index))
+                    this.adjustReviewList = this.applyAdjustGroupColors(this.sortReviewRowsByValidity(built))
                     this.adjustStep = 2
                 } catch (e) { this.$message.error(e.message || '操作失败') }
                 finally { if (currentSeq === this.checkSeq) this.checkLoading = false }
-                // 同步校验结果表固定列布局。
+                // 同步校验结果表固定列布局
                 this.refreshTableLayout('adjustReviewTableRef')
             },
 
@@ -1344,21 +1403,64 @@
                 })
             },
 
-            // 统一基金结果方向、流程候选和校验说明。
+            // 统一基金结果方向、流程候选和校验说明
             buildReviewRow(item, index) {
                 const direction = item.adjustMode === 'in' ? '调入' : (item.adjustMode === 'out' ? '调出' : item.adjustMode)
                 const failReasons = item.failReasons || []
                 const warningStr = (item.warnings || []).join('；')
-                // 使用基金单笔返回的一般流程候选。
+                // 使用基金单笔返回的一般流程候选
                 const flowOptions = this.formatRowFlowOptions(item.flowOptions || [], index)
                 const flow = flowOptions.find(option => option.recommended && option.selectable) || flowOptions.find(option => option.selectable) || {}
                 return Object.assign({}, item, {
                     poolId: item.targetPoolId, poolName: item.poolName || item.targetPoolName || '',
                     adjustType: this.getAdjustTypeLabel(item.itemTag), direction: direction,
-                    valid: !!item.canAdjust, hasWarning: !!warningStr, failReasons: failReasons, warningStr: warningStr,
+                    valid: !!item.canAdjust, selected: !!item.canAdjust, hasWarning: !!warningStr, failReasons: failReasons, warningStr: warningStr,
                     adjustNote: this.buildAdjustNote(Object.assign({}, item, { adjustMode: direction }), failReasons, warningStr),
                     flowOptions: flowOptions, selectedFlowKey: flow.optionKey || '',
                     flowId: flow.flowId, flowKey: flow.flowKey || '', flowType: flow.flowType || '', flowName: flow.flowName || ''
+                })
+            },
+
+            // 将校验通过的分组排在未通过分组之前，保留同组内相对顺序
+            sortReviewRowsByValidity(rows) {
+                const validRows = []
+                const invalidRows = []
+                const groups = new Map()
+                ;(rows || []).forEach(row => {
+                    const key = this.reviewGroupKey(row)
+                    if (!groups.has(key)) groups.set(key, [])
+                    groups.get(key).push(row)
+                })
+                groups.forEach(group => {
+                    const groupValid = group.some(r => r.itemTag === 'manual') && group.every(r => r.valid)
+                    group.forEach(r => {
+                        r.groupValid = groupValid
+                        r.selected = groupValid
+                    })
+                    if (groupValid) validRows.push(...group)
+                    else invalidRows.push(...group)
+                })
+                return validRows.concat(invalidRows)
+            },
+
+            // 全选或取消全选可调整项
+            setAllReviewRowsSelected(checked) {
+                const selectableKeys = new Set(this.selectableAdjustReviewList.map(row => this.reviewGroupKey(row)))
+                this.adjustReviewList.forEach(row => {
+                    if (selectableKeys.has(this.reviewGroupKey(row))) {
+                        this.$set(row, 'selected', !!checked)
+                    }
+                })
+            },
+
+            // 勾选或取消勾选单行时同步同基金同组所有关联项，保证整组完整性
+            setReviewRowSelected(row, checked) {
+                if (!row || !row.groupValid) return
+                const groupKey = this.reviewGroupKey(row)
+                this.adjustReviewList.forEach(item => {
+                    if (this.reviewGroupKey(item) === groupKey && item.groupValid) {
+                        this.$set(item, 'selected', !!checked)
+                    }
                 })
             },
 
@@ -1391,6 +1493,8 @@
                 row.flowKey = option ? option.flowKey : ''
                 row.flowType = option ? option.flowType : ''
                 row.flowName = option ? option.flowName : ''
+                // 同组关系项跟随主项审批流程，避免显示及提交字段不一致
+                this.inheritGroupFlows(this.adjustReviewList)
             },
 
             // 返回步骤1
@@ -1399,11 +1503,11 @@
                 this.flowDialogVisible = false
             },
 
-            // 校验整批基金调库信息并打开流程确认弹窗。
+            // 校验整批基金调库信息并打开流程确认弹窗
             async submitAdjust() {
                 if (this.submitLoading) return
                 if (this.$refs.fundAdjustForm) this.$refs.fundAdjustForm.validate(() => {})
-                // 三项字段对整批基金统一生效，0 分和否均为有效值。
+                // 三项字段对整批基金统一生效，0 分和否均为有效值
                 const message = this.validateFundAdjustInfo()
                 if (message) {
                     this.$message.warning(message);
@@ -1420,10 +1524,10 @@
                 this.flowDialogVisible = true
             },
 
-            // 确认流程后在一个请求中提交全部通过基金的完整调库组。
+            // 确认流程后在一个请求中提交全部通过基金的完整调库组
             async confirmFlowSelection() {
                 if (this.submitLoading) return
-                // 确认时再次检查共享基金字段和流程。
+                // 确认时再次检查共享基金字段和流程
                 const message = this.validateFundAdjustInfo()
                 if (message) {
                     this.$message.warning(message);
@@ -1436,18 +1540,18 @@
                 this.flowDialogVisible = false
                 this.submitLoading = true
                 try {
-                    // 组装完整基金调库组及共享报告附件索引。
+                    // 组装完整基金调库组及共享报告附件索引
                     const data = this.buildSubmitPayloadAndFiles()
                     await this.submitAdjustMultipart('/api/v1/batchFundPoolAdjust/addAdjustLogWithFiles', data.payload, data.files)
                     this.$message.success('基金池批量' + this.directionLabel + '申请已提交')
-                    // 返回列表并刷新可调整投资池。
+                    // 返回列表并刷新可调整投资池
                     this.backToPoolList()
                     await this.initPage()
                 } catch (e) { this.$message.error(e.message || '操作失败') }
                 finally { this.submitLoading = false }
             },
 
-            // 检查基金评分是否合法且可由 DECIMAL(10,4) 完整保存。
+            // 检查基金评分是否合法且可由 DECIMAL(10,4) 完整保存
             fundScoreError(value) {
                 if (value == null || String(value).trim() === '') return '请输入基金评分'
                 const text = String(value).trim()
@@ -1459,7 +1563,7 @@
                 return ''
             },
 
-            // 校验整批共享基金评分、投资类型及分管领导审批。
+            // 校验整批共享基金评分、投资类型及分管领导审批
             validateFundAdjustInfo() {
                 const scoreError = this.fundScoreError(this.fundAdjustForm.fundScore)
                 if (scoreError) return scoreError
@@ -1468,19 +1572,19 @@
                 return ''
             },
 
-            // 同一基金的同一主项及从属项使用组合键，防止跨基金串组。
+            // 同一基金的同一主项及从属项使用组合键，防止跨基金串组
             reviewGroupKey(row) {
                 return row.fundCode + '|' + (row.adjustGroupKey || '')
             },
 
-            // 整批材料只上传一次，每个基金手工项复用相同文件和来源附件索引。
+            // 整批材料只上传一次，每个基金手工项复用相同文件和来源附件索引
             buildSubmitPayloadAndFiles() {
                 const files = []
                 const reportFileIndexes = this.collectSubmitFiles(this.creditReportFiles, files)
                 const materialFileIndexes = this.collectSubmitFiles(this.materialFiles, files)
                 const reportSourceAttachmentIds = this.collectReportAttachmentIds(this.selectedCreditReports)
                 const materialSourceAttachmentIds = this.collectReportAttachmentIds(this.selectedMaterialReports)
-                const items = this.submittableReviewList.map(row => ({
+                const items = this.selectedAdjustReviewList.map(row => ({
                     fundCode: row.fundCode, targetPoolId: row.poolId, targetPoolName: row.poolName,
                     poolType: row.poolType || '', adjustMode: row.direction, itemTag: row.itemTag,
                     adjustGroupKey: row.adjustGroupKey, flowId: row.flowId, flowKey: row.flowKey,
@@ -1558,12 +1662,13 @@
             getFlowRowColorClass(index) {
                 return 'flow-row-color-' + (index % 5)
             },
+
             // 为校验结果按 adjustGroupKey 分配同组底色序号（手工+联动/互斥/关联共用）
             applyAdjustGroupColors(list) {
                 const keyToIndex = {}
                 let next = 0
-                return (list || []).map(row => {
-                    // 基金编码参与分组，避免不同基金同名主项串色。
+                const rows = (list || []).map(row => {
+                    // 基金编码参与分组，避免不同基金同名主项串色
                     const key = this.reviewGroupKey(row)
                     if (keyToIndex[key] === undefined) {
                         keyToIndex[key] = next % 5
@@ -1571,6 +1676,25 @@
                     }
                     return Object.assign({}, row, { groupColorIndex: keyToIndex[key] })
                 })
+                return this.inheritGroupFlows(rows)
+            },
+
+            // 关系项不单独选流程，始终继承同基金同组手工主项的审批流程
+            inheritGroupFlows(rows) {
+                const manualMap = {}
+                rows.forEach(row => {
+                    if (row.itemTag === 'manual') manualMap[this.reviewGroupKey(row)] = row
+                })
+                rows.forEach(row => {
+                    if (row.itemTag === 'manual') return
+                    const manual = manualMap[this.reviewGroupKey(row)]
+                    if (!manual) return
+                    row.flowId = manual.flowId
+                    row.flowKey = manual.flowKey
+                    row.flowType = manual.flowType
+                    row.flowName = manual.flowName
+                })
+                return rows
             },
 
             // 调库校验结果表格行 class：同组同色
@@ -1608,6 +1732,10 @@
 
             // 报告弹窗关闭后清理临时状态
             handleReportDialogClosed() {
+                ++this.reportRequestIds.internal
+                ++this.reportRequestIds.external
+                this.internalReportLoading = false
+                this.externalReportLoading = false
                 this.reportDialogColumn = 'credit'
                 this.reportActiveTab = 'internal'
                 this.selectedInternalReports = []
@@ -1620,6 +1748,7 @@
             // 查询报告分页数据
             async queryReportListPage(source) {
                 const isInternal = source === 'internal'
+                const requestId = ++this.reportRequestIds[source]
                 const filters = isInternal ? this.internalReportFilters : this.externalReportFilters
                 const pagination = isInternal ? this.internalReportPagination : this.externalReportPagination
                 if (isInternal) {
@@ -1641,6 +1770,7 @@
                         crteTimeEnd: range.length === 2 ? range[1] : ''
                     };
                     const data = await this.apiPost(path, params)
+                    if (requestId !== this.reportRequestIds[source]) return
                     const records = (data && data.records) || []
                     const list = records.map(item => this.normalizeReportRecord(item, source))
                     pagination.total = (data && data.total) || 0
@@ -1657,7 +1787,7 @@
                         }
                     })
                 } catch (e) {
-                    this.$message.error({ message: e, duration: 10000, showClose: true });
+                    if (requestId !== this.reportRequestIds[source]) return
                     pagination.total = 0
                     if (isInternal) {
                         this.internalReportData = []
@@ -1665,11 +1795,13 @@
                         this.externalReportData = []
                     }
                     this.restoringReportSelection = false
-                }
-                if (isInternal) {
-                    this.internalReportLoading = false
-                } else {
-                    this.externalReportLoading = false
+                } finally {
+                    if (requestId !== this.reportRequestIds[source]) return
+                    if (isInternal) {
+                        this.internalReportLoading = false
+                    } else {
+                        this.externalReportLoading = false
+                    }
                 }
             },
 
@@ -1684,13 +1816,15 @@
                 })
             },
 
-            // 内部报告筛选查询
-            queryInternalReports() {
+            // 内部报告筛选查询（回到第一页）
+            queryInternalReports(resetPage = true) {
+                if (resetPage !== false) this.internalReportPagination.pageIndex = 1
                 return this.queryReportListPage('internal')
             },
 
-            // 外部报告筛选查询
-            queryExternalReports() {
+            // 外部报告筛选查询（回到第一页）
+            queryExternalReports(resetPage = true) {
+                if (resetPage !== false) this.externalReportPagination.pageIndex = 1
                 return this.queryReportListPage('external')
             },
 
@@ -1818,27 +1952,27 @@
             // 内部报告翻页
             handleInternalReportPageChange(page) {
                 this.internalReportPagination.pageIndex = page
-                this.queryInternalReports()
+                this.queryInternalReports(false)
             },
 
             // 内部报告每页数量切换
             handleInternalReportSizeChange(size) {
                 this.internalReportPagination.pageSize = size
                 this.internalReportPagination.pageIndex = 1
-                this.queryInternalReports()
+                this.queryInternalReports(false)
             },
 
             // 外部报告翻页
             handleExternalReportPageChange(page) {
                 this.externalReportPagination.pageIndex = page
-                this.queryExternalReports()
+                this.queryExternalReports(false)
             },
 
             // 外部报告每页数量切换
             handleExternalReportSizeChange(size) {
                 this.externalReportPagination.pageSize = size
                 this.externalReportPagination.pageIndex = 1
-                this.queryExternalReports()
+                this.queryExternalReports(false)
             },
 
             // 从已选清单移除内部报告

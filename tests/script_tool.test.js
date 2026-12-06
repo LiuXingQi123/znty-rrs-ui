@@ -23,9 +23,9 @@ function harness() {
     });
     page.$message = { success() {}, error() {}, warning() {} };
     const codes = ['RESET_ALL', 'INIT_SCHEMA', 'INIT_DEMO', 'INIT_EXTERNAL_IMPORT_SCHEMA', 'INIT_EXTERNAL_IMPORT_DEMO',
-        'INIT_FUND_SCHEMA', 'INIT_FUND_DEMO', 'INIT_STOCK_SCHEMA', 'INIT_STOCK_DEMO', 'CLEAR_STOCK_ADJUST_FLOW',
-        'INIT_AIS_SCHEMA', 'INIT_AIS_DEMO', 'CLEAR_ADJUST_FLOW', 'INIT_BOND_SCHEMA', 'INIT_BOND_DEMO',
-        'INIT_ALL_SCHEMA', 'INIT_ALL_DEMO'];
+        'INIT_FUND_SCHEMA', 'INIT_FUND_DEMO', 'CLEAR_FUND_ADJUST_FLOW', 'INIT_STOCK_SCHEMA', 'INIT_STOCK_DEMO',
+        'CLEAR_STOCK_ADJUST_FLOW', 'INIT_AIS_SCHEMA', 'INIT_AIS_DEMO', 'CLEAR_ADJUST_FLOW', 'INIT_BOND_SCHEMA',
+        'INIT_BOND_DEMO', 'INIT_ALL_SCHEMA', 'INIT_ALL_DEMO'];
     // 故意打乱接口顺序，页面仍须按对应模块配对。
     page.tasks = codes.reverse().map(taskCode => ({ taskCode, confirmText: taskCode }));
     return page;
@@ -33,8 +33,8 @@ function harness() {
 
 for (const [tab, groups] of Object.entries({
     bond: ['bond', 'common', 'external', 'ais', 'maintenance'],
-    fund: ['fund'], stock: ['stock', 'stock-maintenance'],
-    all: ['all', 'bond', 'common', 'external', 'fund', 'stock', 'ais', 'maintenance', 'stock-maintenance'],
+    fund: ['fund', 'fund-maintenance'], stock: ['stock', 'stock-maintenance'],
+    all: ['all', 'bond', 'common', 'external', 'fund', 'stock', 'ais', 'maintenance', 'fund-maintenance', 'stock-maintenance'],
 })) {
     test(tab + ' 分类只展示对应模块，建表和 Demo 按行配对', () => {
         const page = harness();

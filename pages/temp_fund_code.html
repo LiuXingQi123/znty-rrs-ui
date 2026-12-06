@@ -65,6 +65,9 @@
                         <el-tag v-if="row.tempSecurityType" class="type-tag" size="mini">{{ securityTypeName(row.tempSecurityType) }}</el-tag>
                     </template>
                 </el-table-column>
+                <el-table-column label="预计发行日期" width="120" align="center">
+                    <template slot-scope="{ row }">{{ dateText(row.tempIssueDate) }}</template>
+                </el-table-column>
                 <el-table-column label="状态" width="92" align="center">
                     <template slot-scope="{ row }">
                         <el-tag v-if="row.status" size="mini" :type="statusTagType(row.status)">{{ statusName(row.status) }}</el-tag>
@@ -141,6 +144,13 @@
                         </el-form-item>
                     </el-col>
                 </el-row>
+                <el-row :gutter="16">
+                    <el-col :span="12">
+                        <el-form-item label="预计发行日期" prop="tempIssueDate">
+                            <el-date-picker v-model="addForm.tempIssueDate" type="date" value-format="yyyy-MM-dd" placeholder="选填，预计发行/成立日期" clearable style="width: 100%;"></el-date-picker>
+                        </el-form-item>
+                    </el-col>
+                </el-row>
             </div>
         </el-form>
         <span slot="footer">
@@ -171,6 +181,11 @@
                         <el-form-item label="产品类型"><el-input :value="securityTypeName(updateForm.tempSecurityType)" disabled></el-input></el-form-item>
                     </el-col>
                 </el-row>
+                <el-row :gutter="16">
+                    <el-col :span="12">
+                        <el-form-item label="预计发行日期"><el-input :value="dateText(updateForm.tempIssueDate)" disabled></el-input></el-form-item>
+                    </el-col>
+                </el-row>
             </div>
             <div class="form-section">
                 <div class="section-title"><span class="section-title-line"></span>正式基金信息</div>
@@ -183,15 +198,15 @@
                         </el-form-item>
                     </el-col>
                     <el-col :span="12">
-                        <el-form-item label="正式基金代码"><el-input :value="updateForm.fundCode" disabled></el-input></el-form-item>
+                        <el-form-item label="正式基金代码"><el-input :value="updateForm.fundCode" placeholder="由所选基金带出" disabled></el-input></el-form-item>
                     </el-col>
                 </el-row>
                 <el-row :gutter="16">
                     <el-col :span="12">
-                        <el-form-item label="市场"><el-input :value="marketName(updateForm.marketCode)" disabled></el-input></el-form-item>
+                        <el-form-item label="市场"><el-input :value="marketName(updateForm.marketCode)" placeholder="由所选基金带出" disabled></el-input></el-form-item>
                     </el-col>
                     <el-col :span="12">
-                        <el-form-item label="产品类型"><el-input :value="securityTypeName(updateForm.securityType, updateForm.securityTypeName)" disabled></el-input></el-form-item>
+                        <el-form-item label="产品类型"><el-input :value="securityTypeName(updateForm.securityType, updateForm.securityTypeName)" placeholder="由所选基金带出" disabled></el-input></el-form-item>
                     </el-col>
                 </el-row>
             </div>
@@ -233,11 +248,10 @@
                     statusList: [], // 状态多选
                     oprtSourceList: ['manual'] // 默认查询人工操作
                 },
-                statusFilterOptions: [ // 登记生命周期筛选选项
+                statusFilterOptions: [ // 登记生命周期筛选选项（删除为物理删除，不保留已删除列表状态）
                     { value: 'temporary', label: '临时' },
                     { value: 'updated', label: '已更新' },
-                    { value: 'cancelled', label: '已取消' },
-                    { value: 'deleted', label: '已删除' }
+                    { value: 'cancelled', label: '已取消' }
                 ],
                 oprtSourceFilterOptions: [ // 操作来源筛选选项
                     { value: 'manual', label: '人工' },
@@ -247,12 +261,11 @@
                 pagination: { pageIndex: 1, pageSize: 20, total: 0 }, // 分页参数
                 addForm: {}, // 新增表单
                 updateForm: {}, // 转正式表单
-                marketOptions: [ // 与现有基金页面一致的市场枚举
+                marketOptions: [ // 基金可选交易市场枚举（排除非基金市场 COMPANY）
                     { value: 'SSE', label: '上海证券交易所' },
                     { value: 'SZSE', label: '深圳证券交易所' },
                     { value: 'NIB', label: '银行间市场' },
                     { value: 'BSE', label: '北京证券交易所' },
-                    { value: 'COMPANY', label: '主体' },
                     { value: 'OTC', label: '场外市场' },
                     { value: 'HKEX', label: '香港交易所' },
                     { value: 'QDII', label: '其他QDII市场' },
@@ -380,7 +393,8 @@
                     tempFundCode: '',
                     tempFundShortName: '',
                     tempMarketCode: this.marketOptions.length ? this.marketOptions[0].value : '',
-                    tempSecurityType: this.securityTypeOptions.length ? this.securityTypeOptions[0].securityType : ''
+                    tempSecurityType: this.securityTypeOptions.length ? this.securityTypeOptions[0].securityType : '',
+                    tempIssueDate: ''
                 }
                 this.addDialogVisible = true
                 this.$nextTick(() => {
@@ -388,7 +402,7 @@
                 })
             },
 
-            // 新增只提交四个业务字段和当前操作人
+            // 新增提交必填四项、可选预计发行日期和当前操作人
             async submitAdd() {
                 if (this.submitLoading) {
                     return
@@ -396,13 +410,17 @@
                 this.submitLoading = true
                 try {
                     await this.$refs.addFormRef.validate()
-                    await this.apiPost('/api/v1/tempFundCode/addTempFundCode', {
+                    const payload = {
                         tempFundCode: this.addForm.tempFundCode,
                         tempFundShortName: this.addForm.tempFundShortName,
                         tempMarketCode: this.addForm.tempMarketCode,
                         tempSecurityType: this.addForm.tempSecurityType,
                         operatorId: this.operatorId
-                    })
+                    }
+                    if (this.addForm.tempIssueDate) {
+                        payload.tempIssueDate = this.addForm.tempIssueDate
+                    }
+                    await this.apiPost('/api/v1/tempFundCode/addTempFundCode', payload)
                     this.$message.success('新增成功')
                     this.addDialogVisible = false
                     // 新增成功后刷新列表
@@ -428,6 +446,7 @@
                     tempFundShortName: row.tempFundShortName || '',
                     tempMarketCode: row.tempMarketCode || '',
                     tempSecurityType: row.tempSecurityType || '',
+                    tempIssueDate: row.tempIssueDate || '',
                     fundCode: '',
                     fundName: '',
                     fundShortName: '',
@@ -563,7 +582,7 @@
                 }
             },
 
-            // 确认软删除临时登记；后端校验无业务引用后删除，保留基金主档
+            // 确认物理删除临时登记及临时占位主档，释放代码以便重新录入
             async handleDelete(row) {
                 // 仅临时状态允许删除
                 if (!this.canDelete(row) || this.actionBusy || this.submitLoading) {
@@ -572,14 +591,17 @@
                 this.actionBusy = true
                 try {
                     try {
-                        await this.$confirm('确认删除该基金临时代码？仅删除临时代码映射，基金占位主档将保留，已有调库和池引用不会自动移除。', '提示', { type: 'warning' })
+                        await this.$confirm('确认删除该基金临时代码？删除后将物理移除临时登记与临时基金占位主档（保留审计事件日志），并释放该临时代码供后续重新录入。', '提示', { type: 'warning' })
                     } catch (e) {
                         return
                     }
                     try {
                         await this.apiPost('/api/v1/tempFundCode/deleteTempFundCode', { id: row.id, operatorId: this.operatorId })
                         this.$message.success('删除成功')
-                        // 删除成功后刷新状态
+                        if (this.tableData.length === 1 && this.pagination.pageIndex > 1) {
+                            this.pagination.pageIndex--
+                        }
+                        // 删除成功后刷新列表
                         await this.loadList()
                     } catch (e) {
                         this.$message.error(e.message || '操作失败')
@@ -646,6 +668,17 @@
             oprtSourceTagType(source) {
                 const map = { manual: '', job: 'warning', other: 'info' }
                 return Object.prototype.hasOwnProperty.call(map, source) ? map[source] : 'info'
+            },
+
+            // 日期统一格式化为 yyyy-MM-dd
+            dateText(value) {
+                if (!value) {
+                    return ''
+                }
+                if (typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value)) {
+                    return value
+                }
+                return moment(value).format('YYYY-MM-DD')
             },
 
             // 更新时间统一格式化

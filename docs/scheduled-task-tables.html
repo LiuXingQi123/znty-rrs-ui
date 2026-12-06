@@ -362,7 +362,7 @@
         <div class="stats">
             <span class="stat">3 张核心表</span>
             <span class="stat">8 个主要接口</span>
-            <span class="stat">11 个内置任务</span>
+            <span class="stat">12 个内置任务</span>
         </div>
     </div>
 </header>
@@ -475,6 +475,16 @@
                     <li>成功转换固定向 <code>rrs_temp_security_code_update_log</code> 写一条旧新码映射，<code>replace_table_name=rrs_temp_security_code</code>、<code>replace_record_id=登记ID</code>；无业务引用也写，有业务引用时另存原有逐记录明细。日志插入须影响 1 行，否则整次回滚。</li>
                     <li>本任务调整原因及失败提示中的投资池使用名称，不显示池 ID；不额外拼接层级全名，历史日志不改写。</li>
                     <li>这是独立任务，不调用、不修改 <code>wind_code_sync</code>。</li>
+                </ul>
+            </article>
+            <article class="card">
+                <h3>基金临时代码替换（仅基金） fund_temp_code_replace</h3>
+                <ul>
+                    <li>每天 04:45、08:45、09:45、13:45、18:45、22:45 执行（Cron：<code>0 45 4,8,9,13,18,22 * * ?</code>），与债券临时代码替换错开 5 分钟。</li>
+                    <li>扫描 <code>rrs_temp_fund_code</code> 中 <code>is_deleted=0</code>、<code>status=temporary</code> 且已由外部数据补齐正式 <code>fund_code</code> 的记录。</li>
+                    <li>逐条复用人工基金转正式事务：校验正式基金有效、未被其他临时代码关联、在 <code>ip_adjust_log_fund</code> 无历史记录，并校验目标池存在、市场匹配、在途方向与池关系；不重查容量、池启停和冻结期。</li>
+                    <li>在途申请替换代码沿用原审批；已在池记录按系统统一口径（<code>adjuster_id=0</code>、清空流程字段、共用换码批次号）执行临时出池与正式入池并复制原附件，按调入互斥处理配套调出。</li>
+                    <li>成功后置 <code>status=updated</code>、<code>oprt_source=job</code> 并写 <code>rrs_temp_fund_code_update_log</code>；单条失败回滚保留 temporary 供重试，不影响其余候选。</li>
                 </ul>
             </article>
             <article class="card">

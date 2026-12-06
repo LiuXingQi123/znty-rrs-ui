@@ -100,7 +100,7 @@
                     value-format="yyyy-MM-dd">
                 </el-date-picker>
 
-                <el-input v-model.trim="searchForm.adjusterName" placeholder="调整人" clearable size="small" style="width:130px;">
+                <el-input v-model.trim="searchForm.adjusterName" placeholder="调整人" clearable size="small" style="width:130px;" @keyup.enter.native="handleSearch">
                     <i slot="prefix" class="el-input__icon el-icon-user"></i>
                 </el-input>
 
@@ -112,6 +112,7 @@
                     <el-option v-for="a in auditStatusOptions" :key="a.value" :label="a.label" :value="a.value"></el-option>
                 </el-select>
 
+                <el-checkbox v-model="searchForm.myFunds" @change="handleSearch">我的调整</el-checkbox>
                 <el-button type="primary" size="small" icon="el-icon-search" @click="handleSearch">查询</el-button>
                 <el-button size="small" icon="el-icon-refresh" @click="handleReset">重置</el-button>
                 <el-button size="small" icon="el-icon-download" :loading="exporting" @click="handleExport">导出</el-button>
@@ -138,24 +139,24 @@
 
         <!-- 表格卡片 -->
         <div class="table-card">
-            <el-table :data="tableData" v-loading="loading" stripe border size="small" style="width:100%;">
-                <el-table-column label="序号" width="72" align="center">
+            <el-table ref="historyTableRef" :data="tableData" v-loading="loading" stripe border size="small" style="width:100%;">
+                <el-table-column label="序号" width="64" fixed="left" align="center">
                     <template slot-scope="{ $index }">
                         {{ (pagination.pageIndex - 1) * pagination.pageSize + $index + 1 }}
                     </template>
                 </el-table-column>
-                <el-table-column prop="adjusterName" label="调整人" min-width="100">
+                <el-table-column prop="adjusterName" label="调整人" width="100" fixed="left" show-overflow-tooltip>
                     <template slot-scope="{ row }">{{ row.adjusterName || '' }}</template>
                 </el-table-column>
-                <el-table-column prop="submitTime" label="提交时间" min-width="170" align="center">
-                    <template slot-scope="{ row }">{{ row.submitTime ? moment(row.submitTime).format('YYYY-MM-DD HH:mm') : '' }}</template>
+                <el-table-column prop="submitTime" label="提交时间" width="170" fixed="left" align="center">
+                    <template slot-scope="{ row }">{{ row.submitTime ? moment(row.submitTime).format('YYYY-MM-DD HH:mm:ss') : '' }}</template>
                 </el-table-column>
-                <el-table-column prop="fundName" label="基金名称" min-width="240" show-overflow-tooltip>
+                <el-table-column prop="fundName" label="基金名称" width="220" fixed="left" show-overflow-tooltip>
                     <template slot-scope="{ row }">
                         <span class="desc-link" @click="openFundAdjustDetail(row)">{{ row.fundName || '' }}</span>
                     </template>
                 </el-table-column>
-                <el-table-column prop="fundCode" label="基金代码" min-width="130">
+                <el-table-column prop="fundCode" label="基金代码" width="130" fixed="left">
                     <template slot-scope="{ row }">
                         <span class="desc-link" @click="openFundAdjustDetail(row)">{{ row.fundCode || '' }}</span>
                     </template>
@@ -179,7 +180,8 @@
                 <el-table-column prop="targetPoolPath" label="投资池" min-width="180" show-overflow-tooltip>
                     <template slot-scope="{ row }">{{ row.targetPoolPath || '' }}</template>
                 </el-table-column>
-                <el-table-column label="审核状态" min-width="110" align="center">
+                <el-table-column prop="adjustReason" label="调整原因" min-width="200" show-overflow-tooltip></el-table-column>
+                <el-table-column label="审核状态" width="120" fixed="right" align="center">
                     <template slot-scope="{ row }">
                         <el-tag v-if="row.auditStatus != null" :type="auditStatusType(row.auditStatus)" size="mini">
                             {{ auditStatusLabel(row.auditStatus) }}
@@ -206,7 +208,7 @@
 <script>
     new Vue({
         el: '#fund_pool_adjust_history',
-        // 初始化页面状态。
+        // 初始化页面状态
         data() {
             return {
                 moment: moment, // 日期处理工具
@@ -223,6 +225,8 @@
                     adjusterName: '',         // 调整人关键词
                     adjustMode: '',           // 调整方向
                     auditStatus: '',          // 审核状态码
+                    myFunds: false,           // 仅查询当前用户提交的调整记录
+                    currentUserId: window.RrsAuth.getCurrentUser().userId, // 当前登录用户 ID
                 },
                 fundTypeOptions: [], // 基金类型下拉
                 adjustModeOptions: [ // 调整方向选项
@@ -245,13 +249,14 @@
                 treeProps: { // 投资池树字段配置
                     children: 'children', // 子节点字段
                     label: 'poolName',     // 节点名称字段
-                    // 禁用非叶子节点，只允许选择叶子投资池。
+                    // 禁用非叶子节点，只允许选择叶子投资池
                     disabled(data) {
                         return data.children && data.children.length > 0;
                     },
                 },
                 tableData: [],    // 当前页表格数据
                 loading: false,   // 表格加载状态
+                listRequestId: 0, // 列表请求序号，忽略迟到响应
                 exporting: false, // 导出处理中状态
                 pagination: { // 分页参数
                     pageIndex: 1, // 当前页码（后端字段 pageIndex）
@@ -260,21 +265,33 @@
                 },
             };
         },
-        // 页面初始化时加载筛选项和历史列表。
+        // 页面初始化时加载筛选项和历史列表
         mounted() {
             this.loadPoolTree();
             this.loadFundTypeOptions();
             this.loadList();
+            this.handleWindowResize = () => {
+                window.clearTimeout(this.resizeLayoutTimer);
+                this.resizeLayoutTimer = window.setTimeout(() => {
+                    this.refreshAllTableLayout();
+                }, 120);
+            };
+            window.addEventListener('resize', this.handleWindowResize);
+        },
+        // 销毁前移除窗口监听并取消待执行的布局刷新
+        beforeDestroy() {
+            window.removeEventListener('resize', this.handleWindowResize);
+            window.clearTimeout(this.resizeLayoutTimer);
         },
         methods: {
-            // 调整类型 Tag 配色。
+            // 调整类型 Tag 配色
             adjustTypeTagType(adjustType) {
                 if (adjustType === '联动调整') return 'warning';
                 if (adjustType === '互斥调整') return 'danger';
                 return 'info';
             },
 
-            // 基金类型编码映射固定标签颜色。
+            // 基金类型编码映射固定标签颜色
             fundTypeTagType(code) {
                 const map = {
                     closed_fund: 'danger',
@@ -286,7 +303,7 @@
                 return map[code] || 'info';
             },
 
-            // 审核状态码转中文。
+            // 审核状态码转中文
             auditStatusLabel(code) {
                 const map = {
                     '-1': '无效调整', '00': '流程中', '11': '驳回待修改', '20': '审批通过',
@@ -295,7 +312,7 @@
                 return map[String(code)] || code || '';
             },
 
-            // 审核状态 Tag 配色。
+            // 审核状态 Tag 配色
             auditStatusType(code) {
                 const map = {
                     '20': 'success', '-1': 'danger', '21': 'danger', '32': 'success',
@@ -304,15 +321,17 @@
                 return map[String(code)] || 'info';
             },
 
-            // 打开基金调库详情页签。
+            // 打开基金调库详情页签
             openFundAdjustDetail(row) {
                 const params = new URLSearchParams();
                 params.set('fundCode', row.fundCode || '');
-                if (row.id != null) params.set('adjustLogId', row.id);
+                const adjustLogId = window.RrsWorkbench.resolveAdjustLogId(row, true);
+                if (adjustLogId) params.set('adjustLogId', adjustLogId);
+                if (row.targetPoolId) params.set('targetPoolId', row.targetPoolId);
                 if (row.adjustBatchNo) params.set('adjustBatchNo', row.adjustBatchNo);
                 const title = row.fundName || row.fundCode || '基金';
                 const opened = window.RrsWorkbench.openDetailTab({
-                    index: window.RrsWorkbench.buildTabIndex('fund-pool-detail', [row.fundCode, row.id, row.adjustBatchNo]),
+                    index: window.RrsWorkbench.buildTabIndex('fund-detail', [row.fundCode, adjustLogId, row.adjustBatchNo, row.targetPoolId]),
                     title: window.RrsWorkbench.formatDetailTitle(title, row.fundCode),
                     page: this.pagePaths.fundPoolAdjustDetail,
                     query: params.toString(),
@@ -322,7 +341,7 @@
                 window.location.href = this.pagePaths.fundPoolAdjustDetail + '?' + params.toString();
             },
 
-            // 加载支持基金品种的投资池树。
+            // 加载支持基金品种的投资池树
             async loadPoolTree() {
                 try {
                     const data = await this.apiPost('/api/v1/common/queryPoolTreeList', {
@@ -334,7 +353,7 @@
                 }
             },
 
-            // 加载基金类型下拉选项。
+            // 加载基金类型下拉选项
             async loadFundTypeOptions() {
                 try {
                     this.fundTypeOptions = await this.apiPost('/api/v1/fundPoolAdjustHistory/queryFundTypeList', {});
@@ -343,7 +362,7 @@
                 }
             },
 
-            // 将扁平投资池列表转换为树结构。
+            // 将扁平投资池列表转换为树结构
             buildPoolTree(list) {
                 if (!list || list.length === 0) return [];
                 const map = {};
@@ -365,21 +384,21 @@
                 return roots;
             },
 
-            // 按关键字过滤投资池节点。
+            // 按关键字过滤投资池节点
             filterPoolNode(value, data) {
                 if (!value) return true;
                 const searchableText = data.fullPath || data.poolName || '';
                 return String(searchableText).toLowerCase().indexOf(value.toLowerCase()) !== -1;
             },
 
-            // 触发投资池树过滤。
+            // 触发投资池树过滤
             filterPoolTree(value) {
                 if (this.$refs.poolTreeRef) {
                     this.$refs.poolTreeRef.filter(value.trim());
                 }
             },
 
-            // 关闭投资池弹层后清空搜索词。
+            // 关闭投资池弹层后清空搜索词
             handlePoolTreeHide() {
                 this.poolTreeKeyword = '';
                 if (this.$refs.poolTreeRef) {
@@ -387,7 +406,7 @@
                 }
             },
 
-            // 确认投资池树选择。
+            // 确认投资池树选择
             handlePoolTreeConfirm() {
                 const checkedKeys = this.$refs.poolTreeRef.getCheckedKeys();
                 const halfCheckedKeys = this.$refs.poolTreeRef.getHalfCheckedKeys();
@@ -403,7 +422,7 @@
                 this.handleSearch();
             },
 
-            // 移除一个已选投资池。
+            // 移除一个已选投资池
             removePoolTag(poolId) {
                 this.searchForm.poolIds = this.searchForm.poolIds.filter(function(id) {
                     return id !== poolId;
@@ -415,7 +434,7 @@
                 this.handleSearch();
             },
 
-            // 清空全部已选投资池。
+            // 清空全部已选投资池
             clearPoolSelection() {
                 this.searchForm.poolIds = [];
                 this.selectedPoolTags = [];
@@ -425,7 +444,7 @@
                 this.handleSearch();
             },
 
-            // 扁平化投资池树。
+            // 扁平化投资池树
             flattenTree(nodes) {
                 const result = [];
                 (function walk(list) {
@@ -439,7 +458,7 @@
                 return result;
             },
 
-            // 构建与列表一致的查询参数。
+            // 构建与列表一致的查询参数
             buildQueryParams() {
                 return {
                     poolIds: this.searchForm.poolIds.length > 0 ? this.searchForm.poolIds : null,
@@ -451,27 +470,59 @@
                     adjusterName: this.searchForm.adjusterName || null,
                     adjustMode: this.searchForm.adjustMode || null,
                     auditStatus: this.searchForm.auditStatus || null,
+                    myFunds: this.searchForm.myFunds,
+                    currentUserId: this.searchForm.currentUserId,
                 };
             },
 
-            // 分页加载基金池调整历史。
+            // 分页加载基金池调整历史
             async loadList() {
                 this.loading = true;
+                const requestId = ++this.listRequestId;
                 try {
                     const params = Object.assign({}, this.buildQueryParams(), {
                         pageIndex: this.pagination.pageIndex,
                         pageSize: this.pagination.pageSize,
                     });
                     const data = await this.apiPost('/api/v1/fundPoolAdjustHistory/queryFundPoolAdjustHistoryPage', params);
+                    if (requestId !== this.listRequestId) return;
                     this.tableData = data.records || [];
                     this.pagination.total = data.total || 0;
                 } catch (e) {
-                    this.$message.error({ message: e, duration: 10000, showClose: true });
+                    if (requestId === this.listRequestId) {
+                        this.$message.error({ message: e, duration: 10000, showClose: true });
+                    }
                 }
-                this.loading = false;
+                if (requestId === this.listRequestId) {
+                    this.loading = false;
+                    this.refreshTableLayout('historyTableRef');
+                }
             },
 
-            // 按当前筛选条件导出全部命中记录。
+            // 重新计算指定表格固定列布局
+            refreshTableLayout(refName) {
+                this.$nextTick(() => {
+                    const table = this.$refs[refName];
+                    if (table && typeof table.doLayout === 'function') {
+                        table.doLayout();
+                    }
+                });
+            },
+
+            // 重新计算当前页面所有表格固定列布局
+            refreshAllTableLayout() {
+                this.$nextTick(() => {
+                    Object.keys(this.$refs || {}).forEach(refName => {
+                        const ref = this.$refs[refName];
+                        const table = Array.isArray(ref) ? ref[0] : ref;
+                        if (table && typeof table.doLayout === 'function') {
+                            table.doLayout();
+                        }
+                    });
+                });
+            },
+
+            // 按当前筛选条件导出全部命中记录
             async handleExport() {
                 this.exporting = true;
                 try {
@@ -488,13 +539,13 @@
                 }
             },
 
-            // 查询时回到第一页。
+            // 查询时回到第一页
             handleSearch() {
                 this.pagination.pageIndex = 1;
                 this.loadList();
             },
 
-            // 重置筛选条件和投资池选择。
+            // 重置筛选条件和投资池选择
             handleReset() {
                 this.searchForm = {
                     poolIds: [],
@@ -505,6 +556,8 @@
                     adjusterName: '',
                     adjustMode: '',
                     auditStatus: '',
+                    myFunds: false,
+                    currentUserId: window.RrsAuth.getCurrentUser().userId,
                 };
                 this.selectedPoolTags = [];
                 this.pagination.pageIndex = 1;
@@ -514,13 +567,13 @@
                 this.loadList();
             },
 
-            // 切换当前页。
+            // 切换当前页
             handlePageChange(page) {
                 this.pagination.pageIndex = page;
                 this.loadList();
             },
 
-            // 切换每页条数。
+            // 切换每页条数
             handleSizeChange(size) {
                 this.pagination.pageSize = size;
                 this.pagination.pageIndex = 1;
