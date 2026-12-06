@@ -119,9 +119,11 @@
 
     new Vue({
         el: '#report_query',
-        // 初始化筛选条件、列表状态和类型字典
+        // 初始化筛选条件、列表状态、业务域权限和类型字典
         data() {
             return {
+                currentUserId: window.RrsAuth.getCurrentUser().userId, // 当前登录用户 ID
+                allowedBusinessDomains: [], // 当前用户可访问的业务域列表
                 searchForm: createReportSearchForm(), // 正在编辑的筛选条件
                 activeFilters: {}, // 已应用的筛选条件，翻页继续使用
                 rows: [], // 按附件展开的当前页记录
@@ -132,41 +134,59 @@
                 loading: false, // 查询状态
                 downloadSource: null, // 记录下载入口，用来显示对应按钮的加载状态
                 queryVersion: 0, // 当前查询的序号，避免旧响应覆盖新结果
-                reportTypes: { // 报告类型字典，showInFilter 表示是否在筛选框显示
-                    bond_in_report: { label: '债券入库报告', tag: 'success', showInFilter: true },
-                    bond_out_report: { label: '债券出库报告', tag: 'danger', showInFilter: true },
-                    fund_in_report: { label: '基金入库报告', tag: 'warning', showInFilter: false },
-                    fund_out_report: { label: '基金出库报告', tag: 'danger', showInFilter: false },
-                    stock_in_report: { label: '股票入库报告', tag: 'success', showInFilter: false },
-                    stock_out_report: { label: '股票出库报告', tag: 'danger', showInFilter: false },
-                    other_report: { label: '其他报告', tag: 'info', showInFilter: true }
+                reportTypes: { // 报告类型字典，按用户业务域控制筛选框展示
+                    bond_in_report: { label: '债券入库报告', tag: 'success', domains: ['bond'] },
+                    bond_out_report: { label: '债券出库报告', tag: 'danger', domains: ['bond'] },
+                    fund_in_report: { label: '基金入库报告', tag: 'warning', domains: ['fund'] },
+                    fund_out_report: { label: '基金出库报告', tag: 'danger', domains: ['fund'] },
+                    stock_in_report: { label: '股票入库报告', tag: 'success', domains: ['stock'] },
+                    stock_out_report: { label: '股票出库报告', tag: 'danger', domains: ['stock'] },
+                    other_report: { label: '其他报告', tag: 'info', domains: ['bond', 'fund', 'stock'] }
                 },
-                securityTypes: { // 证券大类字典，showInFilter 表示是否在筛选框显示
-                    bond: { label: '债券', showInFilter: true },
-                    fund: { label: '基金', showInFilter: false },
-                    stock: { label: '股票', showInFilter: false },
-                    company: { label: '主体', showInFilter: true },
-                    other: { label: '其他', showInFilter: true }
+                securityTypes: { // 证券大类字典，按用户业务域控制筛选框展示
+                    bond: { label: '债券', domains: ['bond'] },
+                    fund: { label: '基金', domains: ['fund'] },
+                    stock: { label: '股票', domains: ['stock'] },
+                    company: { label: '主体', domains: ['bond'] },
+                    other: { label: '其他', domains: ['bond', 'fund', 'stock'] }
                 },
                 dataSources: { migrated: '迁移数据', uploaded: '系统上传数据' } // 数据来源字典
             };
         },
         computed: {
-            // 只显示已启用的报告类型选项
+            // 只显示当前用户业务域对应的报告类型选项
             reportTypeOptions() {
-                return Object.keys(this.reportTypes).filter(code => this.reportTypes[code].showInFilter);
+                return Object.keys(this.reportTypes).filter(code =>
+                    this.reportTypes[code].domains.some(domain => this.allowedBusinessDomains.includes(domain))
+                );
             },
 
-            // 只显示已启用的证券类型选项
+            // 只显示当前用户业务域对应的证券类型选项
             securityTypeOptions() {
-                return Object.keys(this.securityTypes).filter(code => this.securityTypes[code].showInFilter);
+                return Object.keys(this.securityTypes).filter(code =>
+                    this.securityTypes[code].domains.some(domain => this.allowedBusinessDomains.includes(domain))
+                );
             }
         },
-        // 进入页面时加载第一页报告
+        // 进入页面时加载用户业务域权限与第一页报告
         created() {
+            this.loadBusinessDomains();
             this.loadList();
         },
         methods: {
+            // 加载当前用户可访问的业务域，用于联动筛选下拉选项
+            async loadBusinessDomains() {
+                try {
+                    const domains = await this.apiPost('/api/v1/myMatters/queryBusinessDomainList', {
+                        currentUserId: this.currentUserId
+                    });
+                    this.allowedBusinessDomains = (domains || []).map(item => item.businessDomain).filter(Boolean);
+                } catch (e) {
+                    this.allowedBusinessDomains = [];
+                    this.$message.error({ message: e, duration: 10000, showClose: true });
+                }
+            },
+
             // 用附件 ID 区分同一报告的多行，无附件时用报告 ID
             getRowKey(row) {
                 return row.attachmentId == null ? 'report-' + row.reportId : 'attachment-' + row.attachmentId;
@@ -190,6 +210,7 @@
                 try {
                     const data = await this.apiPost('/api/v1/reportQuery/queryReportPage', {
                         ...this.activeFilters,
+                        currentUserId: this.currentUserId,
                         pageIndex: this.pageIndex,
                         pageSize: this.pageSize
                     });
@@ -271,6 +292,7 @@
                 this.downloadSource = source;
                 try {
                     const base64 = await this.apiPost('/api/v1/reportQuery/downloadAttachments', {
+                        currentUserId: this.currentUserId,
                         attachmentIds: files.map(row => row.attachmentId)
                     });
                     this.downloadBase64File(base64, fileName, contentType);
