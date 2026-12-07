@@ -82,7 +82,7 @@ test('ABS 已占用 A 时默认恢复 A，并直接显示候选五字段', async
 
 test('ABS 主体冲突进入步骤二展示不可调整原因，不弹出接口异常', async () => {
     const { page } = harness();
-    page.bondDetail = { windCode: 'ABS1', securityType: 'abs', selectedRightsHolderCode: 'B' };
+    page.bondDetail = { windCode: 'ABS1', securityType: 'abs', selectedRightsHolderCode: 'B', analysis: '证券分析内容' };
     page.selectedInPools = [{ id: 101, poolName: '测试池', poolType: 'other' }];
     page.syncSelectedPoolsFromTables = () => {};
     page.saveIssuerFinancialChanges = async () => {};
@@ -98,6 +98,19 @@ test('ABS 主体冲突进入步骤二展示不可调整原因，不弹出接口�
     assert.equal(page.adjustReviewList[0].valid, false);
     assert.equal(page.adjustReviewList[0].failReasons[0], reason);
     assert.equal(page.adjustReviewList[0].selectedFlowKey, '');
+});
+
+test('证券分析为空时阻止进入步骤二并提示必填', async () => {
+    const { page } = harness();
+    const warnings = [];
+    page.bondDetail = { windCode: 'BOND1', securityType: 'bond', analysis: '   ' };
+    page.selectedInPools = [{ id: 101, poolName: '测试池', poolType: 'other' }];
+    page.syncSelectedPoolsFromTables = () => {};
+    page.$message.warning = message => warnings.push(message);
+    page.apiPost = async () => assert.fail('证券分析为空时不应请求校验接口');
+    await page.goToStep2();
+    assert.equal(page.adjustStep, 1);
+    assert.deepEqual(warnings, ['请填写证券分析']);
 });
 
 test('ABS 在途自选 C 从身份数据恢复，主档仍可为空', async () => {
