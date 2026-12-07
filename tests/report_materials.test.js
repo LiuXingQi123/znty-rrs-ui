@@ -86,18 +86,40 @@ test('移除聚合报告时按倒序删除全部关联，保留手工文件', ()
     assert.deepEqual(files.map(file => file.id), [3]);
 });
 
-test('所有调库页接入公共入口；详情页保留完整附件列表和单个下载', () => {
+test('所有调库页接入公共入口与报告业务域权限；详情页保留完整附件列表和单个下载', () => {
     const pages = fs.readdirSync(path.join(__dirname, '../pages')).filter(name => /(?:^batch_|^stock_security_batch_|_pool_adjust(?:_approve|_detail)?\.html$)/.test(name) && !name.includes('_history'));
     for (const name of pages) {
         const html = fs.readFileSync(path.join(__dirname, '../pages', name), 'utf8');
         if (!html.includes('queryInReportPage')) continue;
         assert.ok(html.includes('../js/report_materials.js'), name);
         assert.ok(html.includes('rrs-report-title') || html.includes('rrs-report-materials'), name);
+        assert.ok(html.includes('filterReportTypesByDomains'), name);
+        assert.ok(html.includes('/api/v1/myMatters/queryBusinessDomainList'), name);
+        assert.ok(html.includes('currentUserId'), name);
     }
     const html = fs.readFileSync(path.join(__dirname, '../pages/report_detail.html'), 'utf8');
     assert.ok(html.includes(':data="report.attachments"'));
     assert.ok(html.includes('/api/v1/reports/queryReportDetail'));
     assert.ok(html.includes('/api/v1/attachments/downloadAttachment'));
+});
+
+test('按用户业务域过滤报告类型快捷筛选项', () => {
+    const { filterReportTypesByDomains } = harness();
+    const dict = {
+        bond_in_report: '债券入库报告',
+        bond_out_report: '债券出库报告',
+        fund_in_report: '基金入库报告',
+        fund_out_report: '基金出库报告',
+        stock_in_report: '股票入库报告',
+        stock_out_report: '股票出库报告',
+        other_report: '其他报告'
+    };
+    assert.deepEqual(Array.from(filterReportTypesByDomains(dict, ['bond'])), ['bond_in_report', 'bond_out_report', 'other_report']);
+    assert.deepEqual(Array.from(filterReportTypesByDomains(dict, ['fund'])), ['fund_in_report', 'fund_out_report', 'other_report']);
+    assert.deepEqual(Array.from(filterReportTypesByDomains(dict, ['stock'])), ['stock_in_report', 'stock_out_report', 'other_report']);
+    assert.deepEqual(Array.from(filterReportTypesByDomains(dict, ['bond', 'stock'])),
+        ['bond_in_report', 'bond_out_report', 'stock_in_report', 'stock_out_report', 'other_report']);
+    assert.deepEqual(Array.from(filterReportTypesByDomains(dict, [])), []);
 });
 
 test('选池的报告引用和手工附件共用标签样式，保留来源和移除入口', () => {

@@ -82,9 +82,33 @@
         global.open(url, '_blank', 'noopener');
     }
 
+    // 按用户业务域映射允许筛选的报告类型
+    const reportTypeDomainMap = {
+        bond_in_report: ['bond'],
+        bond_out_report: ['bond'],
+        fund_in_report: ['fund'],
+        fund_out_report: ['fund'],
+        stock_in_report: ['stock'],
+        stock_out_report: ['stock'],
+        other_report: ['bond', 'fund', 'stock']
+    };
+
+    // 按当前用户业务域过滤报告类型快捷筛选项，保留原字典顺序
+    function filterReportTypesByDomains(reportTypeDict, domains) {
+        const domainList = Array.isArray(domains) ? domains : [];
+        if (!reportTypeDict || !domainList.length) {
+            return [];
+        }
+        return Object.keys(reportTypeDict).filter(code => {
+            const allowed = reportTypeDomainMap[code];
+            return allowed && allowed.some(domain => domainList.includes(domain));
+        });
+    }
+
     global.RrsReportMaterials = {
         groupMaterials,
-        openReportDetail
+        openReportDetail,
+        filterReportTypesByDomains
     };
     if (!global.Vue || !global.Vue.component) {
         return;

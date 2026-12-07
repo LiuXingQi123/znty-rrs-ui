@@ -1657,6 +1657,8 @@
                 externalReportLoading: false,      // 外部报告加载状态
                 selectedExternalReports: [],       // 本次弹窗会话中选中的外部报告
                 restoringReportSelection: false,   // 恢复选中状态时的防抖标志
+                allowedReportBusinessDomains: [], // 当前用户可访问的报告业务域列表
+                reportBusinessDomainsLoaded: false, // 是否已加载当前用户的报告业务域权限
                 reportTypeDict: { // 报告类型字典
                     bond_in_report: '债券入库报告',
                     bond_out_report: '债券出库报告',
@@ -1828,7 +1830,7 @@
             },
             // 报告类型选项
             reportTypeOptions() {
-                return Object.keys(this.reportTypeDict);
+                return window.RrsReportMaterials.filterReportTypesByDomains(this.reportTypeDict, this.allowedReportBusinessDomains);
             },
             // 内部报告类型选项
             internalReportTypeOptions() {
@@ -3230,8 +3232,15 @@
                 this.restoringReportSelection = true;
                 try {
                     const range = filters.writeDateRange || [];
+                    const currentUserId = window.RrsAuth.getCurrentUser().userId;
+                    if (!this.reportBusinessDomainsLoaded) {
+                        const domains = await this.apiPost('/api/v1/myMatters/queryBusinessDomainList', { currentUserId });
+                        this.allowedReportBusinessDomains = (domains || []).map(item => item.businessDomain).filter(Boolean);
+                        this.reportBusinessDomainsLoaded = true;
+                    }
                     const path = isInternal ? '/api/v1/reports/queryInReportPage' : '/api/v1/reports/queryOutReportPage';
                     const params = {
+                        currentUserId,
                         pageIndex: pagination.pageIndex,
                         pageSize: pagination.pageSize,
                         reportTitle: filters.title,
