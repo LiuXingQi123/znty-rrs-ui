@@ -268,6 +268,7 @@
                                 <el-radio-button label="">全部</el-radio-button>
                                 <el-radio-button label="passed">可调整</el-radio-button>
                                 <el-radio-button label="failed">不可调整</el-radio-button>
+                                <el-radio-button label="partial">部分可调整</el-radio-button>
                                 <el-radio-button label="tips">有调整提示</el-radio-button>
                             </el-radio-group>
                             <span v-if="checkHint" class="check-tip">{{ checkHint }}</span>
@@ -281,6 +282,10 @@
                                 <el-input size="small" v-model.trim="checkSearch.checkObjectName" placeholder="调整对象名称" aria-label="调整对象名称" clearable></el-input>
                                 <el-input size="small" v-model.trim="checkSearch.checkObjectCode" placeholder="调整对象代码" aria-label="调整对象代码" clearable></el-input>
                                 <el-input size="small" v-model.trim="checkSearch.checkPoolName" placeholder="投资池名称" aria-label="投资池名称" clearable></el-input>
+                                <el-tooltip content="勾选后，按名称、代码或投资池搜索时将带出命中项所在的整组校验结果" placement="top">
+                                    <el-checkbox v-model="checkSearch.includeGroupItems" class="check-group-toggle"
+                                                 @change="handleIncludeGroupChange">含同组</el-checkbox>
+                                </el-tooltip>
                                 <el-button size="small" native-type="submit" type="primary" icon="el-icon-search">查询</el-button>
                                 <el-button size="small" icon="el-icon-refresh" @click="resetCheckSearch()">重置</el-button>
                             </el-form>
@@ -873,7 +878,7 @@
         methods: {
             // 初始化校验结果和提交确认使用的搜索条件
             createExcelImportCheckSearch() {
-                return { checkObjectName: '', checkObjectCode: '', checkPoolName: '' }
+                return { checkObjectName: '', checkObjectCode: '', checkPoolName: '', includeGroupItems: false }
             },
             // 把调整对象名称和代码合成一条展示文字
             formatExcelImportObject(name, code) {
@@ -1050,6 +1055,18 @@
                 const query = confirmation ? 'appliedFlowSearch' : 'appliedCheckSearch'
                 this[query] = Object.assign({}, this[input])
                 return confirmation ? this.handleFlowPageChange(1) : this.handleCheckPageChange(1)
+            },
+            // 切换“含同组”时，若已填写或已应用搜索关键词则立即刷新结果
+            handleIncludeGroupChange() {
+                const hasKeyword = Boolean(
+                    this.checkSearch.checkObjectName
+                    || this.checkSearch.checkObjectCode
+                    || this.checkSearch.checkPoolName
+                    || this.appliedCheckSearch.checkObjectName
+                    || this.appliedCheckSearch.checkObjectCode
+                    || this.appliedCheckSearch.checkPoolName
+                )
+                if (hasKeyword) this.searchCheckResults()
             },
             // 清空查询条件并重新加载第一页
             resetCheckSearch(confirmation = false) {
