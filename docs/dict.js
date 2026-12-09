@@ -239,6 +239,14 @@ const DICT_REPORT_RESTRICTION = {
     'internal': '必须是内部研究报告',
 };
 
+// ── 15b. 其他材料限制（in_material_restriction / out_material_restriction）
+// 表：ip_investment_pool（无独立后端枚举，不走6个月入池报告豁免）
+const DICT_MATERIAL_RESTRICTION = {
+    'none':     '不限制其他材料',
+    'any':      '任意一份其他材料',
+    'internal': '必须是内部研究报告',
+};
+
 // ── 16. 证券存续状态（bond_status）───────────────────────
 // 枚举：BondStatus（D 到期，其他状态为存续）
 // 前端查询条件，根据到期日与当前日期比较计算，无独立 DB 字段
