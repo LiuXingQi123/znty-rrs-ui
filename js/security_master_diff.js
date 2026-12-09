@@ -1,14 +1,15 @@
 /* 证券主档差异提示：独立读取、独立展示，不修改表单、快照或调库请求。 */
 (function() {
     const numberFields = new Set(['issueAmountplan', 'couponRate', 'infoPledgeRatio',
-        'dateCallExists', 'dateInrightExists', 'dateExists']);
-    const dateFields = new Set(['carryDate', 'maturityDate']);
+        'dateCallExists', 'dateInrightExists', 'dateExists', 'convertPrice', 'convertPremiumRate']);
+    const dateFields = new Set(['carryDate', 'maturityDate', 'dateNext']);
     // 仅比较主档实际维护且基本信息区展示的字段；市场关联和 ABS 自选权益人不属于此范围。
     const fields = ['fullName', 'shortName', 'windCode', 'issuer', 'issueAmountplan', 'couponRate',
         'maturityembeddedDesc', 'carryDate', 'maturityDate', 'infoPledgeRatio', 'ratingBondAgency',
         'ratingBond', 'ratingBondissuer', 'ratingOutlook', 'guarantor', 'agencyName',
         'innerIssuerRating', 'securityTypeName', 'dateCallExists', 'innerGuarantorRating',
-        'dateInrightExists', 'dateExists', 'dateExistsStr', 'fundUse', 'promptReason', 'analysis'];
+        'dateInrightExists', 'dateExists', 'dateExistsStr', 'dateNext', 'convertPrice', 'convertPremiumRate',
+        'valueAnalysis', 'fundUse', 'promptReason', 'analysis'];
 
     // 规范化展示格式进行比较，空值与零值保持不同，无法解析的内容保留原值。
     function normalize(field, value) {
