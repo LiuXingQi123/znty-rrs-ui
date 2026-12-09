@@ -238,6 +238,8 @@
                            @click="searchClearPools">查询</el-button>
                 <el-button size="small" icon="el-icon-refresh" :disabled="clearPoolLoading || clearPoolSubmitting"
                            @click="resetClearPoolSearch">重置</el-button>
+                <el-checkbox v-model="clearPoolSkipValidation" class="clear-pool-skip-checkbox"
+                             :disabled="clearPoolLoading || clearPoolSubmitting">跳过校验直接清库</el-checkbox>
             </div>
         </div>
         <el-table ref="clearPoolTable" class="clear-pool-table" :data="pagedClearPools" row-key="id"
@@ -382,6 +384,7 @@
                 clearPoolSubmitting: false, // 是否正在确认或提交清空
                 clearPoolRows: [], // 可清空的目标池及在池数量
                 clearPoolSelection: [], // 表格勾选的目标池，翻页时保留
+                clearPoolSkipValidation: false, // 清空目标池时是否跳过校验直接清库（默认不勾选）
                 clearPoolTree: [], // 筛选弹窗展示的池树
                 clearPoolTreeNodes: {}, // 按池 ID 读取父节点
                 clearPoolTreeVisible: false, // 是否显示池树筛选
@@ -743,6 +746,7 @@
                 this.clearPoolLoading = true
                 this.clearPoolRows = []
                 this.clearPoolSelection = []
+                this.clearPoolSkipValidation = false
                 this.clearPoolTree = []
                 this.clearPoolTreeNodes = {}
                 this.resetClearPoolSearch()
@@ -812,6 +816,7 @@
                 if (!poolIds.length || this.clearPoolSubmitting) return
                 const payload = {
                     poolIds,
+                    skipValidation: this.clearPoolSkipValidation,
                     currentUserId: this.currentUserId,
                     currentUserName: this.currentUserName
                 }
@@ -819,8 +824,11 @@
                 try {
                     try {
                         const memberCount = this.clearPoolSelection.reduce((total, row) => total + Number(row.memberCount || 0), 0)
+                        const confirmText = this.clearPoolSkipValidation
+                            ? '已勾选 ' + poolIds.length + ' 个投资池，当前在池成员 ' + memberCount + ' 条。将跳过全部校验直接出库并立即生效。'
+                            : '已勾选 ' + poolIds.length + ' 个投资池，当前在池成员 ' + memberCount + ' 条。校验通过后直接出库，联动和互斥同时生效。'
                         await this.$confirm(
-                            '已勾选 ' + poolIds.length + ' 个投资池，当前在池成员 ' + memberCount + ' 条。校验通过后直接出库，联动和互斥同时生效。',
+                            confirmText,
                             '确认清空目标池',
                             { type: 'warning', confirmButtonText: '确认清空', cancelButtonText: '取消', closeOnClickModal: false }
                         )
