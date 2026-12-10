@@ -563,6 +563,12 @@
                             <td>设为 <code>true</code> 时强制校验近 180 天入库业务信评附件（手工/内部/外部均计入，按 <code>ip_pool_status.entry_time</code> 算）。</td>
                         </tr>
                         <tr>
+                            <td><code>BusinessSwitches.RECENT_INBOUND_REPORT_EXEMPT_ENABLED</code><br><span class="loc">common/constants/BusinessSwitches.java</span></td>
+                            <td><span class="badge b-off">false 关闭</span></td>
+                            <td>调库研报限制（预校验/提交、定时补债、清空目标池）<strong>不走</strong>「同主体近 6 个月内带报告入池记录豁免」，按目标池配置直接校验。</td>
+                            <td>设为 <code>true</code> 时恢复同主体近 6 个月带报告入池豁免（<code>queryHasRecentInboundWithReport</code>）。业务上通常与 <code>SIMPLE_INBOUND_RECENT_REPORT_REQUIRED</code> 配套同开同关。</td>
+                        </tr>
+                        <tr>
                             <td><code>BusinessSwitches.TEMPORARY_CODE_O32_AUTO_APPROVAL</code><br><span class="loc">common/constants/BusinessSwitches.java</span></td>
                             <td><span class="badge b-off">false 关闭</span></td>
                             <td>有效临时代码（<code>rrs_temp_security_code</code> 有效登记）进入 O32 节点（<code>approval_strategy='o32'</code>）时<strong>不自动通过</strong>，创建人工待办。</td>
@@ -879,7 +885,7 @@
                             <td>满足目标池品种/市场的债券</td>
                             <td>不走信用债矩阵，也不在 <code>bond_product_root</code> 快速产品库范围内</td>
                             <td>命中调入互斥且有启用特殊流程走<strong>特殊审批</strong>；否则走池默认调入流程</td>
-                            <td>无快速入库；仍适用同主体近 6 个自然月带报告调入豁免</td>
+                            <td>无快速入库；同主体近 6 个自然月带报告调入豁免受 <code>RECENT_INBOUND_REPORT_EXEMPT_ENABLED</code> 开关控制（当前关闭）</td>
                         </tr>
                         <tr>
                             <td><strong>转债库 / 转债产品库</strong><br><code>convertible_bond</code></td>
@@ -1440,7 +1446,7 @@
                     </thead>
                     <tbody>
                         <tr><td><strong>快速入库材料豁免</strong><br>（优先级最高）</td><td>主项命中 <code>credit_bond_simple</code> 或 <code>product_source</code> 即免除本次信评报告、报告引用及其他附件必填校验，<strong>与最终所选审批流程解耦</strong>（改选一般/特殊/批量流程仍豁免）。同组联动/互斥/关联项跟随主项；若跨市场任一关联码不符快速资格，整组取消豁免。ABS 永不产生快速材料豁免。</td></tr>
-                        <tr><td><strong>历史 6 个自然月带报告豁免</strong></td><td>未命中快速豁免但目标池配了 <code>in_report_restriction</code>（非 <code>none</code>）时：同 <code>issuer_code</code> 近 <strong>6 个自然月</strong>（按日志创建时间）已有审批通过的调入记录且挂有有效信评报告，可免本次信评报告必填（<code>queryHasRecentInboundWithReport</code>）。</td></tr>
+                        <tr><td><strong>历史 6 个自然月带报告豁免</strong></td><td><span class="badge b-off">开关关闭 · 当前跳过</span> 受 <code>BusinessSwitches.RECENT_INBOUND_REPORT_EXEMPT_ENABLED=false</code> 控制（业务上通常与 <code>SIMPLE_INBOUND_RECENT_REPORT_REQUIRED</code> 配套同开同关）；开启时，未命中快速豁免且目标池配了研报限制（非 <code>none</code>），同 <code>issuer_code</code> 近 <strong>6 个自然月</strong>（按日志创建时间）已有审批通过的调入记录且挂有有效信评报告，才可免本次信评报告必填（<code>queryHasRecentInboundWithReport</code>）。</td></tr>
                         <tr><td><strong>独立调出 &amp; 内部报告限制</strong></td><td>独立调出按 <code>out_report_restriction</code> 校验（快速调入主项带出的互斥/联动调出随主项豁免）；配置 <code>internal</code> 时必须选用内部报告库报告。Excel 导入与 <code>related</code> 关联项免报告必填校验。</td></tr>
                         <tr><td><strong>选池自动回填最近信评</strong></td><td>仅针对 <strong>信用债大库 1~5 级</strong>（<code>CreditBondPoolCodes</code> 常量写死），按「当前券 → 同主体」查近 6 个月通过的调入信评附件；同日志内按「手工信评(3) &gt; 内部库(2) &gt; 外部库(1)」及 <code>id DESC</code> 选一份（手工附件按同名反查 <code>rrs_report_in</code> 报告库附件 ID）；未找到有效库附件则不回填，用户可手动删除。其他材料不回填。</td></tr>
                     </tbody>
