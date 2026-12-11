@@ -47,12 +47,21 @@
                     @keyup.enter.native="handleSearch">
                 </el-input>
                 <el-input
-                    v-model.trim="queryParam.tempSecurityName"
+                    v-model.trim="queryParam.tempSecurityFullName"
                     size="small"
                     clearable
-                    maxlength="30"
-                    placeholder="临时证券名称"
-                    style="width: 220px;"
+                    maxlength="100"
+                    placeholder="临时证券全称"
+                    style="width: 200px;"
+                    @keyup.enter.native="handleSearch">
+                </el-input>
+                <el-input
+                    v-model.trim="queryParam.tempSecurityShortName"
+                    size="small"
+                    clearable
+                    maxlength="50"
+                    placeholder="临时证券简称"
+                    style="width: 190px;"
                     @keyup.enter.native="handleSearch">
                 </el-input>
                 <el-select
@@ -106,7 +115,8 @@
                 empty-text="暂无数据"
                 style="width:100%;">
                 <el-table-column label="序号" width="50" align="center" type="index"></el-table-column>
-                <el-table-column prop="tempSecurityName" label="临时证券名称" min-width="170" show-overflow-tooltip></el-table-column>
+                <el-table-column prop="tempSecurityFullName" label="临时证券全称" min-width="200" show-overflow-tooltip></el-table-column>
+                <el-table-column prop="tempSecurityShortName" label="临时证券简称" min-width="160" show-overflow-tooltip></el-table-column>
                 <el-table-column prop="tempSecurityCode" label="临时证券代码" min-width="150" show-overflow-tooltip></el-table-column>
                 <el-table-column label="临时证券市场" min-width="130" align="center">
                     <template slot-scope="{ row }">
@@ -118,7 +128,6 @@
                         <el-tag v-if="row.tempSecurityTypeName" class="type-tag" size="mini">{{ row.tempSecurityTypeName }}</el-tag>
                     </template>
                 </el-table-column>
-                <el-table-column prop="tempMitigationCode" label="临时缓释凭证代码" min-width="150" show-overflow-tooltip></el-table-column>
                 <el-table-column prop="tempCompanyNameSnapshot" label="临时关联主体" min-width="190" show-overflow-tooltip></el-table-column>
                 <el-table-column label="临时发行日期" width="118" align="center">
                     <template slot-scope="{ row }">{{ dateText(row.tempIssueDate) }}</template>
@@ -184,13 +193,33 @@
                 <div class="section-title"><span class="section-title-line"></span>临时证券信息</div>
                 <el-row :gutter="16">
                     <el-col :span="12">
-                        <el-form-item label="临时证券名称" prop="tempSecurityName">
-                            <el-input v-model.trim="addForm.tempSecurityName" maxlength="30" placeholder="请输入临时证券名称"></el-input>
+                        <el-form-item label="临时证券全称" prop="tempSecurityFullName">
+                            <el-input v-model.trim="addForm.tempSecurityFullName" maxlength="100" placeholder="请输入临时证券全称"></el-input>
                         </el-form-item>
                     </el-col>
                     <el-col :span="12">
+                        <el-form-item label="临时证券简称" prop="tempSecurityShortName">
+                            <el-input v-model.trim="addForm.tempSecurityShortName" maxlength="50" placeholder="请输入临时证券简称"></el-input>
+                        </el-form-item>
+                    </el-col>
+                </el-row>
+                <el-row :gutter="16">
+                    <el-col :span="12">
                         <el-form-item label="临时证券代码" prop="tempSecurityCode">
                             <el-input v-model.trim="addForm.tempSecurityCode" maxlength="20" placeholder="请输入，需带市场后缀"></el-input>
+                        </el-form-item>
+                    </el-col>
+                    <el-col :span="12">
+                        <el-form-item label="发行主体" prop="tempCompanyCode">
+                            <el-input id="tempCompanyCode" class="issuer-picker-input" :value="companyLabel(selectedIssuer)"
+                                      placeholder="请选择发行主体" readonly aria-haspopup="dialog"
+                                      @click.native="openIssuerDialog()" @keydown.enter.native.prevent="openIssuerDialog()">
+                                <template slot="suffix">
+                                    <el-button v-if="selectedIssuer" class="issuer-clear-button" type="text" icon="el-icon-circle-close"
+                                               aria-label="清除发行主体" @click.stop="clearIssuer" @keydown.enter.native.stop></el-button>
+                                    <i v-else class="el-input__icon el-icon-search"></i>
+                                </template>
+                            </el-input>
                         </el-form-item>
                     </el-col>
                 </el-row>
@@ -217,26 +246,6 @@
                                     :value="item.securityType">
                                 </el-option>
                             </el-select>
-                        </el-form-item>
-                    </el-col>
-                </el-row>
-                <el-row :gutter="16">
-                    <el-col :span="12">
-                        <el-form-item label="临时缓释凭证代码" prop="tempMitigationCode">
-                            <el-input v-model.trim="addForm.tempMitigationCode" maxlength="20"></el-input>
-                        </el-form-item>
-                    </el-col>
-                    <el-col :span="12">
-                        <el-form-item label="发行主体" prop="tempCompanyCode">
-                            <el-input id="tempCompanyCode" class="issuer-picker-input" :value="companyLabel(selectedIssuer)"
-                                      placeholder="请选择发行主体" readonly aria-haspopup="dialog"
-                                      @click.native="openIssuerDialog()" @keydown.enter.native.prevent="openIssuerDialog()">
-                                <template slot="suffix">
-                                    <el-button v-if="selectedIssuer" class="issuer-clear-button" type="text" icon="el-icon-circle-close"
-                                               aria-label="清除发行主体" @click.stop="clearIssuer" @keydown.enter.native.stop></el-button>
-                                    <i v-else class="el-input__icon el-icon-search"></i>
-                                </template>
-                            </el-input>
                         </el-form-item>
                     </el-col>
                 </el-row>
@@ -362,13 +371,25 @@
                 <div class="section-title"><span class="section-title-line"></span>临时证券信息</div>
                 <el-row :gutter="16">
                     <el-col :span="12">
-                        <el-form-item label="临时证券名称">
-                            <el-input :value="updateForm.tempSecurityName" disabled></el-input>
+                        <el-form-item label="临时证券全称">
+                            <el-input :value="updateForm.tempSecurityFullName" disabled></el-input>
                         </el-form-item>
                     </el-col>
                     <el-col :span="12">
+                        <el-form-item label="临时证券简称">
+                            <el-input :value="updateForm.tempSecurityShortName" disabled></el-input>
+                        </el-form-item>
+                    </el-col>
+                </el-row>
+                <el-row :gutter="16">
+                    <el-col :span="12">
                         <el-form-item label="临时证券代码">
                             <el-input :value="updateForm.tempSecurityCode" disabled></el-input>
+                        </el-form-item>
+                    </el-col>
+                    <el-col :span="12">
+                        <el-form-item label="发行主体">
+                            <el-input :value="updateForm.tempCompanyDisplay" disabled></el-input>
                         </el-form-item>
                     </el-col>
                 </el-row>
@@ -381,18 +402,6 @@
                     <el-col :span="12">
                         <el-form-item label="临时证券类型">
                             <el-input :value="securityTypeName(updateForm.tempSecurityType) || updateForm.tempSecurityType" disabled></el-input>
-                        </el-form-item>
-                    </el-col>
-                </el-row>
-                <el-row :gutter="16">
-                    <el-col :span="12">
-                        <el-form-item label="临时缓释凭证代码">
-                            <el-input :value="updateForm.tempMitigationCode" disabled></el-input>
-                        </el-form-item>
-                    </el-col>
-                    <el-col :span="12">
-                        <el-form-item label="发行主体">
-                            <el-input :value="updateForm.tempCompanyDisplay" disabled></el-input>
                         </el-form-item>
                     </el-col>
                 </el-row>
@@ -488,10 +497,11 @@
                 formalSecurityLoading: false, // 正式证券远程搜索 loading
                 securityTypeOptions: [],    // 证券类型选项
                 queryParam: {               // 查询条件
-                    tempSecurityCode: '',   // 临时证券代码
-                    tempSecurityName: '',   // 临时证券名称
-                    statusList: [],         // 状态多选
-                    oprtSourceList: ['manual'] // 操作来源多选，默认人工
+                    tempSecurityCode: '',       // 临时证券代码
+                    tempSecurityFullName: '',   // 临时证券全称
+                    tempSecurityShortName: '',  // 临时证券简称
+                    statusList: [],             // 状态多选
+                    oprtSourceList: ['manual']  // 操作来源多选，默认人工
                 },
                 statusFilterOptions: [      // 状态筛选选项
                     { value: 'temporary', label: '临时' },
@@ -542,13 +552,11 @@
                     other: '其他'
                 },
                 addRules: {                 // 新增表单校验
-                    tempSecurityName: [{ required: true, message: '请输入临时证券名称', trigger: 'blur' }],
                     tempSecurityCode: [{ required: true, message: '请输入临时证券代码', trigger: 'blur' }],
                     tempSecurityMarket: [{ required: true, message: '请选择临时证券市场', trigger: 'change' }],
                     tempSecurityType: [{ required: true, message: '请选择临时证券类型', trigger: 'change' }],
                     tempCompanyCode: [{ required: true, message: '请选择发行主体', trigger: 'change' }],
                     guarantorId: [{ required: true, message: '请选择担保人', trigger: 'change' }],
-                    tempIssueDate: [{ required: true, message: '请选择发行日期', trigger: 'change' }],
                     tempMaturityDate: [{ required: true, message: '请选择到期日期', trigger: 'change' }]
                 },
                 updateRules: {              // 更新正式证券校验
@@ -721,7 +729,8 @@
             handleReset() {
                 this.queryParam = {
                     tempSecurityCode: '',
-                    tempSecurityName: '',
+                    tempSecurityFullName: '',
+                    tempSecurityShortName: '',
                     statusList: [],
                     oprtSourceList: ['manual']
                 }
@@ -735,7 +744,8 @@
                 const firstMarket = this.visibleMarketOptions.length > 0 ? this.visibleMarketOptions[0].value : ''
                 const firstType = this.securityTypeOptions.length > 0 ? this.securityTypeOptions[0].securityType : ''
                 const addForm = {
-                    tempSecurityName: '',
+                    tempSecurityFullName: '',
+                    tempSecurityShortName: '',
                     tempSecurityCode: '',
                     tempSecurityMarket: firstMarket,
                     tempSecurityType: firstType,
@@ -760,7 +770,11 @@
                 await this.$refs.addFormRef.validate()
                 this.submitLoading = true
                 try {
-                    await this.apiPost('/api/v1/tempSecurityCode/addTempSecurityCode', this.addForm)
+                    const payload = {
+                        ...this.addForm,
+                        tempIssueDate: this.addForm.tempIssueDate || null
+                    }
+                    await this.apiPost('/api/v1/tempSecurityCode/addTempSecurityCode', payload)
                     this.$message.success('新增成功')
                     this.addDialogVisible = false
                     this.loadList()
@@ -779,7 +793,8 @@
                 this.updateForm = {
                     id: row.id,
                     // 临时证券信息（只读展示）
-                    tempSecurityName: row.tempSecurityName || '',
+                    tempSecurityFullName: row.tempSecurityFullName || '',
+                    tempSecurityShortName: row.tempSecurityShortName || '',
                     tempSecurityCode: row.tempSecurityCode || '',
                     tempSecurityMarket: row.tempSecurityMarket || '',
                     tempSecurityType: row.tempSecurityType || '',
