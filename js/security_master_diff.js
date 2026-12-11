@@ -9,7 +9,7 @@
         'ratingBond', 'ratingBondissuer', 'ratingOutlook', 'guarantor', 'agencyName',
         'innerIssuerRating', 'securityTypeName', 'dateCallExists', 'innerGuarantorRating',
         'dateInrightExists', 'dateExists', 'dateExistsStr', 'dateNext', 'convertPrice', 'convertPremiumRate',
-        'valueAnalysis', 'fundUse', 'promptReason', 'analysis'];
+        'valueAnalysis', 'fundUse', 'promptReason', 'issuerAnalysis', 'securityAnalysis'];
 
     // 规范化展示格式进行比较，空值与零值保持不同，无法解析的内容保留原值。
     function normalize(field, value) {

@@ -1036,6 +1036,17 @@
                             </span>
                             <el-input :value="absBondDetail.dateExistsStr || ''" size="small" disabled maxlength="20"></el-input>
                         </el-descriptions-item>
+                        <el-descriptions-item label="证券条款类型" :span="absBondDetail.securityType === 'convertible_bond' ? 1 : absBondInfoTailSpan">
+                            <div style="display:flex;flex-wrap:wrap;gap:4px;align-items:center;min-height:28px;">
+                                <el-tag v-if="absBondDetail.privateFlag == 1" size="mini" type="warning">私募</el-tag>
+                                <el-tag v-if="absBondDetail.guarantFlag == 1" size="mini" type="success">担保</el-tag>
+                                <el-tag v-if="absBondDetail.absFlag == 1" size="mini">ABS</el-tag>
+                                <el-tag v-if="absBondDetail.yxFlag == 1" size="mini" type="danger">永续</el-tag>
+                                <el-tag v-if="absBondDetail.cjFlag == 1" size="mini" type="warning">次级</el-tag>
+                                <el-tag v-if="absBondDetail.inrightFlag == 1" size="mini" type="info">含权</el-tag>
+                                <el-tag v-if="absBondDetail.stdCreditFlag == 1" size="mini" type="success">标准信用债</el-tag>
+                            </div>
+                        </el-descriptions-item>
                         <el-descriptions-item v-if="absBondDetail.securityType === 'convertible_bond'" label="下一个行权日">
                             <security-master-diff-label slot="label" label="下一个行权日" field="dateNext"
                                 :value="securityMasterFieldValue('dateNext')" :comparison="securityMasterComparison"></security-master-diff-label>
@@ -1054,7 +1065,7 @@
                                 :value="securityMasterFieldValue('convertPrice')" :comparison="securityMasterComparison"></security-master-diff-label>
                             <el-input type="number" v-model="absBondDetail.convertPrice" size="small" disabled maxlength="15"></el-input>
                         </el-descriptions-item>
-                        <el-descriptions-item v-if="absBondDetail.securityType === 'convertible_bond'" label="转股溢价率(%)">
+                        <el-descriptions-item v-if="absBondDetail.securityType === 'convertible_bond'" label="转股溢价率(%)" :span="absBondInfoTailSpan">
                             <security-master-diff-label slot="label" label="转股溢价率(%)" field="convertPremiumRate"
                                 :value="securityMasterFieldValue('convertPremiumRate')" :comparison="securityMasterComparison"></security-master-diff-label>
                             <el-input type="number" v-model="absBondDetail.convertPremiumRate" size="small" placeholder="请输入" :disabled="absAdjustStep === 2" maxlength="15"></el-input>
@@ -1074,10 +1085,15 @@
                                 :value="securityMasterFieldValue('promptReason')" :comparison="securityMasterComparison"></security-master-diff-label>
                             <el-input type="textarea" :rows="3" v-model="absBondDetail.promptReason" size="small" placeholder="请输入" maxlength="500" show-word-limit :disabled="absAdjustStep === 2"></el-input>
                         </el-descriptions-item>
+                        <el-descriptions-item label="主体分析" :span="3">
+                            <security-master-diff-label slot="label" label="主体分析" field="issuerAnalysis"
+                                :value="securityMasterFieldValue('issuerAnalysis')" :comparison="securityMasterComparison"></security-master-diff-label>
+                            <el-input type="textarea" :autosize="{ minRows: 3, maxRows: 20 }" resize="none" v-model="absBondDetail.issuerAnalysis" size="small" placeholder="请输入" maxlength="5000" show-word-limit :disabled="absAdjustStep === 2"></el-input>
+                        </el-descriptions-item>
                         <el-descriptions-item label="证券分析" :span="3">
-                            <security-master-diff-label slot="label" label="证券分析" field="analysis"
-                                :value="securityMasterFieldValue('analysis')" :comparison="securityMasterComparison"></security-master-diff-label>
-                            <el-input type="textarea" :autosize="{ minRows: 3, maxRows: 20 }" resize="none" v-model="absBondDetail.analysis" size="small" placeholder="请输入" maxlength="5000" show-word-limit :disabled="absAdjustStep === 2"></el-input>
+                            <security-master-diff-label slot="label" label="证券分析" field="securityAnalysis"
+                                :value="securityMasterFieldValue('securityAnalysis')" :comparison="securityMasterComparison"></security-master-diff-label>
+                            <el-input type="textarea" :autosize="{ minRows: 3, maxRows: 20 }" resize="none" v-model="absBondDetail.securityAnalysis" size="small" placeholder="请输入" maxlength="5000" show-word-limit :disabled="absAdjustStep === 2"></el-input>
                         </el-descriptions-item>
                     </el-descriptions>
                 </div>
@@ -2476,6 +2492,12 @@
             };
         },
         computed: {
+            // ABS 基本信息区末项跨列数，补齐三列网格尾行，使下方长文本项各自独占一行
+            absBondInfoTailSpan() {
+                const detail = this.absBondDetail || {};
+                const extra = detail.guarantFlag == 1 ? 2 : 0;
+                return 3 - ((27 + extra) % 3);
+            },
             // 当前选中的担保人用于独立显示名称和内评
             absSelectedGuarantor() {
                 return this.absGuarantorOptions.find(option => option.code === this.absBondDetail.selectedAbsGuarantorCode);
@@ -2730,16 +2752,9 @@
             isYesFlag(value) {
                 return value === 1 || value === '1' || value === true;
             },
-            // 文案是否包含「私募」
-            containsPrivateText(text) {
-                return text != null && String(text).indexOf('私募') >= 0;
-            },
-            // 是否私募：发行方式或内部分类含「私募」，对齐 CreditBondSpecialInboundRule.isPrivateBond
+            // 是否私募：私募标志为 1，对齐 CreditBondSpecialInboundRule.isPrivateBond
             isPrivateBond(row) {
-                if (!row) {
-                    return false;
-                }
-                return this.containsPrivateText(row.issueType) || this.containsPrivateText(row.innerClass);
+                return Boolean(row && this.isYesFlag(row.privateFlag));
             },
             // 是否 ABS：absFlag=1，或证券类型为 abs（abs_all 不算），对齐 CreditBondSpecialInboundRule.isAbs
             isAbsBond(row) {
@@ -4978,7 +4993,8 @@
                     dateExistsStr: this.absBondDetail.dateExistsStr || null,
                     fundUse: this.absBondDetail.fundUse,
                     promptReason: this.absBondDetail.promptReason,
-                    analysis: this.absBondDetail.analysis,
+                    issuerAnalysis: this.absBondDetail.issuerAnalysis,
+                    securityAnalysis: this.absBondDetail.securityAnalysis,
                     valueAnalysis: this.absBondDetail.valueAnalysis,
                     convertPrice: this.toNullableNumber(this.absBondDetail.convertPrice),
                     convertPremiumRate: this.toNullableNumber(this.absBondDetail.convertPremiumRate)
