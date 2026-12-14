@@ -118,7 +118,7 @@ test('ABS 在途自选 C 从身份数据恢复，主档仍可为空', async () =
     let inbound;
     page.apiPost = async (url, body) => {
         if (url.endsWith('/querySecurityDetail')) return {
-            windCode: 'ABS1', securityType: 'abs', issuerCode: null,
+            windCode: 'ABS1', securityType: 'abs', absFlag: 1, issuerCode: null,
             absIdentity: { issuerCode: 'C', issuer: '丙', innerIssuerRating: '1', ratingBondissuer: 'AAA', ratingBondissuerAgency: 'R2' }
         };
         if (url.endsWith('/queryRelatedRatingCompanyList')) return [{ companyCode: 'A', companyName: '甲', innerRating: '2' }];
