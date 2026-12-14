@@ -58,6 +58,12 @@
                           prefix-icon="el-icon-search" placeholder="搜索投资池"
                           @input="handleMainPoolTreeSearch"></el-input>
             </div>
+            <div class="sidebar-category-filter">
+                <el-radio-group v-model="poolTreeCategoryFilter" size="mini" @change="handleMainPoolTreeCategoryChange">
+                    <el-radio-button label="">全部</el-radio-button>
+                    <el-radio-button v-for="item in poolCategoryOptions" :key="'filter-' + item.value" :label="item.value">{{ item.label }}</el-radio-button>
+                </el-radio-group>
+            </div>
             <div class="tree-scroll" v-loading="treeLoading">
                 <el-tree
                         ref="poolTree"
@@ -91,6 +97,11 @@
                     <div class="pool-header-name">{{ currentPool.poolName || '请选择投资池' }}</div>
                     <div class="pool-header-sub">
                         <span v-if="currentPool.poolCode" class="pool-header-code">编码：{{ currentPool.poolCode }}</span>
+                        <el-tag v-if="currentPool.poolCategory" size="mini"
+                                :type="getPoolCategoryTagType(currentPool.poolCategory)"
+                                class="pool-category-tag">
+                            {{ getPoolCategoryName(currentPool.poolCategory) }}
+                        </el-tag>
                         <el-tag v-if="currentPool.poolType" size="mini" type="info" class="pool-type-tag">
                             {{ getPoolTypeName(currentPool.poolType) }}
                         </el-tag>
@@ -158,12 +169,29 @@
                                 </el-row>
                                 <el-row :gutter="20">
                                     <el-col :span="12">
+                                        <el-form-item label="投资池大类" prop="poolCategory">
+                                            <el-select v-model="baseForm.poolCategory" class="full-width"
+                                                       :disabled="currentPool.parentId != null"
+                                                       placeholder="请选择投资池大类"
+                                                       @change="handleBasePoolCategoryChange">
+                                                <el-option v-for="item in poolCategoryOptions" :key="'base-cat-' + item.value"
+                                                           :label="item.label" :value="item.value">
+                                                    <span>{{ item.label }}</span>
+                                                    <span class="pool-type-opt-desc">{{ item.desc }}</span>
+                                                </el-option>
+                                            </el-select>
+                                            <div class="field-tip">
+                                                {{ currentPool.parentId != null ? '子级池自动继承顶级池大类，如需调整请修改顶级池' : '仅顶级池可修改，保存变更时将级联更新全部下级子池' }}
+                                            </div>
+                                        </el-form-item>
+                                    </el-col>
+                                    <el-col :span="12">
                                         <el-form-item label="投资池类型" prop="poolType">
                                             <el-select v-model="baseForm.poolType" class="full-width" filterable
                                                        placeholder="请选择投资池类型">
-                                                <el-option-group v-for="group in poolTypeOptionGroups" :key="'base-' + group.label" :label="group.label">
+                                                <el-option-group v-for="group in basePoolTypeOptionGroups" :key="'base-' + group.label" :label="group.label">
                                                     <el-option v-for="item in group.options" :key="'base-' + item.value"
-                                                               :label="item.label" :value="item.value">
+                                                               :label="item.label" :value="item.value" :disabled="!!item.disabled">
                                                         <span>{{ item.label }}</span>
                                                         <span class="pool-type-opt-desc">{{ item.desc }}</span>
                                                     </el-option>
@@ -171,6 +199,8 @@
                                             </el-select>
                                         </el-form-item>
                                     </el-col>
+                                </el-row>
+                                <el-row :gutter="20">
                                     <el-col :span="12">
                                         <el-form-item label="恒生池名称">
                                             <el-input v-model.trim="baseForm.hsPoolName" maxlength="30" clearable placeholder="请输入恒生系统名称"></el-input>
@@ -508,6 +538,9 @@
             <el-form-item label="父级投资池">
                 <el-input v-model.trim="childForm.parentName" disabled></el-input>
             </el-form-item>
+            <el-form-item label="父级大类">
+                <el-input v-model.trim="childForm.parentCategoryName" disabled></el-input>
+            </el-form-item>
             <el-form-item label="父级池类型">
                 <el-input v-model.trim="childForm.parentTypeName" disabled></el-input>
             </el-form-item>
@@ -592,16 +625,25 @@
                     </el-option-group>
                 </el-select>
             </el-form-item>
+            <el-form-item label="投资池大类" prop="poolCategory">
+                <el-select v-model="rootForm.poolCategory" class="full-width" placeholder="请选择投资池大类" @change="handleRootPoolCategoryChange">
+                    <el-option v-for="item in poolCategoryOptions" :key="'root-cat-' + item.value" :label="item.label" :value="item.value">
+                        <span>{{ item.label }}</span>
+                        <span class="pool-type-opt-desc">{{ item.desc }}</span>
+                    </el-option>
+                </el-select>
+                <div class="field-tip">决定该池归属的业务条线（债券 / 股票 / 基金），用于各查询与调库选池过滤，子池自动继承；未选模板时按大类预填默认投资品种。</div>
+            </el-form-item>
             <el-form-item label="投资池类型" prop="poolType">
                 <el-select v-model="rootForm.poolType" class="full-width" placeholder="请选择投资池类型" filterable>
-                    <el-option-group v-for="group in poolTypeOptionGroups" :key="group.label" :label="group.label">
-                        <el-option v-for="item in group.options" :key="item.value" :label="item.label" :value="item.value">
+                    <el-option-group v-for="group in rootPoolTypeOptionGroups" :key="'root-' + group.label" :label="group.label">
+                        <el-option v-for="item in group.options" :key="'root-' + item.value" :label="item.label" :value="item.value" :disabled="!!item.disabled">
                             <span>{{ item.label }}</span>
                             <span class="pool-type-opt-desc">{{ item.desc }}</span>
                         </el-option>
                     </el-option-group>
                 </el-select>
-                <div class="field-tip">按业务域选择（非池名称）。创建后不可改，子池继承。硬逻辑类型：信用债 / CRMW / 禁止库 / 黑名单 / 观察池；其余为分类预留，便于后续加股票/基金/专户等树。</div>
+                <div class="field-tip">按所选投资池大类联动过滤业务类型（风控类与「其他」三大类通用），子池默认继承。硬逻辑类型：信用债 / CRMW / 禁止库 / 黑名单 / 观察池 / 限制名单。</div>
             </el-form-item>
             <el-form-item label="外部排序">
                 <el-input-number v-model="rootForm.outerSort" :min="0" :max="9999" class="full-width" controls-position="right"></el-input-number>
@@ -903,8 +945,9 @@
                 flowDescMap: {},
                 moment: moment, // 日期处理工具
                 today: moment().format('YYYY年MM月DD日'), // 顶栏当前日期展示文字
-                poolTree: [],           // 投资池树形结构数据
-                poolTreeKeyword: '',    // 左侧投资池树搜索词
+                poolTree: [],               // 投资池树形结构数据
+                poolTreeKeyword: '',        // 左侧投资池树搜索词
+                poolTreeCategoryFilter: '', // 左侧投资池树大类筛选（空=全部 / bond / stock / fund）
                 flatPoolOptions: [],    // 投资池扁平列表（用于选择器和面包屑）
                 flowOptions: [],        // 审批流程下拉选项
                 currentPool: {},        // 当前选中的投资池详情对象
@@ -923,6 +966,7 @@
                     poolName: '',               // 投资池名称
                     poolCode: '',               // 投资池编码（系统识别，如 credit_bond_level_1）
                     poolType: '',               // 投资池类型（基础配置可改，仅当前节点）
+                    poolCategory: 'bond',       // 投资池大类（bond / stock / fund，仅顶级节点可改且级联更新全部子池）
                     marketCodes: [],            // 投资市场（多选）
                     varietyCodes: ['bond'],     // 投资品种（多选，默认证券）
                     hsPoolName: '',             // 恒生系统对应池名称
@@ -953,6 +997,7 @@
                 childForm: {             // 新增子池表单
                     parentId: null,         // 父节点 ID
                     parentName: '',         // 父节点名称（展示用）
+                    parentCategoryName: '', // 父节点大类名称（展示用）
                     parentTypeName: '',     // 父节点类型名称（展示用）
                     poolName: '',           // 新子节点名称
                     poolCode: '',           // 投资池编码
@@ -962,6 +1007,7 @@
                 rootForm: {              // 新增根池表单
                     poolName: '',           // 新顶级池名称
                     poolCode: '',           // 投资池编码
+                    poolCategory: '',       // 投资池大类（bond / stock / fund）
                     poolType: '',           // 投资池类型（如 credit_bond）
                     outerSort: null,        // 外部排序
                     templatePoolId: null    // 配置模板池 ID
@@ -1183,6 +1229,16 @@
                         ]
                     }
                 ],
+                poolCategoryDict: { // 投资池大类字典（与 PoolCategory / dict.js 对齐）
+                    bond: '债券',
+                    stock: '股票',
+                    fund: '基金'
+                },
+                poolCategoryOptions: [ // 投资池大类下拉选项
+                    { label: '债券', value: 'bond', desc: '债券研究、信用债、禁投/观察/CRMW 等债券条线池' },
+                    { label: '股票', value: 'stock', desc: '股票研究、公司股票库、股票产品库等权益条线池' },
+                    { label: '基金', value: 'fund', desc: '基金研究、公司基金库、基金产品库等基金条线池' }
+                ],
                 // 投资池类型字典（与 PoolType / dict.js 对齐；同一类型可挂多棵树，便于后续扩展）
                 poolTypeDict: { // 投资池类型字典（与 PoolType / dict.js 对齐）
                     credit_bond: '信用债',
@@ -1201,46 +1257,45 @@
                     crmw: 'CRMW库',
                     other: '其他'
                 },
-                // 新建顶级池类型（分组按业务域；选项可随后续根池扩展继续加 code）
-                poolTypeOptionGroups: [ // 新建顶级池类型（按业务域分组）
+                poolTypeOptionGroups: [ // 投资池类型选项（按业务域分组；categories 决定所属投资池大类并联动过滤）
                     {
                         label: '固收/债券',
                         options: [
-                            { label: '信用债', value: 'credit_bond', desc: '大库/中高等级等；升降级与内评矩阵' },
-                            { label: '境外债', value: 'offshore_bond', desc: '境外债业务树' },
-                            { label: '转债', value: 'convertible_bond', desc: '转债库、转债产品库' },
-                            { label: '债券产品', value: 'bond_product', desc: '债券产品库（产品维度）' },
-                            { label: '专户', value: 'special_account', desc: '专户债券/专户产品库' }
+                            { label: '信用债', value: 'credit_bond', desc: '大库/中高等级等；升降级与内评矩阵', categories: ['bond'] },
+                            { label: '境外债', value: 'offshore_bond', desc: '境外债业务树', categories: ['bond'] },
+                            { label: '转债', value: 'convertible_bond', desc: '转债库、转债产品库', categories: ['bond'] },
+                            { label: '债券产品', value: 'bond_product', desc: '债券产品库（产品维度）', categories: ['bond'] },
+                            { label: '专户', value: 'special_account', desc: '专户债券/专户产品库', categories: ['bond'] }
                         ]
                     },
                     {
                         label: '权益/股票',
                         options: [
-                            { label: '股票', value: 'stock', desc: '公司股票库、公司港股库等' },
-                            { label: '股票产品', value: 'stock_product', desc: '股票产品库(A股/H股)' }
+                            { label: '股票', value: 'stock', desc: '公司股票库、公司港股库等', categories: ['stock'] },
+                            { label: '股票产品', value: 'stock_product', desc: '股票产品库(A股/H股)', categories: ['stock'] }
                         ]
                     },
                     {
                         label: '基金',
                         options: [
-                            { label: '基金', value: 'fund', desc: '公司基金库、基金产品库' }
+                            { label: '基金', value: 'fund', desc: '公司基金库、基金产品库', categories: ['fund'] }
                         ]
                     },
                     {
                         label: '风险控制',
                         options: [
-                            { label: '禁止库', value: 'forbidden', desc: '全局禁止；含量化/指数禁止等' },
-                            { label: '观察池', value: 'observe', desc: '内评可跳过；禁投相关' },
-                            { label: '黑名单', value: 'blacklist', desc: '禁投查询；不全局禁止' },
-                            { label: '限制名单', value: 'restricted', desc: '重点观察等，无全局禁止' },
-                            { label: '白名单', value: 'whitelist', desc: '白名单库（流程/规则预留）' }
+                            { label: '禁止库', value: 'forbidden', desc: '全局禁止；含量化/指数禁止等', categories: ['bond', 'stock', 'fund'] },
+                            { label: '观察池', value: 'observe', desc: '内评可跳过；禁投相关', categories: ['bond', 'stock', 'fund'] },
+                            { label: '黑名单', value: 'blacklist', desc: '禁投查询；不全局禁止', categories: ['bond', 'stock', 'fund'] },
+                            { label: '限制名单', value: 'restricted', desc: '重点观察等，无全局禁止', categories: ['bond', 'stock', 'fund'] },
+                            { label: '白名单', value: 'whitelist', desc: '白名单库（流程/规则预留）', categories: ['bond', 'stock', 'fund'] }
                         ]
                     },
                     {
                         label: '独立链路/其他',
                         options: [
-                            { label: 'CRMW库', value: 'crmw', desc: 'CRMW 凭证独立调库' },
-                            { label: '其他', value: 'other', desc: '临时根池、未归类业务' }
+                            { label: 'CRMW库', value: 'crmw', desc: 'CRMW 凭证独立调库', categories: ['bond'] },
+                            { label: '其他', value: 'other', desc: '临时根池、未归类业务（三大类通用）', categories: ['bond', 'stock', 'fund'] }
                         ]
                     }
                 ],
@@ -1294,6 +1349,7 @@
                 baseRules: {    // 基础配置表单校验规则
                     poolName: [{ required: true, message: '请输入投资池名称', trigger: 'blur' }],
                     poolCode: [{ required: true, message: '请选择或输入投资池编码', trigger: 'change' }],
+                    poolCategory: [{ required: true, message: '请选择投资池大类', trigger: 'change' }],
                     poolType: [{ required: true, message: '请选择投资池类型', trigger: 'change' }]
                 },
                 childRules: {   // 新增子节点表单校验规则
@@ -1303,6 +1359,7 @@
                 rootRules: {    // 新增顶级池表单校验规则
                     poolName: [{ required: true, message: '请输入投资池名称', trigger: 'blur' }],
                     poolCode: [{ required: true, message: '请选择或输入投资池编码', trigger: 'change' }],
+                    poolCategory: [{ required: true, message: '请选择投资池大类', trigger: 'change' }],
                     poolType: [{ required: true, message: '请选择投资池类型', trigger: 'change' }]
                 },
                 // 关系池选择弹窗状态
@@ -1342,6 +1399,16 @@
                 templatePickerTarget: null,         // 当前操作目标：'child' | 'root'
                 templatePickerCurrentId: null,      // 当前选中的模板池 ID
                 templatePickerSearch: ''            // 树搜索关键字
+            }
+        },
+        computed: {
+            // 基础配置表单的投资池类型选项（按当前投资池大类联动过滤）
+            basePoolTypeOptionGroups() {
+                return this.filterPoolTypeOptionGroups(this.baseForm.poolCategory, this.baseForm.poolType)
+            },
+            // 新增顶级池弹窗的投资池类型选项（按所选投资池大类联动过滤）
+            rootPoolTypeOptionGroups() {
+                return this.filterPoolTypeOptionGroups(this.rootForm.poolCategory, this.rootForm.poolType)
             }
         },
         // 生命周期：组件创建时初始化关系表单、加载审批流程选项、投资池树及定时任务列表
@@ -1388,16 +1455,36 @@
                 const flat = this.flatPoolOptions.find(p => p.id === id)
                 return flat ? flat.fullName : String(id)
             },
-            // 按名称或完整路径过滤左侧投资池树
-            handleMainPoolTreeSearch(value) {
-                if (this.$refs.poolTree) this.$refs.poolTree.filter(value.trim())
+            // 触发左侧投资池树按搜索词和大类联合过滤
+            applyMainPoolTreeFilter() {
+                if (this.$refs.poolTree) {
+                    this.$refs.poolTree.filter({
+                        keyword: (this.poolTreeKeyword || '').trim(),
+                        category: this.poolTreeCategoryFilter || ''
+                    })
+                }
             },
-            // 判断左侧投资池树节点是否匹配搜索词
-            filterMainPoolTreeNode(value, data) {
-                if (!value) return true
+            // 搜索框输入时过滤左侧投资池树
+            handleMainPoolTreeSearch() {
+                this.applyMainPoolTreeFilter()
+            },
+            // 切换大类筛选时过滤左侧投资池树
+            handleMainPoolTreeCategoryChange() {
+                this.applyMainPoolTreeFilter()
+            },
+            // 判断左侧投资池树节点是否匹配搜索词和所选大类
+            filterMainPoolTreeNode(filterParam, data) {
+                const keyword = typeof filterParam === 'string'
+                    ? filterParam.trim()
+                    : ((filterParam && filterParam.keyword) || '').trim()
+                const category = typeof filterParam === 'string'
+                    ? (this.poolTreeCategoryFilter || '')
+                    : ((filterParam && filterParam.category) || '')
+                if (category && data.poolCategory !== category) return false
+                if (!keyword) return true
                 const info = this.poolParentMap[data.id]
                 const fullPath = info && info.parentPath ? info.parentPath + ' › ' + data.poolName : data.poolName
-                return String(fullPath || '').toLowerCase().indexOf(value.toLowerCase()) !== -1
+                return String(fullPath || '').toLowerCase().indexOf(keyword.toLowerCase()) !== -1
             },
             // 打开配置模板选择弹窗，并恢复当前已选中的模板
             openTemplatePicker(target) {
@@ -1450,7 +1537,8 @@
 
             // 递归构建 id -> { poolName, parentPath, hasChildren } 映射，用于面包屑和可选性判断
             buildPoolParentMap(nodes, parentPath) {
-                ;(nodes || []).forEach(node => {
+                const list = nodes || []
+                list.forEach(node => {
                     this.poolParentMap[node.id] = {
                         poolName: node.poolName,
                         parentPath: parentPath || '',
@@ -1593,12 +1681,16 @@
                 try {
                     const data = await this.apiPost('/api/v1/flows/queryFlowList', { status: 'active' })
                     this.flowOptions = [{ flowId: null, flowKey: '', flowName: '不需要审批', description: '', optionKey: '' }]
-                    ;(data || []).forEach(function(item) {
+                    const list = data || []
+                    list.forEach(item => {
                         this.flowOptions.push({
-                            flowId: item.flowId, flowKey: item.flowKey, flowName: item.flowName,
-                            description: item.description || '', optionKey: String(item.flowId)
+                            flowId: item.flowId,
+                            flowKey: item.flowKey,
+                            flowName: item.flowName,
+                            description: item.description || '',
+                            optionKey: String(item.flowId)
                         })
-                    }.bind(this))
+                    })
                 } catch (e) {
                     this.$message.error({ message: e, duration: 10000, showClose: true })
                     this.flowOptions = [{ flowId: null, flowKey: '', flowName: '不需要审批', description: '', optionKey: '' }]
@@ -1614,20 +1706,27 @@
                     this.poolParentMap = {}
                     this.buildPoolParentMap(this.poolTree, '')
                     this.$nextTick(() => {
-                        if (this.$refs.poolTree) this.$refs.poolTree.filter(this.poolTreeKeyword.trim())
+                        this.applyMainPoolTreeFilter()
                     })
                     const targetId = selectId || this.currentPool.id || (this.flatPoolOptions[0] && this.flatPoolOptions[0].id)
                     const targetExists = this.flatPoolOptions.some(p => p.id === targetId)
                     if (targetExists) {
-                        this.$nextTick(() => { this.$refs.poolTree.setCurrentKey(targetId) })
+                        this.$nextTick(() => {
+                            this.$refs.poolTree.setCurrentKey(targetId)
+                        })
                         this.loadPoolDetail(targetId)
                     } else if (this.flatPoolOptions.length) {
-                        this.$nextTick(() => { this.$refs.poolTree.setCurrentKey(this.flatPoolOptions[0].id) })
+                        this.$nextTick(() => {
+                            this.$refs.poolTree.setCurrentKey(this.flatPoolOptions[0].id)
+                        })
                         this.loadPoolDetail(this.flatPoolOptions[0].id)
-                    } else { this.currentPool = {} }
+                    } else {
+                        this.currentPool = {}
+                    }
                 } catch (e) {
                     this.$message.error({ message: e, duration: 10000, showClose: true })
-                    this.poolTree = []; this.flatPoolOptions = []
+                    this.poolTree = []
+                    this.flatPoolOptions = []
                 }
                 this.treeLoading = false
             },
@@ -1652,30 +1751,106 @@
             // 递归将树结构展平为含完整路径名的列表（用于选择器和面包屑）
             flattenPools(nodes, parentName) {
                 let result = []
-                ;(nodes || []).forEach(node => {
+                const list = nodes || []
+                list.forEach(node => {
                     const fullName = parentName ? parentName + ' / ' + node.poolName : node.poolName
                     result.push({ id: node.id, poolName: node.poolName, fullName, poolType: node.poolType })
-                    if (node.children && node.children.length) result = result.concat(this.flattenPools(node.children, fullName))
+                    if (node.children && node.children.length) {
+                        result = result.concat(this.flattenPools(node.children, fullName))
+                    }
                 })
                 return result
             },
             // 点击左侧树节点，加载该节点的详情
-            handlePoolClick(data) { this.loadPoolDetail(data.id) },
+            handlePoolClick(data) {
+                this.loadPoolDetail(data.id)
+            },
             // 打开新增顶级投资池弹窗
             handleOpenAddRoot() {
-                this.rootForm = { poolName: '', poolCode: '', poolType: '', outerSort: null, templatePoolId: null }
+                this.rootForm = {
+                    poolName: '',
+                    poolCode: '',
+                    poolCategory: this.poolTreeCategoryFilter || 'bond',
+                    poolType: '',
+                    outerSort: null,
+                    templatePoolId: null
+                }
                 this.rootDialogVisible = true
             },
+            // 按投资池大类过滤可选的投资池类型分组（风控类与「其他」三大类通用）
+            filterPoolTypeOptionGroups(poolCategory, currentPoolType) {
+                const groups = []
+                let currentMatched = false
+                const allGroups = this.poolTypeOptionGroups || []
+                allGroups.forEach(group => {
+                    const options = (group.options || []).filter(item => {
+                        if (!poolCategory) return true
+                        return !item.categories || item.categories.includes(poolCategory)
+                    })
+                    if (!options.length) return
+                    if (currentPoolType && options.some(item => item.value === currentPoolType)) {
+                        currentMatched = true
+                    }
+                    // 股票/基金大类下该分组仅剩「其他」一项，分组名简化为「其他」
+                    const label = group.label === '独立链路/其他' && options.length === 1 && options[0].value === 'other'
+                        ? '其他'
+                        : group.label
+                    groups.push({ label, options })
+                })
+                // 存量数据若存在跨大类类型，保留一条只读展示项避免下拉框显示裸英文编码
+                if (currentPoolType && !currentMatched) {
+                    groups.push({
+                        label: '当前配置（请重新选择）',
+                        options: [{
+                            label: this.getPoolTypeName(currentPoolType),
+                            value: currentPoolType,
+                            desc: '原类型不属于当前所选大类',
+                            disabled: true
+                        }]
+                    })
+                }
+                return groups
+            },
+            // 判断指定投资池类型是否允许归属于指定大类
+            isPoolTypeAllowedForCategory(poolType, poolCategory) {
+                if (!poolType || !poolCategory) return true
+                return (this.poolTypeOptionGroups || []).some(group =>
+                    (group.options || []).some(item =>
+                        item.value === poolType && (!item.categories || item.categories.includes(poolCategory))
+                    )
+                )
+            },
+            // 基础配置切换投资池大类时，若原类型不属于新大类则清空待重选
+            handleBasePoolCategoryChange(poolCategory) {
+                if (this.baseForm.poolType && !this.isPoolTypeAllowedForCategory(this.baseForm.poolType, poolCategory)) {
+                    this.baseForm.poolType = ''
+                }
+            },
+            // 新建顶级池切换投资池大类时，若已选类型不属于新大类则清空待重选
+            handleRootPoolCategoryChange(poolCategory) {
+                if (this.rootForm.poolType && !this.isPoolTypeAllowedForCategory(this.rootForm.poolType, poolCategory)) {
+                    this.rootForm.poolType = ''
+                }
+            },
             // 顶级弹窗关闭时清除表单校验状态
-            handleRootDialogClosed() { if (this.$refs.rootFormRef) this.$refs.rootFormRef.clearValidate() },
+            handleRootDialogClosed() {
+                if (this.$refs.rootFormRef) {
+                    this.$refs.rootFormRef.clearValidate()
+                }
+            },
             // 提交新增顶级投资池
             async handleAddRoot() {
-                try { await this.$refs.rootFormRef.validate() } catch (e) { return }
+                try {
+                    await this.$refs.rootFormRef.validate()
+                } catch (e) {
+                    return
+                }
                 this.rootSubmitLoading = true
                 try {
                     const submitParams = {
                         poolName: this.rootForm.poolName,
                         poolCode: this.rootForm.poolCode,
+                        poolCategory: this.rootForm.poolCategory,
                         poolType: this.rootForm.poolType,
                         outerSort: this.rootForm.outerSort,
                         templatePoolId: this.rootForm.templatePoolId,
@@ -1685,7 +1860,9 @@
                     this.$message.success('顶级投资池已新增')
                     this.rootDialogVisible = false
                     await this.loadPoolTree(data.id)
-                } catch (e) { this.$message.error(e.message || '操作失败') }
+                } catch (e) {
+                    this.$message.error(e.message || '操作失败')
+                }
                 this.rootSubmitLoading = false
             },
             // 打开新增子节点弹窗，预填父节点信息并以父节点作为默认模板
@@ -1693,6 +1870,7 @@
                 this.childForm = {
                     parentId: data.id,
                     parentName: data.poolName,
+                    parentCategoryName: this.getPoolCategoryName(data.poolCategory),
                     parentTypeName: this.getPoolTypeName(data.poolType),
                     poolName: '',
                     poolCode: '',
@@ -1702,10 +1880,18 @@
                 this.childDialogVisible = true
             },
             // 子节点弹窗关闭时清除表单校验状态
-            handleChildDialogClosed() { if (this.$refs.childFormRef) this.$refs.childFormRef.clearValidate() },
+            handleChildDialogClosed() {
+                if (this.$refs.childFormRef) {
+                    this.$refs.childFormRef.clearValidate()
+                }
+            },
             // 提交新增子投资池节点
             async handleAddChild() {
-                try { await this.$refs.childFormRef.validate() } catch (e) { return }
+                try {
+                    await this.$refs.childFormRef.validate()
+                } catch (e) {
+                    return
+                }
                 this.childSubmitLoading = true
                 try {
                     const childPoolParams = {
@@ -1720,7 +1906,9 @@
                     this.$message.success('子节点已新增')
                     this.childDialogVisible = false
                     await this.loadPoolTree(data.id)
-                } catch (e) { this.$message.error(e.message || '操作失败') }
+                } catch (e) {
+                    this.$message.error(e.message || '操作失败')
+                }
                 this.childSubmitLoading = false
             },
             // 删除投资池节点（级联删除子节点及关系配置，需二次确认）
@@ -1761,8 +1949,9 @@
                     poolName: data.poolName || '',
                     poolCode: data.poolCode || '',
                     poolType: data.poolType || '',
+                    poolCategory: data.poolCategory || 'bond',
                     marketCodes: data.marketCodes || [],
-                    varietyCodes: data.varietyCodes && data.varietyCodes.length ? data.varietyCodes : ['bond'],
+                    varietyCodes: Array.isArray(data.varietyCodes) ? data.varietyCodes.slice() : [],
                     hsPoolName: data.hsPoolName || '',
                     inFlowId: this.getFlowValue(data.inFlow), outFlowId: this.getFlowValue(data.outFlow),
                     simpleInFlowId: this.getFlowValue(data.simpleInFlow), simpleOutFlowId: this.getFlowValue(data.simpleOutFlow),
@@ -1788,7 +1977,9 @@
                 this.relationForm.autoOutRuleDescs = data.autoOutRuleDescs || []
             },
             // 将流程对象转换为 el-select 绑定值（字符串 flowId 或空字符串）
-            getFlowValue(flow) { return flow && flow.flowId ? String(flow.flowId) : '' },
+            getFlowValue(flow) {
+                return flow && flow.flowId ? String(flow.flowId) : ''
+            },
             // 根据选中的 optionKey 查找完整的流程对象（用于提交接口参数）
             getFlowOption(optionKey) {
                 const item = this.flowOptions.find(f => f.optionKey === optionKey)
@@ -1800,14 +1991,42 @@
                 const item = (this.flowOptions || []).find(f => f.optionKey === optionKey)
                 return item ? (item.description || '') : ''
             },
+            // 根据投资池大类 code 获取中文名称
+            getPoolCategoryName(poolCategory) {
+                if (!poolCategory) return ''
+                return this.poolCategoryDict[poolCategory] || poolCategory
+            },
+            // 根据投资池大类 code 获取 el-tag 配色类型
+            getPoolCategoryTagType(poolCategory) {
+                if (poolCategory === 'stock') return 'warning'
+                if (poolCategory === 'fund') return 'success'
+                return ''
+            },
             // 根据投资池类型 code 获取中文名称（详情/头部/子节点弹窗共用）
             getPoolTypeName(poolType) {
                 if (!poolType) return ''
                 return this.poolTypeDict[poolType] || poolType
             },
-            // 保存基础配置（校验表单后提交）
+            // 保存基础配置（校验表单后提交；顶级池修改大类时二次确认级联影响）
             async handleSaveBase() {
-                try { await this.$refs.baseFormRef.validate() } catch (e) { return }
+                try {
+                    await this.$refs.baseFormRef.validate()
+                } catch (e) {
+                    return
+                }
+                if (this.currentPool.parentId == null
+                        && this.currentPool.poolCategory
+                        && this.baseForm.poolCategory !== this.currentPool.poolCategory) {
+                    try {
+                        await this.$confirm('修改顶级投资池大类将同步更新其所有下级子池的大类，确认保存吗？', '确认修改', {
+                            type: 'warning',
+                            confirmButtonText: '确认保存',
+                            cancelButtonText: '取消'
+                        })
+                    } catch (e) {
+                        return
+                    }
+                }
                 this.baseSubmitLoading = true
                 try {
                     const body = {
@@ -1815,25 +2034,35 @@
                         poolName: this.baseForm.poolName,
                         poolCode: this.baseForm.poolCode,
                         poolType: this.baseForm.poolType,
+                        poolCategory: this.baseForm.poolCategory,
                         marketCodes: this.baseForm.marketCodes,
                         varietyCodes: this.baseForm.varietyCodes,
                         hsPoolName: this.baseForm.hsPoolName,
-                        inFlow: this.getFlowOption(this.baseForm.inFlowId), outFlow: this.getFlowOption(this.baseForm.outFlowId),
-                        simpleInFlow: this.getFlowOption(this.baseForm.simpleInFlowId), simpleOutFlow: this.getFlowOption(this.baseForm.simpleOutFlowId),
-                        batchInFlow: this.getFlowOption(this.baseForm.batchInFlowId), batchOutFlow: this.getFlowOption(this.baseForm.batchOutFlowId),
+                        inFlow: this.getFlowOption(this.baseForm.inFlowId),
+                        outFlow: this.getFlowOption(this.baseForm.outFlowId),
+                        simpleInFlow: this.getFlowOption(this.baseForm.simpleInFlowId),
+                        simpleOutFlow: this.getFlowOption(this.baseForm.simpleOutFlowId),
+                        batchInFlow: this.getFlowOption(this.baseForm.batchInFlowId),
+                        batchOutFlow: this.getFlowOption(this.baseForm.batchOutFlowId),
                         inReportRestriction: this.baseForm.inReportRestriction,
                         outReportRestriction: this.baseForm.outReportRestriction,
                         inMaterialRestriction: this.baseForm.inMaterialRestriction,
                         outMaterialRestriction: this.baseForm.outMaterialRestriction,
                         lockFlag: this.baseForm.lockFlag,
                         frozenPeriodIn: this.baseForm.frozenPeriodIn,
-                        outerSort: this.baseForm.outerSort, innerSort: this.baseForm.innerSort,
-                        description: this.baseForm.description, operatorId: window.RrsAuth.getCurrentUser().userId
+                        outerSort: this.baseForm.outerSort,
+                        innerSort: this.baseForm.innerSort,
+                        description: this.baseForm.description,
+                        operatorId: window.RrsAuth.getCurrentUser().userId
                     }
                     const data = await this.apiPost('/api/v1/investmentPool/editPoolConfig', body)
                     this.$message.success('基础配置已保存')
-                    this.currentPool = data; this.fillBaseForm(data); this.loadPoolTree()
-                } catch (e) { this.$message.error(e.message || '操作失败') }
+                    this.currentPool = data
+                    this.fillBaseForm(data)
+                    this.loadPoolTree()
+                } catch (e) {
+                    this.$message.error(e.message || '操作失败')
+                }
                 this.baseSubmitLoading = false
             },
             // 保存关系配置（关系池 + 自动规则）
@@ -1841,14 +2070,21 @@
                 this.relationSubmitLoading = true
                 try {
                     const relationParams = {
-                        id: this.currentPool.id, relationPoolIds: this.relationForm.relationPoolIds,
-                        autoInRuleIds: this.relationForm.autoInRuleIds, autoInRuleDescs: this.relationForm.autoInRuleDescs,
-                        autoOutRuleIds: this.relationForm.autoOutRuleIds, autoOutRuleDescs: this.relationForm.autoOutRuleDescs, operatorId: window.RrsAuth.getCurrentUser().userId
-                    };
+                        id: this.currentPool.id,
+                        relationPoolIds: this.relationForm.relationPoolIds,
+                        autoInRuleIds: this.relationForm.autoInRuleIds,
+                        autoInRuleDescs: this.relationForm.autoInRuleDescs,
+                        autoOutRuleIds: this.relationForm.autoOutRuleIds,
+                        autoOutRuleDescs: this.relationForm.autoOutRuleDescs,
+                        operatorId: window.RrsAuth.getCurrentUser().userId
+                    }
                     const data = await this.apiPost('/api/v1/investmentPool/editPoolRelation', relationParams)
                     this.$message.success('关系配置已保存')
-                    this.currentPool = data; this.fillRelationForm(data)
-                } catch (e) { this.$message.error(e.message || '操作失败') }
+                    this.currentPool = data
+                    this.fillRelationForm(data)
+                } catch (e) {
+                    this.$message.error(e.message || '操作失败')
+                }
                 this.relationSubmitLoading = false
             },
             // 将接口返回的权限列表按类型分类填充到 permissionForm
@@ -1872,7 +2108,9 @@
                 this.currentPermissionType = type
                 const labels = { viewable: '选择可查看人员', adjustable: '选择可调整人员', excelImportable: '选择可 Excel 导入人员' }
                 this.permissionDialogTitle = labels[type] || '选择人员'
-                this.userSearchKeyword = ''; this.currentRoleId = '__all__'; this.permissionDialogVisible = true
+                this.userSearchKeyword = ''
+                this.currentRoleId = '__all__'
+                this.permissionDialogVisible = true
                 try {
                     if (this.roleTreeData.length === 0) {
                         const flatRoles = await this.apiPost('/api/v1/investmentPool/queryRoleList', {})
@@ -1881,15 +2119,22 @@
                     this.initPermissionDialogSelection(type)
                     this.userTableData = await this.apiPost('/api/v1/investmentPool/queryUserList', {})
                     this.setUserTableData(this.userTableData)
-                    this.$nextTick(() => { this.restoreRoleTreeSelection() })
+                    this.$nextTick(() => {
+                        this.restoreRoleTreeSelection()
+                    })
                 } catch (e) {
                     this.$message.error({ message: e, duration: 10000, showClose: true })
                 }
             },
             // 权限弹窗关闭时清空所有临时状态（角色/人员列表、搜索词等）
             handlePermissionDialogClosed() {
-                this.selectedRoles = []; this.selectedUsers = []; this.userSearchKeyword = ''
-                this.currentRoleId = null; this.restoringSelection = false; this.userTableData = []; this.filteredUserTableData = []
+                this.selectedRoles = []
+                this.selectedUsers = []
+                this.userSearchKeyword = ''
+                this.currentRoleId = null
+                this.restoringSelection = false
+                this.userTableData = []
+                this.filteredUserTableData = []
             },
             // 根据当前权限类型初始化弹窗内的已选角色和人员（恢复之前已设定的权限）
             initPermissionDialogSelection(type) {
@@ -1936,52 +2181,76 @@
             },
             // 显示全部人员（不按角色过滤）
             async handleShowAllUsers() {
-                this.currentRoleId = '__all__'; this.userTableLoading = true
+                this.currentRoleId = '__all__'
+                this.userTableLoading = true
                 try {
                     this.userTableData = await this.apiPost('/api/v1/investmentPool/queryUserList', {})
-                    this.setUserTableData(this.userTableData); this.userSearchKeyword = ''
+                    this.setUserTableData(this.userTableData)
+                    this.userSearchKeyword = ''
                 } catch (e) {
                     this.$message.error({ message: e, duration: 10000, showClose: true })
-                    this.userTableData = []; this.filteredUserTableData = []; this.restoringSelection = false
+                    this.userTableData = []
+                    this.filteredUserTableData = []
+                    this.restoringSelection = false
                 }
                 this.userTableLoading = false
             },
             // 点击角色节点，按角色筛选人员列表
             async handleRoleNodeClick(data) {
-                this.currentRoleId = data.id; this.userTableLoading = true
+                this.currentRoleId = data.id
+                this.userTableLoading = true
                 try {
                     this.userTableData = await this.apiPost('/api/v1/investmentPool/queryUserList', { roleId: data.id })
-                    this.setUserTableData(this.userTableData); this.userSearchKeyword = ''
+                    this.setUserTableData(this.userTableData)
+                    this.userSearchKeyword = ''
                 } catch (e) {
                     this.$message.error({ message: e, duration: 10000, showClose: true })
-                    this.userTableData = []; this.filteredUserTableData = []; this.restoringSelection = false
+                    this.userTableData = []
+                    this.filteredUserTableData = []
+                    this.restoringSelection = false
                 }
                 this.userTableLoading = false
             },
             // 设置人员表格数据并在下一帧恢复勾选状态
             setUserTableData(data) {
-                this.restoringSelection = true; this.userTableData = data || []; this.filteredUserTableData = this.userTableData
-                this.$nextTick(() => { this.restoreUserTableSelection() })
+                this.restoringSelection = true
+                this.userTableData = data || []
+                this.filteredUserTableData = this.userTableData
+                this.$nextTick(() => {
+                    this.restoreUserTableSelection()
+                })
             },
             // 将已选人员同步到人员表格的 checkbox 勾选状态
             restoreUserTableSelection() {
-                if (!this.$refs.userTableRef) { this.restoringSelection = false; return }
-                this.restoringSelection = true; this.$refs.userTableRef.clearSelection()
+                if (!this.$refs.userTableRef) {
+                    this.restoringSelection = false
+                    return
+                }
+                this.restoringSelection = true
+                this.$refs.userTableRef.clearSelection()
                 this.filteredUserTableData.forEach(row => {
                     const isSelected = this.selectedUsers.some(u => String(u.id) === String(row.id))
                     this.$refs.userTableRef.toggleRowSelection(row, isSelected)
                 })
-                this.$nextTick(() => { this.restoringSelection = false })
+                this.$nextTick(() => {
+                    this.restoringSelection = false
+                })
             },
             // 将扁平角色列表按 parentId 组装为树结构
             buildRoleTree(flatList) {
                 if (!flatList || !flatList.length) return []
-                const map = {}; const roots = []
-                flatList.forEach(item => { map[item.id] = { id: item.id, roleName: item.roleName, parentId: item.parentId, children: [] } })
+                const map = {}
+                const roots = []
+                flatList.forEach(item => {
+                    map[item.id] = { id: item.id, roleName: item.roleName, parentId: item.parentId, children: [] }
+                })
                 flatList.forEach(item => {
                     const node = map[item.id]
-                    if (item.parentId && map[item.parentId]) map[item.parentId].children.push(node)
-                    else roots.push(node)
+                    if (item.parentId && map[item.parentId]) {
+                        map[item.parentId].children.push(node)
+                    } else {
+                        roots.push(node)
+                    }
                 })
                 return roots
             },
@@ -1990,7 +2259,10 @@
                 for (let i = 0; i < tree.length; i++) {
                     const node = tree[i]
                     if (String(node.id) === String(id)) return node
-                    if (node.children && node.children.length) { const found = this.findRoleById(node.children, id); if (found) return found }
+                    if (node.children && node.children.length) {
+                        const found = this.findRoleById(node.children, id)
+                        if (found) return found
+                    }
                 }
                 return null
             },
@@ -1999,24 +2271,37 @@
                 const kw = this.userSearchKeyword.trim().toLowerCase()
                 this.restoringSelection = true
                 this.filteredUserTableData = kw ? this.userTableData.filter(u => u.userName.toLowerCase().indexOf(kw) !== -1) : this.userTableData
-                this.$nextTick(() => { this.restoreUserTableSelection() })
+                this.$nextTick(() => {
+                    this.restoreUserTableSelection()
+                })
             },
             // 人员表格勾选变化时更新 selectedUsers（保留不在当前视图中的已选人员）
             handleUserSelectionChange(rows) {
                 if (this.restoringSelection) return
                 const visibleIds = this.filteredUserTableData.map(u => String(u.id))
                 const userMap = {}
-                this.selectedUsers.forEach(u => { if (visibleIds.indexOf(String(u.id)) === -1) userMap[u.id] = u })
-                rows.forEach(row => { userMap[row.id] = { id: row.id, userName: row.userName, roleName: row.roleName } })
+                this.selectedUsers.forEach(u => {
+                    if (visibleIds.indexOf(String(u.id)) === -1) {
+                        userMap[u.id] = u
+                    }
+                })
+                rows.forEach(row => {
+                    userMap[row.id] = { id: row.id, userName: row.userName, roleName: row.roleName }
+                })
                 this.selectedUsers = Object.keys(userMap).map(key => userMap[key])
             },
             // 确认权限弹窗：将已选角色/人员写入 permissionForm 对应类型
             handleConfirmPermissionDialog() {
                 const type = this.currentPermissionType
                 const dbTypeMap = { viewable: 'viewable', adjustable: 'adjustable', excelImportable: 'excel_importable' }
-                const dbType = dbTypeMap[type] || type; const list = []
-                this.selectedRoles.forEach(role => { list.push({ handlerType: 'role', handlerId: role.id, handlerName: role.roleName, permissionType: dbType }) })
-                this.selectedUsers.forEach(user => { list.push({ handlerType: 'user', handlerId: user.id, handlerName: user.userName, permissionType: dbType }) })
+                const dbType = dbTypeMap[type] || type
+                const list = []
+                this.selectedRoles.forEach(role => {
+                    list.push({ handlerType: 'role', handlerId: role.id, handlerName: role.roleName, permissionType: dbType })
+                })
+                this.selectedUsers.forEach(user => {
+                    list.push({ handlerType: 'user', handlerId: user.id, handlerName: user.userName, permissionType: dbType })
+                })
                 // 仅写回表单待「保存权限配置」后生效，不提示「已添加」以免误导
                 this.permissionForm[type] = list
                 this.permissionDialogVisible = false
@@ -2026,11 +2311,18 @@
                 this.permissionSubmitLoading = true
                 try {
                     const allPermissions = [].concat(this.permissionForm.viewable).concat(this.permissionForm.adjustable).concat(this.permissionForm.excelImportable)
-                    const permissionParams = { id: this.currentPool.id, permissions: allPermissions, operatorId: window.RrsAuth.getCurrentUser().userId };
+                    const permissionParams = {
+                        id: this.currentPool.id,
+                        permissions: allPermissions,
+                        operatorId: window.RrsAuth.getCurrentUser().userId
+                    }
                     const data = await this.apiPost('/api/v1/investmentPool/editPoolPermission', permissionParams)
                     this.$message.success('权限配置已保存')
-                    this.currentPool = data; this.fillPermissionForm(data)
-                } catch (e) { this.$message.error(e.message || '操作失败') }
+                    this.currentPool = data
+                    this.fillPermissionForm(data)
+                } catch (e) {
+                    this.$message.error(e.message || '操作失败')
+                }
                 this.permissionSubmitLoading = false
             },
 

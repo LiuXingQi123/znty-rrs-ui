@@ -148,6 +148,15 @@ const DICT_PROCESS_ACTION = {
     'skipped':      '被跳过',
 };
 
+// ── 8a. 投资池大类（pool_category）──────────────────────────
+// 枚举：PoolCategory（归属条线；决定业务查询、历史筛选和调库选池归属，子池自动继承）
+// 表：ip_investment_pool
+const DICT_POOL_CATEGORY = {
+    'bond':  '债券', // 债券研究、信用债、禁投/观察/CRMW 等债券条线池
+    'stock': '股票', // 股票研究、公司股票库、股票产品库等权益条线池
+    'fund':  '基金', // 基金研究、公司基金库、基金产品库等基金条线池
+};
+
 // ── 8. 投资池类型（pool_type）─────────────────────────────
 // 枚举：PoolType（业务域可扩展；同一类型下可挂多棵树，如多个信用债根）
 // 表：ip_investment_pool, ip_adjust_log, ip_pool_status
