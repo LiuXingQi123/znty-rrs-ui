@@ -53,14 +53,16 @@ test('禁投池查询到期日列显示 maturityDate，空值留白', () => {
 });
 
 for (const [name, form, load, reset] of pages) {
-    test(name + ' 标准信用债选项传递、与已有特征组合及重置', async () => {
+    test(name + ' 标准信用债、回售、赎回选项传递、与已有特征组合及重置', async () => {
         const { page, requests } = harness(name);
         const option = page.bondYesFlagOptions.find(item => item.value === 'stdCredit');
         assert.equal(option.label, '是否标准信用债');
-        page[form].bondYesFlags = ['stdCredit', 'guarant'];
+        assert.equal(page.bondYesFlagOptions.find(item => item.value === 'repurchase').label, '是否回售');
+        assert.equal(page.bondYesFlagOptions.find(item => item.value === 'redemption').label, '是否赎回');
+        page[form].bondYesFlags = ['stdCredit', 'guarant', 'repurchase', 'redemption'];
         await page[load]();
         assert.ok(requests.length > 0);
-        assert.deepEqual(Array.from(requests[0].body.bondYesFlags), ['stdCredit', 'guarant']);
+        assert.deepEqual(Array.from(requests[0].body.bondYesFlags), ['stdCredit', 'guarant', 'repurchase', 'redemption']);
         requests.length = 0;
         page[reset]();
         assert.equal(page[form].bondYesFlags.length, 0);
@@ -68,12 +70,20 @@ for (const [name, form, load, reset] of pages) {
         assert.ok(requests[0].body.bondYesFlags == null || requests[0].body.bondYesFlags.length === 0);
     });
 
-    test(name + ' 标准信用债列与含权标识使用相同布尔转换及展示规则', () => {
+    test(name + ' 标准信用债、回售、赎回列与含权标识使用相同布尔转换及展示规则', () => {
         const { html, context, page } = harness(name);
         const column = html.match(/<el-table-column label="是否标准信用债"[\s\S]*?<\/el-table-column>/);
         assert.ok(column);
+        const repurchaseColumn = html.match(/<el-table-column label="是否回售"[\s\S]*?<\/el-table-column>/);
+        assert.ok(repurchaseColumn);
+        const redemptionColumn = html.match(/<el-table-column label="是否赎回"[\s\S]*?<\/el-table-column>/);
+        assert.ok(redemptionColumn);
         const label = column[0].match(/\{\{\s*(.*?)\s*\}\}/)[1];
         const type = column[0].match(/:type="([^"]+)"/)[1];
+        const repurchaseLabel = repurchaseColumn[0].match(/\{\{\s*(.*?)\s*\}\}/)[1];
+        const repurchaseType = repurchaseColumn[0].match(/:type="([^"]+)"/)[1];
+        const redemptionLabel = redemptionColumn[0].match(/\{\{\s*(.*?)\s*\}\}/)[1];
+        const redemptionType = redemptionColumn[0].match(/:type="([^"]+)"/)[1];
         const inrightColumn = html.match(/<el-table-column label="是否含权"[\s\S]*?<\/el-table-column>/)[0];
         const inrightLabel = inrightColumn.match(/\{\{\s*(.*?)\s*\}\}/)[1];
         const inrightType = inrightColumn.match(/:type="([^"]+)"/)[1];
@@ -82,9 +92,13 @@ for (const [name, form, load, reset] of pages) {
         context.isYesFlag = page.isYesFlag;
         for (const [value, expected, color] of [[1, '是', 'success'], ['1', '是', 'success'], [true, '是', 'success'],
             [0, '否', 'info'], ['0', '否', 'info'], [false, '否', 'info'], [null, '否', 'info'], [undefined, '否', 'info']]) {
-            context.row = { stdCreditFlag: value, inrightFlag: value, yxFlag: 1, guarantFlag: 1, stdClauseFlag: 0 };
+            context.row = { stdCreditFlag: value, inrightFlag: value, repurchaseFlag: value, redemptionFlag: value, yxFlag: 1, guarantFlag: 1, stdClauseFlag: 0 };
             assert.equal(vm.runInContext(label, context), expected);
             assert.equal(vm.runInContext(type, context), color);
+            assert.equal(vm.runInContext(repurchaseLabel, context), expected);
+            assert.equal(vm.runInContext(repurchaseType, context), color);
+            assert.equal(vm.runInContext(redemptionLabel, context), expected);
+            assert.equal(vm.runInContext(redemptionType, context), color);
             assert.equal(vm.runInContext(label, context), vm.runInContext(inrightLabel, context));
             assert.equal(vm.runInContext(type, context), vm.runInContext(inrightType, context));
         }

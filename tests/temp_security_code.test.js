@@ -40,18 +40,20 @@ function harness() {
     return { page, requests };
 }
 
-test('新增时六个债券标记默认否，提交选择后再次打开恢复默认值', async () => {
+test('新增时八个债券标记默认否，提交选择后再次打开恢复默认值', async () => {
     const { page, requests } = harness();
-    const fields = ['guarantFlag', 'yxFlag', 'cjFlag', 'privateFlag', 'inrightFlag', 'stdCreditFlag'];
+    const fields = ['guarantFlag', 'yxFlag', 'cjFlag', 'privateFlag', 'inrightFlag', 'repurchaseFlag', 'redemptionFlag', 'stdCreditFlag'];
     page.openAddDialog();
-    assert.deepEqual(fields.map(field => page.addForm[field]), [0, 0, 0, 0, 0, 0]);
+    assert.deepEqual(fields.map(field => page.addForm[field]), [0, 0, 0, 0, 0, 0, 0, 0]);
     page.addForm.yxFlag = 1;
     page.addForm.privateFlag = 1;
+    page.addForm.repurchaseFlag = 1;
+    page.addForm.redemptionFlag = 1;
     page.addForm.stdCreditFlag = 1;
     await page.submitAdd();
-    assert.deepEqual(fields.map(field => requests.at(-1).body[field]), [0, 1, 0, 1, 0, 1]);
+    assert.deepEqual(fields.map(field => requests.at(-1).body[field]), [0, 1, 0, 1, 0, 1, 1, 1]);
     page.openAddDialog();
-    assert.deepEqual(fields.map(field => page.addForm[field]), [0, 0, 0, 0, 0, 0]);
+    assert.deepEqual(fields.map(field => page.addForm[field]), [0, 0, 0, 0, 0, 0, 0, 0]);
 });
 
 test('弹窗在单选后显示序号，结果以表格滚动展示', () => {
