@@ -316,8 +316,11 @@
                                 :value="securityMasterFieldValue('windCode')" :comparison="securityMasterComparison"></security-master-diff-label>
                             <el-input v-model.trim="bondDetail.windCode" size="small" placeholder="请输入" disabled maxlength="20"></el-input>
                         </el-descriptions-item>
-                        <el-descriptions-item label="发行人名称">
-                            <security-master-diff-label slot="label" label="发行人名称" field="issuer"
+                        <el-descriptions-item v-if="isAbsBond(bondDetail)" label="发行人名称">
+                            <el-input v-model.trim="bondDetail.absIssuer" size="small" placeholder="请输入" disabled maxlength="256"></el-input>
+                        </el-descriptions-item>
+                        <el-descriptions-item :label="isAbsBond(bondDetail) ? '权益人名称' : '发行人名称'">
+                            <security-master-diff-label slot="label" :label="isAbsBond(bondDetail) ? '权益人名称' : '发行人名称'" field="issuer"
                                 :value="securityMasterFieldValue('issuer')" :comparison="securityMasterComparison"></security-master-diff-label>
                             <el-input v-model.trim="bondDetail.issuer" size="small" placeholder="请输入" disabled maxlength="30"></el-input>
                         </el-descriptions-item>
@@ -572,7 +575,7 @@
                 <div class="section-header" @click="issuerFinancialExpanded = !issuerFinancialExpanded"
                      style="cursor:pointer;user-select:none;">
                     <div class="section-dot"></div>
-                    <div class="section-title">发行主体最近三年及一期财务数据</div>
+                    <div class="section-title">{{ ((bondDetail && bondDetail.issuer) ? bondDetail.issuer.trim() : '') + '最近三年及一期财务数据' }}</div>
                     <span class="print-only-caption">{{ issuerFinancialBondType === 'industrial' ? '产业债' : '城投债' }}</span>
                     <span class="financial-mode-hint">{{ adjustStep === 1 ? '可编辑' : '只读' }}</span>
                     <i :class="issuerFinancialExpanded ? 'el-icon-arrow-up' : 'el-icon-arrow-down'"
@@ -2066,7 +2069,7 @@
                 Object.keys(fields).forEach(key => this.$set(detail, key, fields[key] == null ? null : fields[key]));
                 return fields;
             },
-            // 首次申请按候选顺序选择，成功入库后永久恢复同一主体，未成功的在途按快照恢复
+            // 在库或在途时优先恢复占用主体；全部出库后默认预选上次主档权益人（未锁定可改选）；首次申请按候选首项
             resolveInitialAbsIdentity(detail, options) {
                 const identity = detail && (detail.absIdentity || (detail.issuerCode ? detail : null));
                 const code = identity ? identity.issuerCode : '';

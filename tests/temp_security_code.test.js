@@ -34,6 +34,9 @@ function harness() {
             return { securityTypes: [{ securityType: 'government_bond' }] };
         }
     };
+    Object.entries(options.computed || {}).forEach(([key, getter]) => {
+        Object.defineProperty(page, key, { get: () => getter.call(page), enumerable: true });
+    });
     return { page, requests };
 }
 
@@ -58,6 +61,21 @@ test('弹窗在单选后显示序号，结果以表格滚动展示', () => {
     assert.match(dialog, /<el-table-column type="index" label="序号"/);
     assert.match(dialog, /<el-table\b[^>]+\bheight="min\(400px, 42vh\)"/);
     assert.doesNotMatch(dialog, /<el-pagination\b/);
+});
+
+test('新增临时代码时非 ABS 显示发行人，选择 ABS 时动态显示权益人', () => {
+    const { page } = harness();
+    page.addForm.tempSecurityType = 'mtn';
+    page.issuerPickerField = 'tempCompanyCode';
+    assert.equal(page.addCompanyFieldLabel, '发行人');
+    assert.equal(page.issuerPickerLabel, '发行人');
+
+    page.addForm.tempSecurityType = 'abs';
+    assert.equal(page.addCompanyFieldLabel, '权益人');
+    assert.equal(page.issuerPickerLabel, '权益人');
+
+    page.issuerPickerField = 'guarantorId';
+    assert.equal(page.issuerPickerLabel, '担保人');
 });
 
 test('担保人只在选是时显示，与发行主体独立确认和提交', async () => {

@@ -861,7 +861,10 @@
                             <el-input v-model.trim="absBondDetail.windCode" size="small" placeholder="请输入" disabled maxlength="20"></el-input>
                         </el-descriptions-item>
                         <el-descriptions-item label="发行人名称">
-                            <security-master-diff-label slot="label" label="发行人名称" field="issuer"
+                            <el-input v-model.trim="absBondDetail.absIssuer" size="small" placeholder="请输入" disabled maxlength="256"></el-input>
+                        </el-descriptions-item>
+                        <el-descriptions-item label="权益人名称">
+                            <security-master-diff-label slot="label" label="权益人名称" field="issuer"
                                 :value="securityMasterFieldValue('issuer')" :comparison="securityMasterComparison"></security-master-diff-label>
                             <el-input v-model.trim="absBondDetail.issuer" size="small" placeholder="请输入" disabled maxlength="30"></el-input>
                         </el-descriptions-item>
@@ -1104,7 +1107,7 @@
                 <div class="section-header" @click="issuerFinancialExpanded = !issuerFinancialExpanded"
                      style="cursor:pointer;user-select:none;">
                     <div class="section-dot"></div>
-                    <div class="section-title">发行主体最近三年及一期财务数据</div>
+                    <div class="section-title">{{ ((absBondDetail && absBondDetail.issuer) ? absBondDetail.issuer.trim() : '') + '最近三年及一期财务数据' }}</div>
                     <span class="print-only-caption">{{ issuerFinancialBondType === 'industrial' ? '产业债' : '城投债' }}</span>
                     <span class="financial-mode-hint">{{ absAdjustStep === 1 ? '可编辑' : '只读' }}</span>
                     <i :class="issuerFinancialExpanded ? 'el-icon-arrow-up' : 'el-icon-arrow-down'"
@@ -2697,9 +2700,9 @@
                 Object.keys(fields).forEach(key => this.$set(detail, key, fields[key] == null ? null : fields[key]));
                 return fields;
             },
-            // 首次申请按候选顺序选择，成功入库后永久恢复同一主体，未成功的在途按快照恢复
+            // 在库或在途时优先恢复占用主体；全部出库后默认预选上次主档权益人（未锁定可改选）；首次申请按候选首项
             resolveInitialAbsIdentity(detail, options) {
-                const identity = detail && detail.absIdentity;
+                const identity = detail && (detail.absIdentity || (detail.issuerCode ? detail : null));
                 const code = identity ? identity.issuerCode : '';
                 const selected = options.find(option => option.code === code);
                 if (identity && !selected) {
@@ -4513,7 +4516,7 @@
                     this.absBondDetail = detail || {};
                     // 担保人关系以 Wind 按证券代码查询结果为准，不读取证券主数据中的担保人逗号串
                     this.absGuarantorGradeMap = await this.queryGuarantorGradeMap(securityCode);
-                    // ABS 恢复已确认或在途权益人，首次选择首个权益人
+                    // ABS 优先恢复占用权益人，全部出库后默认预选上次主档权益人，首次选择首个权益人
                     const absGuarantorOpts = this.absGuarantorOptions;
                     const initial = this.resolveInitialAbsIdentity(this.absBondDetail, absGuarantorOpts);
                     this.absSelectedSelfRightsHolder = initial.selfSelected;
