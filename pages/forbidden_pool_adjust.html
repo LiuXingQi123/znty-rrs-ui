@@ -1638,19 +1638,13 @@
                                   :aria-label="'选择' + row.companyName" @change="handleAbsSelfRightsHolderCurrentChange(row)"><span></span></el-radio>
                     </template>
                 </el-table-column>
-                <el-table-column type="index" label="序号" width="60" align="center" :index="absSelfRightsHolderIndex"></el-table-column>
+                <el-table-column type="index" label="序号" width="60" align="center"></el-table-column>
                 <el-table-column prop="companyCode" label="主体编码" min-width="120" show-overflow-tooltip></el-table-column>
                 <el-table-column prop="companyName" label="主体全称" min-width="260" show-overflow-tooltip></el-table-column>
                 <el-table-column label="最新内评" min-width="84" align="center" label-class-name="self-rights-holder-rating-header">
                     <template slot-scope="{ row }"><el-tag v-if="row.innerRating" size="mini">{{ row.innerRating }}</el-tag></template>
                 </el-table-column>
             </el-table>
-            <div class="self-rights-holder-pagination">
-                <el-pagination background layout="total, sizes, prev, pager, next, jumper"
-                               :current-page="absSelfRightsHolderPagination.pageIndex" :page-size="absSelfRightsHolderPagination.pageSize"
-                               :page-sizes="[10, 20, 30, 50]" :total="absSelfRightsHolderPagination.total"
-                               @size-change="handleAbsSelfRightsHolderSizeChange" @current-change="handleAbsSelfRightsHolderPageChange"></el-pagination>
-            </div>
             <div slot="footer" class="self-rights-holder-footer">
                 <div class="self-rights-holder-selection">
                     <template v-if="absPendingSelfRightsHolder">
@@ -2365,12 +2359,11 @@
                 absLoading: false,            // ABS 列表加载
                 absPagination: { pageIndex: 1, pageSize: 10, total: 0 }, // ABS 分页
                 absBondDetail: {},            // ABS 证券详情
-                absSelectedSelfRightsHolder: null,
-                absSelfRightsHolderDialogVisible: false,
-                absSelfRightsHolderFilters: { companyCode: '', companyName: '' },
-                absSelfRightsHolderData: [], absSelfRightsHolderLoading: false,
-                absPendingSelfRightsHolder: null, absPendingSelfRightsHolderCode: '',
-                absSelfRightsHolderPagination: { pageIndex: 1, pageSize: 20, total: 0 },
+                absSelectedSelfRightsHolder: null, // ABS 已选的自选权益人
+                absSelfRightsHolderDialogVisible: false, // ABS 自选权益人弹窗显示状态
+                absSelfRightsHolderFilters: { companyCode: '', companyName: '' }, // ABS 自选权益人查询条件
+                absSelfRightsHolderData: [], absSelfRightsHolderLoading: false, absSelfRightsHolderQuerySeq: 0, // ABS 自选权益人候选列表、加载状态及请求序号
+                absPendingSelfRightsHolder: null, absPendingSelfRightsHolderCode: '', // ABS 自选权益人暂存主体与编码
                 absGuarantorGradeMap: {},     // 当前 ABS 从 Wind 查询到的担保人代码、名称和 AIS 内评
                 absDetailLoading: false,      // ABS 详情加载
                 absAdjustStep: 1,             // ABS 调库步骤 1/2
@@ -2844,38 +2837,38 @@
                 this.applyAbsIdentitySelection(this.absBondDetail, selected, this.absSelectedSelfRightsHolder);
             },
             // 打开 ABS 证券的自选权益人弹窗
-            async openAbsSelfRightsHolderDialog() { this.absPendingSelfRightsHolder = this.absSelectedSelfRightsHolder; this.absPendingSelfRightsHolderCode = this.absPendingSelfRightsHolder ? this.absPendingSelfRightsHolder.companyCode : ''; this.absSelfRightsHolderDialogVisible = true; this.absSelfRightsHolderPagination.pageIndex = 1; await this.loadAbsSelfRightsHolderPage() },
-            // 分页查询 ABS 自选权益人候选列表
-            async loadAbsSelfRightsHolderPage() {
+            async openAbsSelfRightsHolderDialog() {
+                this.absPendingSelfRightsHolder = this.absSelectedSelfRightsHolder
+                this.absPendingSelfRightsHolderCode = this.absPendingSelfRightsHolder ? this.absPendingSelfRightsHolder.companyCode : ''
+                this.absSelfRightsHolderDialogVisible = true
+                await this.loadAbsSelfRightsHolderList()
+            },
+            // 查询 ABS 自选权益人候选列表（最多返回 100 条）
+            async loadAbsSelfRightsHolderList() {
+                const querySeq = ++this.absSelfRightsHolderQuerySeq
                 this.absSelfRightsHolderLoading = true
                 try {
-                    const data = await this.apiPost('/api/v1/securityPoolAdjust/querySelfSelectedRightsHolderPage', {
+                    const data = await this.apiPost('/api/v1/securityPoolAdjust/querySelfSelectedRightsHolderList', {
                         companyCode: this.absSelfRightsHolderFilters.companyCode || '',
-                        companyName: this.absSelfRightsHolderFilters.companyName || '',
-                        pageIndex: this.absSelfRightsHolderPagination.pageIndex,
-                        pageSize: this.absSelfRightsHolderPagination.pageSize
+                        companyName: this.absSelfRightsHolderFilters.companyName || ''
                     })
-                    this.absSelfRightsHolderData = data.records || []
+                    if (querySeq !== this.absSelfRightsHolderQuerySeq) return
+                    this.absSelfRightsHolderData = Array.isArray(data) ? data : []
                     const selected = this.absSelfRightsHolderData.find(item => item.companyCode === this.absPendingSelfRightsHolderCode)
                     if (selected) this.absPendingSelfRightsHolder = selected
-                    this.absSelfRightsHolderPagination.total = data.total || 0
                 } catch (e) {
+                    if (querySeq !== this.absSelfRightsHolderQuerySeq) return
                     this.$message.error({ message: e, duration: 10000, showClose: true })
+                    this.absSelfRightsHolderData = []
                 } finally {
-                    this.absSelfRightsHolderLoading = false
+                    if (querySeq === this.absSelfRightsHolderQuerySeq) this.absSelfRightsHolderLoading = false
                 }
             },
             // 按查询条件搜索 ABS 自选权益人
-            searchAbsSelfRightsHolders() { this.absSelfRightsHolderPagination.pageIndex = 1; this.loadAbsSelfRightsHolderPage() },
+            searchAbsSelfRightsHolders() { this.loadAbsSelfRightsHolderList() },
             // 重置 ABS 自选权益人查询条件
-            resetAbsSelfRightsHolderSearch() { this.absSelfRightsHolderFilters = { companyCode: '', companyName: '' }; this.absSelfRightsHolderPagination.pageIndex = 1; this.loadAbsSelfRightsHolderPage() },
-            // 切换 ABS 自选权益人列表页码
-            handleAbsSelfRightsHolderPageChange(page) { this.absSelfRightsHolderPagination.pageIndex = page; this.loadAbsSelfRightsHolderPage() },
-            // 切换 ABS 自选权益人列表每页数量
-            handleAbsSelfRightsHolderSizeChange(size) { this.absSelfRightsHolderPagination.pageSize = size; this.absSelfRightsHolderPagination.pageIndex = 1; this.loadAbsSelfRightsHolderPage() },
-            // 计算 ABS 自选权益人跨页连续序号
-            absSelfRightsHolderIndex(index) { return (this.absSelfRightsHolderPagination.pageIndex - 1) * this.absSelfRightsHolderPagination.pageSize + index + 1 },
-            // 按暂存主体高亮选中行，翻页返回后仍与单选值一致
+            resetAbsSelfRightsHolderSearch() { this.absSelfRightsHolderFilters = { companyCode: '', companyName: '' }; this.loadAbsSelfRightsHolderList() },
+            // 按暂存主体高亮选中行，重新查询后仍与单选值一致
             selfRightsHolderRowClassName({ row }) {
                 return row.companyCode === this.absPendingSelfRightsHolderCode ? 'self-rights-holder-selected' : ''
             },

@@ -302,19 +302,13 @@
                                       :aria-label="'选择' + row.companyName" @change="handleAbsSelfCurrentChange(row)"><span></span></el-radio>
                         </template>
                     </el-table-column>
-                    <el-table-column type="index" label="序号" width="60" align="center" :index="absSelfIndex"></el-table-column>
+                    <el-table-column type="index" label="序号" width="60" align="center"></el-table-column>
                     <el-table-column prop="companyCode" label="主体编码" min-width="120" show-overflow-tooltip></el-table-column>
                     <el-table-column prop="companyName" label="主体全称" min-width="260" show-overflow-tooltip></el-table-column>
                     <el-table-column label="最新内评" min-width="84" align="center" label-class-name="self-rights-holder-rating-header">
                         <template slot-scope="{ row }"><el-tag v-if="row.innerRating" size="mini">{{ row.innerRating }}</el-tag></template>
                     </el-table-column>
                 </el-table>
-                <div class="self-rights-holder-pagination">
-                    <el-pagination background layout="total, sizes, prev, pager, next, jumper"
-                                   :current-page="absSelfPagination.pageIndex" :page-size="absSelfPagination.pageSize"
-                                   :page-sizes="[10, 20, 30, 50]" :total="absSelfPagination.total"
-                                   @size-change="handleAbsSelfSizeChange" @current-change="handleAbsSelfPageChange"></el-pagination>
-                </div>
                 <div slot="footer" class="self-rights-holder-footer">
                     <div class="self-rights-holder-selection">
                         <template v-if="absSelfPendingCandidate">
@@ -450,11 +444,11 @@
                 absSelfDialogVisible: false,  // ABS 自选权益人弹窗
                 absSelfTarget: null,          // 当前选择自选权益人的提醒行
                 absSelfLoading: false,        // 自选权益人加载状态
-                absSelfCandidates: [],        // 自选权益人候选
+                absSelfQuerySeq: 0,           // 自选权益人查询请求序号，丢弃过期响应
+                absSelfCandidates: [],        // 自选权益人候选（最多 100 条）
                 absSelfSearch: { companyCode: '', companyName: '' }, // 自选权益人查询条件
                 absSelfPendingCandidate: null, // 弹窗中暂存的自选权益人
                 absSelfPendingCode: '',        // 弹窗中暂存的主体编码
-                absSelfPagination: { pageIndex: 1, pageSize: 20, total: 0 }, // 自选权益人分页
                 pendingCount: 0,              // 待处理 Tab 角标（取该 Tab 列表查询 total）
                 completedCount: 0,            // 已完成 Tab 角标（取该 Tab 列表查询 total）
                 initiatedCount: 0,            // 我发起的 Tab 角标（取该 Tab 列表查询 total）
@@ -1154,61 +1148,41 @@
                 this.absSelfCandidates = [];
                 this.absSelfPendingCandidate = row.selectedIssuer || null;
                 this.absSelfPendingCode = row.selectedIssuerCode || '';
-                this.absSelfPagination.pageIndex = 1;
                 this.absSelfDialogVisible = true;
                 await this.loadAbsSelfCandidates();
             },
 
-            // 查询自选权益人候选
+            // 查询自选权益人候选列表（最多返回 100 条）
             async loadAbsSelfCandidates() {
+                const querySeq = ++this.absSelfQuerySeq;
                 this.absSelfLoading = true;
                 try {
-                    const data = await this.apiPost('/api/v1/securityPoolAdjust/querySelfSelectedRightsHolderPage', {
-                        companyCode: this.absSelfSearch.companyCode || null,
-                        companyName: this.absSelfSearch.companyName || null,
-                    pageIndex: this.absSelfPagination.pageIndex,
-                    pageSize: this.absSelfPagination.pageSize,
+                    const data = await this.apiPost('/api/v1/securityPoolAdjust/querySelfSelectedRightsHolderList', {
+                        companyCode: this.absSelfSearch.companyCode || '',
+                        companyName: this.absSelfSearch.companyName || ''
                     });
-                    this.absSelfCandidates = data.records || [];
-                    this.absSelfPagination.total = Number(data.total || 0);
+                    if (querySeq !== this.absSelfQuerySeq) return;
+                    this.absSelfCandidates = Array.isArray(data) ? data : [];
+                    const selected = this.absSelfCandidates.find(item => item.companyCode === this.absSelfPendingCode);
+                    if (selected) this.absSelfPendingCandidate = selected;
                 } catch (e) {
+                    if (querySeq !== this.absSelfQuerySeq) return;
                     this.$message.error({ message: e, duration: 10000, showClose: true });
                     this.absSelfCandidates = [];
-                    this.absSelfPagination.total = 0;
                 } finally {
-                    this.absSelfLoading = false;
+                    if (querySeq === this.absSelfQuerySeq) this.absSelfLoading = false;
                 }
             },
 
             // 按查询条件搜索自选权益人
             searchAbsSelfCandidates() {
-                this.absSelfPagination.pageIndex = 1;
                 this.loadAbsSelfCandidates();
             },
 
             // 重置自选权益人查询条件
             resetAbsSelfSearch() {
                 this.absSelfSearch = { companyCode: '', companyName: '' };
-                this.absSelfPagination.pageIndex = 1;
                 this.loadAbsSelfCandidates();
-            },
-
-            // 切换自选权益人列表页码
-            handleAbsSelfPageChange(pageIndex) {
-                this.absSelfPagination.pageIndex = pageIndex;
-                this.loadAbsSelfCandidates();
-            },
-
-            // 切换自选权益人列表每页数量
-            handleAbsSelfSizeChange(pageSize) {
-                this.absSelfPagination.pageSize = pageSize;
-                this.absSelfPagination.pageIndex = 1;
-                this.loadAbsSelfCandidates();
-            },
-
-            // 计算自选权益人跨页连续序号
-            absSelfIndex(index) {
-                return (this.absSelfPagination.pageIndex - 1) * this.absSelfPagination.pageSize + index + 1;
             },
 
             // 按暂存主体高亮选中行

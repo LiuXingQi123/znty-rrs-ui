@@ -468,21 +468,21 @@ test('规则提醒支持规则类型筛选，查询和角标使用同一条件',
     assert.equal(page.alertSearchForm.ruleType, '');
 });
 
-test('规则提醒自选权益人弹窗复用证券池调整页的查询、分页、单选和确认布局', async () => {
+test('规则提醒自选权益人弹窗复用证券池调整页的查询、单选和确认布局（不分页，固定限条列表）', async () => {
     const { page } = harness();
     const html = fs.readFileSync(path.join(root, 'pages/my_matters.html'), 'utf8');
     assert.match(html, /custom-class="self-rights-holder-dialog"/);
     assert.match(html, /self-rights-holder-search/);
     assert.match(html, /el-radio v-model="absSelfPendingCode"/);
-    assert.match(html, /absSelfPagination/);
+    assert.doesNotMatch(html, /absSelfPagination/);
     assert.match(html, /确认选择/);
     const row = { id: 1, ruleType: 'absCompanySync', alertStatus: '00', securityCode: 'ABS1', selectedIssuerCode: '', selectedIssuer: null, absCandidates: [] };
     page.alertTableData = [row];
     page.apiPost = async (url, body) => {
-        assert.equal(url, '/api/v1/securityPoolAdjust/querySelfSelectedRightsHolderPage');
-        assert.equal(body.pageIndex, 1);
-        assert.equal(body.pageSize, 20);
-        return { records: [{ companyCode: 'C10002', companyName: '某城市投资开发建设有限公司', innerRating: '2+' }], total: 1 };
+        assert.equal(url, '/api/v1/securityPoolAdjust/querySelfSelectedRightsHolderList');
+        assert.equal(body.pageIndex, undefined);
+        assert.equal(body.pageSize, undefined);
+        return [{ companyCode: 'C10002', companyName: '某城市投资开发建设有限公司', innerRating: '2+' }];
     };
     await page.openAbsSelfPicker(row);
     page.handleAbsSelfCurrentChange(page.absSelfCandidates[0]);
@@ -494,7 +494,7 @@ test('规则提醒自选权益人弹窗复用证券池调整页的查询、分�
 
 test('ABS 规则提醒的下拉选择和处理方法已挂载到页面实例', () => {
     const { page } = harness();
-    for (const method of ['isAbsAlert', 'loadAbsCandidates', 'handleAbsIssuerChange', 'openAbsSelfPicker', 'loadAbsSelfCandidates', 'searchAbsSelfCandidates', 'resetAbsSelfSearch', 'handleAbsSelfPageChange', 'handleAbsSelfSizeChange', 'absSelfIndex', 'absSelfRowClassName', 'handleAbsSelfCurrentChange', 'confirmAbsSelfCandidate', 'confirmAbsAlert', 'ignoreAbsAlert']) {
+    for (const method of ['isAbsAlert', 'loadAbsCandidates', 'handleAbsIssuerChange', 'openAbsSelfPicker', 'loadAbsSelfCandidates', 'searchAbsSelfCandidates', 'resetAbsSelfSearch', 'absSelfRowClassName', 'handleAbsSelfCurrentChange', 'confirmAbsSelfCandidate', 'confirmAbsAlert', 'ignoreAbsAlert']) {
         assert.equal(typeof page[method], 'function', method + ' 未定义');
     }
     assert.equal(page.isAbsAlert({ ruleType: 'absCompanySync' }), true);

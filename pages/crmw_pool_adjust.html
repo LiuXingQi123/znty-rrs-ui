@@ -1163,19 +1163,13 @@
                                   :aria-label="'选择' + row.companyName" @change="handleSelfRightsHolderCurrentChange(row)"><span></span></el-radio>
                     </template>
                 </el-table-column>
-                <el-table-column type="index" label="序号" width="60" align="center" :index="selfRightsHolderIndex"></el-table-column>
+                <el-table-column type="index" label="序号" width="60" align="center"></el-table-column>
                 <el-table-column prop="companyCode" label="主体编码" min-width="120" show-overflow-tooltip></el-table-column>
                 <el-table-column prop="companyName" label="主体全称" min-width="260" show-overflow-tooltip></el-table-column>
                 <el-table-column label="最新内评" min-width="84" align="center" label-class-name="self-rights-holder-rating-header">
                     <template slot-scope="{ row }"><el-tag v-if="row.innerRating" size="mini">{{ row.innerRating }}</el-tag></template>
                 </el-table-column>
             </el-table>
-            <div class="self-rights-holder-pagination">
-                <el-pagination background layout="total, sizes, prev, pager, next, jumper"
-                               :current-page="selfRightsHolderPagination.pageIndex" :page-size="selfRightsHolderPagination.pageSize"
-                               :page-sizes="[10, 20, 30, 50]" :total="selfRightsHolderPagination.total"
-                               @size-change="handleSelfRightsHolderSizeChange" @current-change="handleSelfRightsHolderPageChange"></el-pagination>
-            </div>
             <div slot="footer" class="self-rights-holder-footer">
                 <div class="self-rights-holder-selection">
                     <template v-if="pendingSelfRightsHolder">
@@ -1842,11 +1836,10 @@
                 adjustReviewList: [],    // 步骤2校验结果列表
                 pendingAdjustReviewList: [], // 等待流程选择确认的校验结果
                 flowDialogVisible: false, // 流程选择弹窗显示状态
-                selfRightsHolderDialogVisible: false,
-                selfRightsHolderFilters: { companyCode: '', companyName: '' },
-                selfRightsHolderData: [], selfRightsHolderLoading: false,
-                selectedSelfRightsHolder: null, pendingSelfRightsHolder: null, pendingSelfRightsHolderCode: '',
-                selfRightsHolderPagination: { pageIndex: 1, pageSize: 20, total: 0 },
+                selfRightsHolderDialogVisible: false, // 自选权益人弹窗显示状态
+                selfRightsHolderFilters: { companyCode: '', companyName: '' }, // 自选权益人查询条件
+                selfRightsHolderData: [], selfRightsHolderLoading: false, selfRightsHolderQuerySeq: 0, // 自选权益人候选列表、加载状态及请求序号
+                selectedSelfRightsHolder: null, pendingSelfRightsHolder: null, pendingSelfRightsHolderCode: '', // 已选与暂存的自选权益人
                 flowOptions: [],          // 后端返回的可选流程
                 selectedFlowKey: '',      // 当前选中的流程 Key
                 adjustReason: '',       // 调整原因（步骤2）
@@ -2244,38 +2237,38 @@
                 }
             },
             // 打开当前标的证券的自选权益人弹窗
-            async openSelfRightsHolderDialog() { this.pendingSelfRightsHolder = this.selectedSelfRightsHolder; this.pendingSelfRightsHolderCode = this.pendingSelfRightsHolder ? this.pendingSelfRightsHolder.companyCode : ''; this.selfRightsHolderDialogVisible = true; this.selfRightsHolderPagination.pageIndex = 1; await this.loadSelfRightsHolderPage() },
-            // 分页查询自选权益人候选列表
-            async loadSelfRightsHolderPage() {
+            async openSelfRightsHolderDialog() {
+                this.pendingSelfRightsHolder = this.selectedSelfRightsHolder
+                this.pendingSelfRightsHolderCode = this.pendingSelfRightsHolder ? this.pendingSelfRightsHolder.companyCode : ''
+                this.selfRightsHolderDialogVisible = true
+                await this.loadSelfRightsHolderList()
+            },
+            // 查询自选权益人候选列表（最多返回 100 条）
+            async loadSelfRightsHolderList() {
+                const querySeq = ++this.selfRightsHolderQuerySeq
                 this.selfRightsHolderLoading = true
                 try {
-                    const data = await this.apiPost('/api/v1/securityPoolAdjust/querySelfSelectedRightsHolderPage', {
+                    const data = await this.apiPost('/api/v1/securityPoolAdjust/querySelfSelectedRightsHolderList', {
                         companyCode: this.selfRightsHolderFilters.companyCode || '',
-                        companyName: this.selfRightsHolderFilters.companyName || '',
-                        pageIndex: this.selfRightsHolderPagination.pageIndex,
-                        pageSize: this.selfRightsHolderPagination.pageSize
+                        companyName: this.selfRightsHolderFilters.companyName || ''
                     })
-                    this.selfRightsHolderData = data.records || []
+                    if (querySeq !== this.selfRightsHolderQuerySeq) return
+                    this.selfRightsHolderData = Array.isArray(data) ? data : []
                     const selected = this.selfRightsHolderData.find(item => item.companyCode === this.pendingSelfRightsHolderCode)
                     if (selected) this.pendingSelfRightsHolder = selected
-                    this.selfRightsHolderPagination.total = data.total || 0
                 } catch (e) {
+                    if (querySeq !== this.selfRightsHolderQuerySeq) return
                     this.$message.error({ message: e, duration: 10000, showClose: true })
+                    this.selfRightsHolderData = []
                 } finally {
-                    this.selfRightsHolderLoading = false
+                    if (querySeq === this.selfRightsHolderQuerySeq) this.selfRightsHolderLoading = false
                 }
             },
             // 按查询条件搜索自选权益人
-            searchSelfRightsHolders() { this.selfRightsHolderPagination.pageIndex = 1; this.loadSelfRightsHolderPage() },
+            searchSelfRightsHolders() { this.loadSelfRightsHolderList() },
             // 重置自选权益人查询条件
-            resetSelfRightsHolderSearch() { this.selfRightsHolderFilters = { companyCode: '', companyName: '' }; this.selfRightsHolderPagination.pageIndex = 1; this.loadSelfRightsHolderPage() },
-            // 切换自选权益人列表页码
-            handleSelfRightsHolderPageChange(page) { this.selfRightsHolderPagination.pageIndex = page; this.loadSelfRightsHolderPage() },
-            // 切换自选权益人列表每页数量
-            handleSelfRightsHolderSizeChange(size) { this.selfRightsHolderPagination.pageSize = size; this.selfRightsHolderPagination.pageIndex = 1; this.loadSelfRightsHolderPage() },
-            // 计算自选权益人跨页连续序号
-            selfRightsHolderIndex(index) { return (this.selfRightsHolderPagination.pageIndex - 1) * this.selfRightsHolderPagination.pageSize + index + 1 },
-            // 按暂存主体高亮选中行，翻页返回后仍与单选值一致
+            resetSelfRightsHolderSearch() { this.selfRightsHolderFilters = { companyCode: '', companyName: '' }; this.loadSelfRightsHolderList() },
+            // 按暂存主体高亮选中行，重新查询后仍与单选值一致
             selfRightsHolderRowClassName({ row }) {
                 return row.companyCode === this.pendingSelfRightsHolderCode ? 'self-rights-holder-selected' : ''
             },
