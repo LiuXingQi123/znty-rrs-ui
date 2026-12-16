@@ -15,6 +15,7 @@ const resourceOrder = [
     '/js/print_export.js',
     /^\/ajax\/libs\/moment\.js\/[^/]+\/moment\.min\.js$/,
     /^\/ajax\/libs\/moment\.js\/[^/]+\/locale\/zh-cn\.min\.js$/,
+    '/js/excel_table_window.js',
     'page.css',
     '/css/common.css',
     '/css/security_master_diff.css',

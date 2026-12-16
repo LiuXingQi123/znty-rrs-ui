@@ -104,9 +104,9 @@
             <p class="hero-description">上传 2 列模板（<code>CRMW代码</code>、<code>证券代码</code>）批量导入启用叶子 <code>crmw</code> 池（须具备 <code>excel_importable</code> 权限，无清空目标池、无附件上传）；常规业务规则走<strong>提示放行</strong>，追加 <code>batch_in/out</code> 批量流程，落池后享 <strong>Excel 保护</strong>免受 3 项 CRMW 定时任务自动清理或预警。</p>
             <div class="summary-grid">
                 <div class="summary-item"><span class="summary-label">核心页面 / 服务</span><span class="summary-value">crmw_pool_excel_import.html · CrmwPoolExcelImportService</span></div>
-                <div class="summary-item"><span class="summary-label">模板与上限</span><span class="summary-value">2 列（CRMW代码/证券代码）· ≤5MB · ≤20000 行</span></div>
+                <div class="summary-item"><span class="summary-label">模板与上限</span><span class="summary-value">2 列（CRMW代码/证券代码）· ≤20MB · ≤400000 行</span></div>
                 <div class="summary-item"><span class="summary-label">校验与落池特性</span><span class="summary-value">业务规则提示放行 · 落池享 Excel 保护（3 任务豁免）</span></div>
-                <div class="summary-item"><span class="summary-label">接口 / 分页</span><span class="summary-value">9 专有接口 · 默认 10 条/页（可选至 4000）</span></div>
+                <div class="summary-item"><span class="summary-label">接口 / 分页</span><span class="summary-value">9 专有接口 · 默认 10 条/页（可选至 100000）</span></div>
             </div>
         </div>
     </header>
@@ -137,7 +137,7 @@
                     <tbody>
                         <tr><td><strong>导入模板下载</strong></td><td>调用 <code>POST /api/v1/commonFile/downloadTemplate</code>（<code>templateCode='crmw_pool_import'</code>），直接读 classpath <code>xlsx/crmw_pool_import.xlsx</code>（不经 <code>sys_attachment</code>）；仅 2 列：<code>CRMW代码</code>、<code>证券代码</code>。</td></tr>
                         <tr><td><strong>目标池权限</strong></td><td><code>queryPoolList</code> 筛选 <code>status='enabled' AND is_deleted=0 AND pool_type='crmw'</code> 的叶子池，且具备 <code>ip_pool_permission(excel_importable)</code>（管理员 <code>userId='1'</code> 放行）。</td></tr>
-                        <tr><td><strong>文件与行数限制</strong></td><td>支持 <code>.xls</code> / <code>.xlsx</code>，单文件 <code>MAX_FILE_BYTES = 5MB</code>，非空数据行上限 <code>MAX_ROWS = 20000</code>；明细按 <code>DETAIL_BATCH_SIZE = 1000</code> 分批写入 <code>sys_imp_tmp_detl</code>。</td></tr>
+                        <tr><td><strong>文件与行数限制</strong></td><td>支持 <code>.xls</code> / <code>.xlsx</code>，单文件 <code>MAX_FILE_BYTES = 20MB</code>，非空数据行上限 <code>MAX_ROWS = 400000</code>；明细按 <code>DETAIL_BATCH_SIZE = 1000</code> 分批写入 <code>sys_imp_tmp_detl</code>。</td></tr>
                         <tr><td><strong>上传即预检与主体初始化</strong></td><td>上传阶段即检空值、文件内 <code>crmwScode|securityCode</code>（大小写无关）去重、凭证存在且为 <code>crmw</code>、标的存在且非 <code>crmw</code>；同时调 <code>initializeRatingCompanies</code> 预填担保人及 ABS 权益人（优先 <code>absIdentityService.queryCurrentIdentities</code>）。</td></tr>
                         <tr><td><strong>ABS / 担保人行内修改</strong><br><span class="loc">editRatingCompany</span></td><td><code>FOR UPDATE</code> 锁定未提交批次，仅更新当前行主体字段（<code>fld012~015/fld020</code>），同时清空全批旧校验结果（<code>resetItemCheckResults</code>）并删旧校验快照，须重新点「校验」。</td></tr>
                     </tbody>
@@ -177,7 +177,7 @@
 
         <section id="snapshot-flow" class="section">
             <h2 class="section-title">3. 服务端分页快照、流程候选与提交限制</h2>
-            <p class="section-subtitle">导入明细、校验结果、提交确认弹窗默认均 <strong>10 条/页</strong>（支持切换至最大 4000 条/页），自选权益人弹窗不分页（最多返回 100 条）。</p>
+            <p class="section-subtitle">导入明细、校验结果、提交确认弹窗默认均 <strong>10 条/页</strong>（支持切换至最大 100000 条/页），自选权益人弹窗不分页（最多返回 100 条）。</p>
 
             <div class="table-wrap">
                 <table aria-label="快照分页与流程">
@@ -189,8 +189,12 @@
                     </thead>
                     <tbody>
                         <tr>
-                            <td><strong>校验结果快照表</strong><br><span class="loc">ExcelImportCheckSnapshotService</span></td>
-                            <td>带 <code>pagedCheckResults: true</code> 校验时，展开项写入独立表 <strong><code>sys_imp_tmp_chk_detl</code></strong>（含毫秒级 <code>check_version</code>、<code>can_adjust</code>、<code>flow_primary</code>、<code>flow_pending</code>、<code>snapshot_json</code>、<code>memo</code>），主表 <code>sys_imp_tmp.result_json</code> 仅存摘要；<code>queryCheckPage</code> 默认 <code>passedFirst=true</code>（可调在前）并支持 <code>JSON_VALUE</code> 匹配 <code>crmwName/crmwScode</code>、跨页选区筛选、「部分可调整」整组筛选及「含同组」搜索（整组视图按原顺序相邻展示，不拆散同组）。</td>
+                            <td><strong>校验结果快照表与位图索引</strong><br><span class="loc">ExcelImportCheckSnapshotService</span></td>
+                            <td>带 <code>pagedCheckResults: true</code> 校验时，展开项写入独立表 <strong><code>sys_imp_tmp_chk_detl</code></strong>（含毫秒级 <code>check_version</code>、<code>can_adjust</code>、<code>flow_primary</code>、<code>flow_pending</code>、<code>snapshot_json</code>、<code>memo</code>），主表 <code>sys_imp_tmp.result_json</code> 仅存摘要及服务端位图索引（响应前端前剔除）；<code>queryCheckPage</code> 默认 <code>passedFirst=true</code>（可调在前）并一次返回五状态 <code>filterCounts / batchCounts</code>，支持跨页选区筛选、「部分可调整」整组筛选及「含同组」搜索；提交按实际勾选主键分批读快照与来源行，配套项通过 <code>memo</code> 定位来源主项（旧快照自动回退）。</td>
+                        </tr>
+                        <tr>
+                            <td><strong>虚拟滚动、跨页勾选与 5 页缓存</strong><br><span class="loc">excel_table_window.js</span></td>
+                            <td>「导入明细」与「调库校验结果」均启用虚拟滚动与按需单元格编辑器，各缓存最近访问的 5 页；明细支持表头全选整批、「选中本页 / 清空本页」及失败行手动选回，仅对勾选行执行校验，部分勾选时切回明细再加载首屏（<code>deferItemPage</code>）；页签与状态按钮均按「命中 / 整批」计数展示，上传未校验时展示「全部 / 待校验 / 预检失败（<code>3</code>）」，校验后展示「全部 / 通过 / 失败（仅本次校验）」并在存在未校验行时追加「未校验」。</td>
                         </tr>
                         <tr>
                             <td><strong>批量流程候选</strong></td>

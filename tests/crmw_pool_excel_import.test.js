@@ -27,7 +27,7 @@ function harness() {
     });
     page.$message = { success() {}, warning(message) { assert.fail(message); } };
     page.currentUser = { userId: '1', userName: '测试用户' };
-    page.onTableDataChange = options.watch.tableData.bind(page);
+    page.onTabChange = options.watch.activeResultTab.bind(page);
     return page;
 }
 
@@ -108,27 +108,52 @@ test('两张表优先展示组合标识和业务操作列', () => {
     const labels = table => Array.from(table.matchAll(/<el-table-column\b[^>]*\blabel="([^"]+)"/g), match => match[1]);
     const identity = ['序号', 'CRMW代码', 'CRMW全称', '证券代码', '证券全称'];
 
-    assert.deepEqual(labels(importTable).slice(0, 9), [...identity, '担保人', '权益人', '自选权益人', '担保人主体内评分']);
+    assert.deepEqual(labels(importTable).slice(0, 8), [...identity, 'column.label', '自选权益人', '担保人主体内评分']);
+    assert.match(importTable, /v-for="column in ratingColumns"/);
     assert.deepEqual(labels(checkTable).slice(0, 10), [...identity, '审批流程', '调整说明', '调整类型', '调整方向', '投资池名称']);
     assert.match(checkTable, /prop="targetPoolName" label="投资池名称"/);
-    assert.match(importTable, /label="校验说明"[^>]*fixed="right"/);
-    assert.match(checkTable, /label="校验结果"[^>]*fixed="right"/);
+    assert.match(importTable, /label="校验说明"[^>]*class-name="import-description"/);
+    assert.match(checkTable, /label="校验结果"[^>]*class-name="check-status"/);
 });
 
-test('导入明细和校验结果共用表格布局，明细渲染后对齐固定列', () => {
+test('导入明细和校验结果使用虚拟滚动窗口与固定列样式，并支持跨页勾选和 5 页缓存', async () => {
     const page = harness();
-    const calls = [];
-    let afterRender;
-    page.$nextTick = callback => { afterRender = callback; };
-    page.$refs = { importTable: { doLayout() { calls.push('layout'); } } };
-
-    page.onTableDataChange();
-    assert.deepEqual(calls, []);
-    afterRender();
-
-    assert.deepEqual(calls, ['layout']);
-    assert.match(html, /<el-table ref="importTable" :data="tableData"/);
+    assert.match(html, /<excel-table-window[^>]*class="table-wrap table-wrap-import"/);
+    assert.match(html, /<excel-table-window[^>]*class="table-wrap table-wrap-check"/);
     assert.match(css, /\.table-wrap-import,\s*#crmw_pool_excel_import \.table-wrap-check \{[^}]*flex: 1;/);
+    assert.match(css, /\.excel-table-window \.el-table__body-wrapper/);
+
+    page.applyTask({
+        impId: 'CRMW_SEL',
+        totalCount: 3,
+        passCount: 0,
+        failCount: 1,
+        pendingCount: 2,
+        saveRslt: '0',
+        checkDone: false,
+        items: {
+            records: [
+                { id: 1, crmwScode: 'C1', securityCode: 'B1', chkRslt: '0' },
+                { id: 2, crmwScode: 'C2', securityCode: 'B2', chkRslt: '2' },
+                { id: 3, crmwScode: 'C3', securityCode: 'B3', chkRslt: '0' },
+            ],
+            total: 3,
+            pageIndex: 1,
+            pageSize: 10,
+            filterCounts: { all: 3, pending: 2, passed: 0, failed: 1 },
+            batchCounts: { all: 3, pending: 2, passed: 0, failed: 1 },
+        },
+    });
+    assert.equal(page.selectedItemCount, 2);
+    assert.equal(page.isItemSelected(page.tableData[0]), true);
+    assert.equal(page.isItemSelected(page.tableData[1]), false);
+    page.setItemSelected(page.tableData[1], true);
+    assert.equal(page.selectedItemCount, 3);
+    page.setItemPageSelected(false);
+    assert.equal(page.selectedItemCount, 0);
+    page.setAllItemsSelected(true);
+    assert.equal(page.selectedItemCount, 3);
+    assert.equal(page.formatItemCount('all'), '3');
 });
 
 test('有业务调整提示的行仍进入提交集合，同组关联项一并提交', async () => {
@@ -180,18 +205,19 @@ test('校验全部可调整但有调整提示时显示警告', async () => {
     const page = harness();
     const messages = [];
     page.impId = 'EXCEL_TIPS';
+    page.selectedItemCount = 1;
     page.$message = { success: text => messages.push(['success', text]), warning: text => messages.push(['warning', text]) };
-    page.apiPost = async () => ({ impId: page.impId, chkRslt: '1', checkDone: true, checkItems: [manual()] });
+    page.apiPost = async () => ({ impId: page.impId, chkRslt: '1', checkDone: true, passCount: 1, totalCount: 1, checkItems: [manual()] });
 
     await page.handleCheck();
 
     assert.deepEqual(messages, [['warning', '全部可调整，存在调整提示']]);
     assert.equal(page.selectedCheckCount, 1);
 
-    page.apiPost = async () => ({ impId: page.impId, chkRslt: '1', checkDone: true,
+    page.apiPost = async () => ({ impId: page.impId, chkRslt: '1', checkDone: true, passCount: 1, totalCount: 1,
         checkItems: [{ ...manual(), failReasons: [] }] });
     await page.handleCheck();
-    assert.deepEqual(messages[1], ['success', '校验全部通过']);
+    assert.deepEqual(messages[1], ['success', '本次勾选明细全部通过']);
 });
 
 test('默认推荐批量流程，手动改选单笔后提交保留该选择', async () => {
@@ -281,7 +307,7 @@ test('ABS 自选权益人按行保存并清除旧校验，担保人及其内评�
     const related = { companyCode: 'R1', companyName: '关联主体', relationTypeCode: '115200000', innerRating: '3' };
     const guarantor = { companyCode: 'G1', companyName: '担保主体', relationTypeCode: '115004000', innerRating: '4' };
     const self = { companyCode: 'S1', companyName: '自选主体', innerRating: '2' };
-    const first = { id: 10, securityType: 'abs', guarantFlag: 1, guarantorCode: 'G1',
+    const first = { id: 10, absFlag: 1, securityType: 'abs', guarantFlag: 1, guarantorCode: 'G1',
         relatedCompanyCode: 'R1', relatedRatingCompanies: [guarantor, related] };
     const second = { ...first, id: 11 };
     page.applyTask({ impId: 'IMP_ABS', saveRslt: '0', checkDone: true,

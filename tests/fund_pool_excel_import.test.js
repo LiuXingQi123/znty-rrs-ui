@@ -84,7 +84,7 @@ test('非法文件不取消旧批次；取消失败保留结果并释放 loading
     const { page } = harness(); checked(page); const previous = page.checkItems;
     let requests = 0; page.apiPost = async () => { requests++; throw new Error('取消失败'); };
     await page.processSelectedFile(new File(['x'], 'wrong.txt'));
-    await page.processSelectedFile({ name: 'large.xlsx', size: 6 * 1024 * 1024 });
+    await page.processSelectedFile({ name: 'large.xlsx', size: 21 * 1024 * 1024 });
     assert.equal(requests, 0); assert.equal(page.impId, 'FUND_IMPORT_TEST');
     await page.processSelectedFile(new File(['xls'], 'new.xlsx'));
     assert.equal(requests, 1); assert.equal(page.checkItems, previous); assert.equal(page.loading, false);
@@ -135,9 +135,11 @@ test('独立清空仅提交表格所选池，取消后保留选中项', async ()
 test('整批可调整且有提示时显示警告，提示项仍默认勾选', async () => {
     const { page, messages } = harness();
     checked(page);
+    page.selectedItemCount = 1;
     const warning = '市场不在投资池允许范围内';
     page.apiPost = async () => ({
         impId: page.impId, checkDone: true, chkRslt: '1', saveRslt: '0',
+        totalCount: 1, passCount: 1, failCount: 0,
         hasAdjustTips: true, chkDscr: '全部可调整，存在调整提示',
         checkItems: [item({ warnings: [warning] })]
     });
@@ -151,6 +153,7 @@ test('整批可调整且有提示时显示警告，提示项仍默认勾选', as
 
 test('重新校验失败清除旧快照，不能继续提交', async () => {
     const { page } = harness(); checked(page);
+    page.selectedItemCount = 1;
     page.apiPost = async () => { throw new Error('校验失败'); };
     await page.handleCheck();
     assert.equal(page.checkItems.length, 0); assert.equal(page.task.checkDone, false); assert.equal(page.canSubmit, false); assert.equal(page.checking, false);
@@ -160,7 +163,7 @@ test('分页查询保留明细页，刷新摘要不覆盖流程选择', async ()
     const { page } = harness();
     const rows = [item({ flowOptions: [...item().flowOptions, { flowId: 8, flowKey: 'other', flowType: 'normalInbound', selectable: true }] })];
     checked(page, rows); page.checkItems[0].selectedFlowOptionKey = '0_1'; page.handleRowFlowChange(page.checkItems[0]);
-    page.pagination.pageIndex = 2; page.filterChkRslt = '2'; page.keyword = '000001';
+    page.pagination.pageIndex = 2; page.filterChkRslt = '2'; page.keyword = '000001'; page.appliedKeyword = '000001';
     const calls = [];
     page.apiPost = async (url, body) => { calls.push({ url, body }); return url.endsWith('queryItemPage') ? { records: [{ rowNo: 22 }], total: 50 } : { impId: 'FUND_IMPORT_TEST', checkItems: rows, items: { records: [{ rowNo: 2 }], total: 50, pageIndex: 1 } }; };
     await page.loadItemPage();

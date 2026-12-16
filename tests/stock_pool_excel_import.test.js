@@ -28,7 +28,7 @@ function item(overrides = {}) {
 
 // 应用已校验批次。
 function checked(page, rows = [item()]) {
-    page.applyTask({ impId: 'STOCK_IMPORT_TEST', checkDone: true, saveRslt: '0', chkRslt: '1', checkItems: rows });
+    page.applyTask({ impId: 'STOCK_IMPORT_TEST', checkDone: true, saveRslt: '0', chkRslt: '1', totalCount: rows.length, passCount: rows.length, failCount: 0, checkItems: rows });
 }
 
 test('四列只读预览、两种主项流程和菜单文档入口完整', () => {
@@ -70,7 +70,7 @@ test('非法文件不取消旧批次；取消失败保留结果并释放 loading
     const { page } = harness(); checked(page); const previous = page.checkItems;
     let requests = 0; page.apiPost = async () => { requests++; throw new Error('取消失败'); };
     await page.processSelectedFile(new File(['x'], 'wrong.txt'));
-    await page.processSelectedFile({ name: 'large.xlsx', size: 6 * 1024 * 1024 });
+    await page.processSelectedFile({ name: 'large.xlsx', size: 21 * 1024 * 1024 });
     assert.equal(requests, 0); assert.equal(page.impId, 'STOCK_IMPORT_TEST');
     await page.processSelectedFile(new File(['xls'], 'new.xlsx'));
     assert.equal(requests, 1); assert.equal(page.checkItems, previous); assert.equal(page.loading, false);
@@ -144,7 +144,7 @@ test('分页查询保留明细页，刷新摘要不覆盖流程选择', async ()
     const { page } = harness();
     const rows = [item({ flowOptions: [...item().flowOptions, { flowId: 8, flowKey: 'other', flowType: 'normalInbound', selectable: true }] })];
     checked(page, rows); page.checkItems[0].selectedFlowOptionKey = '0_1'; page.handleRowFlowChange(page.checkItems[0]);
-    page.pagination.pageIndex = 2; page.filterChkRslt = '2'; page.keyword = '000001';
+    page.pagination.pageIndex = 2; page.filterChkRslt = '2'; page.keyword = '000001'; page.appliedKeyword = '000001';
     const calls = [];
     page.apiPost = async (url, body) => { calls.push({ url, body }); return url.endsWith('queryItemPage') ? { records: [{ rowNo: 22 }], total: 50 } : { impId: 'STOCK_IMPORT_TEST', checkItems: rows, items: { records: [{ rowNo: 2 }], total: 50, pageIndex: 1 } }; };
     await page.loadItemPage();
