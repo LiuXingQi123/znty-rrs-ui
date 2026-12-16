@@ -134,8 +134,9 @@
                     </thead>
                     <tbody>
                         <tr><td><strong>启动挂载与即时生效</strong></td><td>应用启动 <code>@PostConstruct</code> 仅加载 <code>schedule_enabled=1</code> 且已注册 Bean 的任务（Spring 6 段 Cron，默认时区）；新增/编辑/删任务时即时挂接或取消 <code>ScheduledFuture</code>，并写 <code>sys_scheduled_task_evt</code>。</td></tr>
-                        <tr><td><strong>两级互斥锁</strong><br><span class="loc">JobLockService</span></td><td>1. <strong>本机串行：</strong><code>runLocks.computeIfAbsent(taskCode)</code> <code>synchronized</code>；<br>2. <strong>跨实例锁：</strong>在同一 JDBC 连接上执行 MySQL <code>GET_LOCK('rrs_scheduled_' + taskCode, 0)</code> / <code>RELEASE_LOCK</code>（不等待）。<br>未获锁时：Cron 触发静默跳过（不写日志）；手动点击 <code>executeTask</code> 抛错「任务正在其他节点执行」。</td></tr>
+                        <tr><td><strong>两级互斥锁</strong><br><span class="loc">JobLockService</span></td><td>1. <strong>本机串行：</strong><code>runLocks.computeIfAbsent(taskCode)</code> <code>synchronized</code>；<br>2. <strong>跨实例锁：</strong>在同一 JDBC 连接上执行 MySQL <code>GET_LOCK('rrs_scheduled_' + taskCode, 0)</code> / <code>RELEASE_LOCK</code>（不等待）。<br>未获跨实例锁时，Cron 触发会在服务器打印跳过信息，手动执行会提示「任务正在其他节点执行」。两种情况均不新增执行历史。</td></tr>
                         <tr><td><strong>手动执行 &amp; 日志落表</strong></td><td>关闭调度（<code>schedule_enabled=0</code>）后仍可手动立即执行（不校验任务间依赖顺序）。Cron 获锁后会二次回查最新 <code>schedule_enabled</code>；执行后回写主表 <code>last_run_*</code> 并插 <code>sys_scheduled_task_run_log</code>（<code>message</code> 截断 1000 字，<code>detail_log</code> 截断 80000 字）。</td></tr>
+                        <tr><td><strong>页面超时后查状态</strong></td><td>先按任务编码和时间搜索服务器应用日志，避免重复执行。手动执行看 <code>trigger=manual</code>，自动执行看 <code>trigger=cron</code>。任务开始后每 30 秒打印一次“定时任务仍在执行”和已用秒数，仅表示任务尚未结束。结束时打印成功或失败、耗时和影响条数，业务明细可在执行历史中查看。</td></tr>
                     </tbody>
                 </table>
             </div>
