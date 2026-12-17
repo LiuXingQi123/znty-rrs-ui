@@ -91,7 +91,7 @@ for (const domain of ['bond', 'fund', 'stock']) {
         page.searchForm.securityCode = domain + '-1'; page.searchForm.securityShortName = domain + '名称'; page.pagination.pageIndex = 3;
         const returnedAt = requests.length;
         await window.RrsPageOnShow();
-        const returnedList = requests.slice(returnedAt).find(item => item.url.endsWith('/queryMyMattersPage') && item.body.pageSize === 20);
+        const returnedList = requests.slice(returnedAt).find(item => item.url.endsWith('/queryMyMattersPage') && item.body.pageSize === 10);
         assert.ok(returnedList); assert.equal(returnedList.body.businessDomain, domain); assert.equal(returnedList.body.pageIndex, 3);
         assert.equal(returnedList.body.securityCode, domain + '-1'); assert.equal(returnedList.body.securityShortName, domain + '名称');
         page.handleSearch(); await Promise.resolve();
@@ -107,9 +107,13 @@ for (const domain of ['bond', 'fund', 'stock']) {
 test('切换业务清空筛选、分页、列表和角标', async () => {
     const { page, pending } = harness();
     page.searchForm.securityCode = 'B1'; page.pagination.pageIndex = 9; page.tableData = [{ id: 1 }]; page.pendingCount = 99;
+    page.pagination.pageSize = 50; page.alertPagination.pageSize = 50; page.crmwAlertPagination.pageSize = 50;
     page.businessDomain = 'fund';
     const loading = page.handleBusinessChange();
     assert.equal(page.activeTab, 'pending'); assert.equal(page.searchForm.securityCode, ''); assert.equal(page.pagination.pageIndex, 1);
+    assert.equal(page.pagination.pageSize, 10);
+    assert.equal(page.alertPagination.pageSize, 10);
+    assert.equal(page.crmwAlertPagination.pageSize, 10);
     assert.equal(page.tableData.length, 0); assert.equal(page.pendingCount, 0); assert.equal(page.objectCodeLabel, '基金代码');
     assert.ok(pending.every(request => request.body.businessDomain === 'fund'));
     assert.ok(pending.every(request => !request.url.includes('gradeRuleAlert')));

@@ -225,7 +225,7 @@ data() {
     queryParam: {},       // 查询条件
     pagination: {
       pageIndex: 1,       // 当前页码（后端字段 pageIndex）
-      pageSize: 20,       // 每页条数
+      pageSize: 10,       // 每页条数
       total: 0,           // 总条数
     }
   }
@@ -349,7 +349,7 @@ new Vue({
       },
       pagination: {
         pageIndex: 1,       // 当前页码（后端字段 pageIndex）
-        pageSize: 20,       // 每页条数
+        pageSize: 10,       // 每页条数
         total: 0,           // 总条数
       },
       rules: {}             // 表单校验规则
