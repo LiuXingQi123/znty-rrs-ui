@@ -5,7 +5,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
 
-// 执行三个 CRMW 页面的实际配置和差异标签表达式，保留原选择控件的数据结构。
+// 执行三个 CRMW 页面的实际配置和差异标签表达式，保留原选择控件的数据结构
 function harness(name) {
     let options;
     const window = { RrsAuth: { getCurrentUser: () => ({ userId: '1', userName: '测试用户' }) } };
@@ -30,7 +30,7 @@ function harness(name) {
     };
     const start = html.indexOf('<el-descriptions :column="3" border size="small" class="bond-info-descriptions">');
     const end = html.indexOf('</el-descriptions>', start);
-    // 允许表达式中包含 =>，按引号边界提取整个组件标签。
+    // 允许表达式中包含 =>，按引号边界提取整个组件标签
     const tags = [...html.slice(start, end).matchAll(/<security-master-diff-label\b(?:[^>"']|"[^"]*"|'[^']*')*>/g)]
         .map(match => match[0]);
     const props = field => {
@@ -66,7 +66,12 @@ for (const name of ['crmw_pool_adjust', 'crmw_pool_adjust_detail', 'crmw_pool_ad
         assert.equal(JSON.stringify({ bond: page.bondDetail, crmw: page.crmwDetail }), before);
         assert.equal(page.securityMasterComparison.status, 'ready');
         assert.equal(feature.differs(page.securityMasterComparison, 'ratingBondissuer', page.bondDetail.ratingBondissuer), true);
-        assert.equal(tags.length, 26);
+        // 同一字段的多个展示分支共用一个主档对比项
+        const fields = new Set(tags.map(tag => tag.match(/ field="(\w+)"/)?.[1]).filter(Boolean));
+        assert.equal(fields.size, 32);
+        for (const field of ['dateNext', 'convertPrice', 'convertValue', 'convertPremiumRate']) {
+            assert.ok(fields.has(field), field);
+        }
         const crmwStart = html.indexOf('<!-- CRMW基本信息 -->');
         const crmwEnd = html.indexOf('</el-descriptions>', crmwStart);
         assert.doesNotMatch(html.slice(crmwStart, crmwEnd), /security-master-diff-label/);

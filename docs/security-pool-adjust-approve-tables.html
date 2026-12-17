@@ -202,7 +202,7 @@
                     </thead>
                     <tbody>
                         <tr><td><strong>1. 终审前复核</strong><br><span class="loc">recheckBeforeFinalApproval</span></td><td>· 非独立批量先校验 <code>absIdentityService.validateApprovalIdentities(logList)</code>（ABS 跨池/在途唯一主体）；<br>· 逐条校验池启用（Excel 放宽停用）、证券存在、非 Excel 调入未到期摘牌、恢复 ABS 申请快照；<br>· Excel 入口查顶级池组无在途冲突及调入不重复在池；普通入口重查锁池/已在或不在池/品种/来源/限制/全局禁投/容量/冻结期；<br>· 目标池为 <code>17L</code>（黑名单质押库）时，ABS 调 <code>validateCompanies</code>，普通券调 <code>validate</code> 复核三条件。</td></tr>
-                        <tr><td><strong>2. 落池与 ABS 回写锁定</strong><br><span class="loc">applyPoolStatusChanges</span></td><td>整批更新 <code>audit_status = '20'</code>（要求影响行数 == <code>logList.size()</code>）→ ① <code>absIdentityService.approveIdentities</code> 回写 ABS 主档 <code>issuer*</code> 5 字段（ABS 上游初始为空，在库或在途期间锁定同一主体，全部出库且无在途时解锁可换选，实际发行人 <code>abs_issuer</code> 仅展示不改写）；② 写入或软删 <code>ip_pool_status</code>；③ <code>absCompanySyncService.recordManualDecisions</code> 记录 ABS 人工结论。</td></tr>
+                        <tr><td><strong>2. 落池与 ABS 回写锁定</strong><br><span class="loc">applyPoolStatusChanges</span></td><td>整批更新 <code>audit_status = '20'</code>（要求影响行数 == <code>logList.size()</code>）→ ① <code>absIdentityService.approveIdentities</code> 回写 ABS 主档 <code>issuer*</code> 5 字段（ABS 上游初始为空，在库或在途期间锁定同一主体，全部出库且无在途时解锁可换选，实际发行人 <code>abs_issuer</code> 仅展示不改写）；② 单笔手工申请从快照回写分析内容、转换价值和转股溢价率。③ 写入或软删 <code>ip_pool_status</code>。④ <code>absCompanySyncService.recordManualDecisions</code> 记录 ABS 人工结论。</td></tr>
                         <tr><td><strong>3. 内部报告沉淀</strong><br><span class="loc">addInternalReportsOnFinish</span></td><td>仅当日志下存在手工上传信评附件（<code>credit_report_hand</code>）时，同事务写入 <code>rrs_report_in</code>（标题=<code>证券全称+调入/调出+池全路径+报告</code>，<code>dataSource='uploaded'</code>）并复制附件关联。</td></tr>
                     </tbody>
                 </table>
@@ -224,6 +224,7 @@
                     <tbody>
                         <tr><td><strong>待办步骤定位</strong></td><td>优先匹配当前登录人的 <code>pending</code> 步骤；无且为管理员（1 或 10000~10100）时取首个 <code>pending</code>；否则审批按钮禁用。</td></tr>
                         <tr><td><strong>快照与主档差异开关</strong></td><td><code>querySecurityDetail</code> 优先回显 <code>ip_adjust_security_snapshot</code>；混入 <code>RrsSecurityMasterDiff.mixin</code>（全局开关 <code>enabled=false</code> 默认关闭），开启时只读比对主档不参与提交。</td></tr>
+                        <tr><td><strong>行权日与转换价值</strong></td><td>仅含权债（<code>inrightFlag=1</code>）显示只读的下一个行权日。转债类的转换价值(元)取自申请快照，驳回待修改时可重新填写。单笔手工申请通过后回写证券主档。</td></tr>
                         <tr><td><strong>PDF 导出与返回</strong></td><td><code>handleExportPdf</code> 导出前自动展开证券信息、财报、当前所在池（证券+主体）、调库记录、原因建议与流程状态，打印后恢复原折叠状态；返回优先 <code>closeActiveTab()</code> → <code>history.back()</code> → <code>security_pool_adjust.html</code>。</td></tr>
                     </tbody>
                 </table>
@@ -266,7 +267,7 @@
                                 <tr><td><code>ip_pool_status</code></td><td><span class="badge b-warn">读 / 写</span></td><td>终审前复核及终审通过后写入/软删除在池状态。</td></tr>
                                 <tr><td><code>ip_adjust_security_snapshot</code></td><td><span class="badge b-warn">读 / 更新</span></td><td>加载快照；修改重提仅更新 <code>analysis</code> 字段，不新增行。</td></tr>
                                 <tr><td><code>sys_attachment</code> / <code>rrs_report_in</code></td><td><span class="badge b-warn">读 / 写</span></td><td>附件增删复制；终审沉淀手工信评至内部报告库。</td></tr>
-                                <tr><td><code>rrs_securityinfo</code> / <code>ip_grade_rule_alert</code></td><td><span class="badge b-warn">读 / 条件写</span></td><td>ABS 终审回写锁定 5 字段及 ABS 身份预警关联。</td></tr>
+                                <tr><td><code>rrs_securityinfo</code> / <code>ip_grade_rule_alert</code></td><td><span class="badge b-warn">读 / 条件写</span></td><td>单笔手工申请通过后回写证券分析内容、转换价值和转股溢价率。ABS 另回写锁定的 5 个主体字段及身份预警关联。</td></tr>
                                 <tr><td><code>ip_investment_pool</code> / <code>ip_pool_permission</code> / <code>ip_pool_relation</code> / <code>ip_pool_open_day</code> / <code>dict_security_type</code> / <code>rrs_temp_security_code</code></td><td><span class="badge b-off">只读</span></td><td>池配置、关系、开放日与 O32 临时代码判定。</td></tr>
                                 <tr><td><code>wf_flow_*</code> / <code>credit_bond_*</code> / <code>dict_external_rating_agency</code> / <code>ais_inv_analysis.t_sys_user*</code> / <code>ais_inv_ods.wind_companyfinancial/wind_cbondissuer/wind_cbondissuerrating</code> / <code>rrs_report_out</code></td><td><span class="badge b-off">只读</span></td><td>流程与审批人、改判矩阵、17 池外评、3 年 1 期财报与外部报告库。</td></tr>
                             </tbody>

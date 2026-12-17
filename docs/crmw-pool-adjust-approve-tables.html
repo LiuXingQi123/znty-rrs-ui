@@ -128,6 +128,7 @@
                         <tr><td><strong>无改判目标池</strong></td><td>CRMW 池无信用债内评矩阵，不支持 <code>redirectPoolId</code>。</td></tr>
                         <tr><td><strong>修改重提（<code>11</code>）</strong></td><td>支持修改原因/意见（≤1000 字）、修改标的证券分析（更新 <code>ip_adjust_security_snapshot_crmw.analysis</code>，≤5000 字，<strong>仅更新不新增快照行</strong>）与附件增删（<code>attachmentChanges</code>，未调 <code>validateCreditReportSources</code>）；<strong>修改重提不重跑 <code>checkCrmwAdjust</code></strong>（仅 <code>entryMode=next</code> 调用）。</td></tr>
                         <tr><td><strong>双码加载 &amp; 主档差异</strong></td><td>URL 须同时携带 <code>crmwScode</code> + <code>securityCode</code>；标的优先读 <code>ip_adjust_security_snapshot_crmw</code> 并接入 <code>RrsSecurityMasterDiff</code>（默认关闭）；CRMW 凭证直读 <code>queryCrmwDetail</code> 主档不比对差异；标的下方只读展示 3 年 1 期发行主体财报。</td></tr>
+                        <tr><td><strong>行权日与转换价值</strong></td><td>仅含权债（<code>inrightFlag=1</code>）显示只读的下一个行权日。转债类的转换价值(元)取自申请快照，驳回待修改时可重新填写。单笔手工申请通过后回写证券主档。</td></tr>
                     </tbody>
                 </table>
             </div>
@@ -147,7 +148,7 @@
                     </thead>
                     <tbody>
                         <tr><td><strong>1. 终审复核</strong><br><span class="loc">recheckBeforeFinalApproval</span></td><td>① 先调 <code>absIdentityService.processCrmwApproval(logList, false)</code> 复核 ABS 标的身份（只检不落）；<br>② 核对目标池存在启用（Excel 须为 <code>pool_type='crmw'</code>）、标的证券存在、非 Excel 调入未到期摘牌、恢复 CRMW 快照选择；<br>③ <strong>Excel 入口：</strong>核凭证存在且 <code>security_type='crmw'</code>，业务失败继续放行；<br>④ <strong>普通入口：</strong>调入重查组合在池（<code>queryCrmwComboInPool</code>）/锁池/品种/来源/限制/全局禁投/容量；调出重查仍在池/锁池/限制/冻结期（<code>queryCrmwPoolEntryTime</code>）。</td></tr>
-                        <tr><td><strong>2. 落池与 ABS 回写锁定</strong><br><span class="loc">applyPoolStatusChanges</span></td><td>① 调 <code>absIdentityService.processCrmwApproval(logList, true)</code> 同事务回写 ABS 标的 <code>rrs_securityinfo.issuer*</code> 5 字段（ABS 上游初始为空，在库或在途期间锁定同一主体，全部出库且无在途时解锁可换选，实际发行人 <code>abs_issuer</code> 仅展示不改写）；<br>② 落 <code>ip_pool_status_crmw</code>：Excel 调入先软删同组合旧生效状态再新增；普通调出删 0 行报错，Excel 调出删 0 行放行。</td></tr>
+                        <tr><td><strong>2. 落池与 ABS 回写锁定</strong><br><span class="loc">applyPoolStatusChanges</span></td><td>① 调 <code>absIdentityService.processCrmwApproval(logList, true)</code> 同事务回写 ABS 标的 <code>rrs_securityinfo.issuer*</code> 5 字段（ABS 上游初始为空，在库或在途期间锁定同一主体，全部出库且无在途时解锁可换选，实际发行人 <code>abs_issuer</code> 仅展示不改写）；<br>② 单笔手工申请从快照回写标的证券的分析内容、转换价值和转股溢价率。<br>③ 落 <code>ip_pool_status_crmw</code>：Excel 调入先软删同组合旧生效状态再新增；普通调出删 0 行报错，Excel 调出删 0 行放行。</td></tr>
                         <tr><td><strong>3. 手工信评沉淀</strong></td><td>调用 <code>reportService.addInternalReportsOnFinish(logList)</code>，将手工上传的 <code>credit_report_hand</code> 沉淀至 <code>rrs_report_in</code>（按标的 <code>securityCode</code> 及其发行人记录）。</td></tr>
                     </tbody>
                 </table>
@@ -209,7 +210,7 @@
                                 <tr><td><code>ip_adjust_log</code> / <code>ip_adjust_step</code> / <code>ip_pool_status_crmw</code></td><td><span class="badge b-warn">读 / 写</span></td><td>日志、审批步骤及终审落 CRMW 组合状态。</td></tr>
                                 <tr><td><code>ip_adjust_security_snapshot_crmw</code></td><td><span class="badge b-warn">读 / 更新</span></td><td>加载标的快照；修改重提仅更新 <code>analysis</code>。</td></tr>
                                 <tr><td><code>sys_attachment</code> / <code>rrs_report_in</code> / <code>ip_grade_rule_alert</code></td><td><span class="badge b-warn">读 / 写</span></td><td>附件增删复制、信评报告沉淀与 ABS 身份联动。</td></tr>
-                                <tr><td><code>rrs_securityinfo</code></td><td><span class="badge b-warn">读 / 条件写</span></td><td>凭证/标的主档；ABS 终审回写锁定 5 字段。</td></tr>
+                                <tr><td><code>rrs_securityinfo</code></td><td><span class="badge b-warn">读 / 条件写</span></td><td>凭证和标的主档。单笔手工申请通过后回写标的分析字段及转换价值、转股溢价率，ABS 另回写锁定的 5 个主体字段。</td></tr>
                                 <tr><td><code>ip_pool_status</code> / <code>ip_investment_pool</code> / <code>ip_pool_permission</code> / <code>ip_pool_relation</code> / <code>ip_pool_open_day</code> / <code>dict_security_type</code> / <code>rrs_temp_security_code</code> / <code>wf_flow_*</code> / <code>ais_inv_analysis.t_sys_user*</code> / <code>ais_inv_ods.wind_companyfinancial/wind_cbondissuer</code> / <code>rrs_report_out</code></td><td><span class="badge b-off">只读</span></td><td>在池上下文、开放日、O32 判定、流程、财报与外部报告。</td></tr>
                             </tbody>
                         </table>

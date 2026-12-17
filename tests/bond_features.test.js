@@ -16,7 +16,7 @@ const pages = [
     ['batch_crmw_pool_adjust', 'securitySearchForm', 'loadSecurityList', 'handleSecurityReset']
 ];
 
-// 直接执行各页面脚本与查询方法，替代浏览器布局和后端响应。
+// 直接执行各页面脚本与查询方法，替代浏览器布局和后端响应
 function harness(name) {
     const html = fs.readFileSync(path.join(__dirname, '../pages', name + '.html'), 'utf8');
     let options;
@@ -38,7 +38,7 @@ function harness(name) {
         requests.push({ url, body });
         return { records: [], total: 0 };
     };
-    return { html, context, page, requests };
+    return { html, context, page, requests, computed: options.computed };
 }
 
 test('禁投池查询到期日列显示 maturityDate，空值留白', () => {
@@ -135,5 +135,64 @@ test('CRMW 批量调入和调出均向对应候选接口发送标准信用债筛
         const request = requests.at(-1);
         assert.ok(request.url.endsWith('/' + endpoint));
         assert.deepEqual(Array.from(request.body.bondYesFlags), ['stdCredit']);
+    }
+});
+
+const bondForms = ['security_pool_adjust', 'security_pool_adjust_approve', 'security_pool_adjust_detail',
+    'crmw_pool_adjust', 'crmw_pool_adjust_approve', 'crmw_pool_adjust_detail', 'forbidden_pool_adjust'];
+
+test('行权日只看含权标志，转换价值跟随转债类型，末行补齐三列', () => {
+    for (const name of bondForms) {
+        const { html, context, page, computed } = harness(name);
+        const abs = name === 'forbidden_pool_adjust';
+        const detail = abs ? 'absBondDetail' : 'bondDetail';
+        const convertible = abs ? 'isAbsConvertibleBondType' : 'isConvertibleBondType';
+        const span = abs ? 'absBondInfoTailSpan' : 'bondInfoTailSpan';
+        const condition = html.match(/<el-descriptions-item v-if="([^"]+)" label="下一个行权日"/)[1];
+        const tip = html.match(/<div v-if="([^"]+)">下一个行权日：/)[1];
+        const value = html.match(/<el-descriptions-item v-if="([^"]+)" label="转换价值\(元\)"[\s\S]*?<\/el-descriptions-item>/);
+        assert.equal(value[1], convertible, name);
+        assert.ok(value[0].includes('v-model="' + detail + '.convertValue"'), name);
+        for (const inrightFlag of [1, '1', 0, null]) {
+            for (const securityType of ['mtn', 'convertible_bond', 'exchangeable_bond', 'detachable_convertible_bond']) {
+                page[detail] = { inrightFlag, securityType, absFlag: abs ? 1 : 0, guarantFlag: 1 };
+                context[detail] = page[detail];
+                context[convertible] = computed[convertible].call(page);
+                assert.equal(vm.runInContext(condition, context), inrightFlag == 1, name);
+                assert.equal(vm.runInContext(tip, context), inrightFlag == 1, name);
+                assert.equal(vm.runInContext(value[1], context), securityType !== 'mtn', name);
+                const count = (abs ? 28 : 25) + 2 + (inrightFlag == 1 ? 1 : 0);
+                assert.equal((count + computed[span].call(page)) % 3, 0, name);
+            }
+        }
+    }
+});
+
+test('申请与驳回重提提交手填转换价值，保留零值并允许清空', async () => {
+    for (const name of bondForms) {
+        const { page, computed, requests } = harness(name);
+        const abs = name === 'forbidden_pool_adjust';
+        const detail = abs ? 'absBondDetail' : 'bondDetail';
+        page.$message = { success() {}, error: assert.fail, warning: assert.fail };
+        page.backToList = page.absBackToList = page.loadDetailData = () => {};
+        page.crmwDetail = { windCode: 'CRMW.IB', shortName: '测试凭证' };
+        page.submitAdjustMultipart = page.apiPost;
+        for (const [input, expected] of [['112.8123', '112.8123'], ['0', '0'], [0, 0], ['', null]]) {
+            page[detail] = { windCode: 'CB002.SZ', securityType: 'convertible_bond', convertValue: input,
+                convertPremiumRate: '8.6', issuerAnalysis: '主体分析' };
+            if (name.endsWith('_approve')) {
+                page.isProcessMode = page.showLogUploadActions = true;
+                page.isConvertibleBondType = computed.isConvertibleBondType.call(page);
+                page.currentPendingStep = { id: 1, adjustLogId: 45 };
+                page.shouldSubmitAuditAttachments = () => false;
+                await page.submitAdjustAudit('approve');
+            } else {
+                await (abs ? page.absSubmitAdjustLog() : page.submitAdjustLog());
+            }
+            const { body } = requests.pop();
+            const fields = name.endsWith('_approve') ? body : body.securityInfo;
+            assert.equal(fields.convertValue, expected, name);
+            assert.equal(fields.convertPremiumRate, '8.6', name);
+        }
     }
 });

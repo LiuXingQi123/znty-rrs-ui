@@ -444,8 +444,8 @@
                                     :value="securityMasterFieldValue('dateExistsStr')" :comparison="securityMasterComparison"></security-master-diff-label>
                                 <el-tooltip placement="top" effect="light">
                                     <div slot="content" style="line-height:1.7;">
-                                        <div style="font-weight:600;margin-bottom:2px;">计算方式：下一个行权日、摘牌日、到期日取最小日期计算</div>
-                                        <div>下一个行权日：{{ formatTermTipDate(bondDetail.dateNext) }}</div>
+                                        <div style="font-weight:600;margin-bottom:2px;">计算方式：<span v-if="bondDetail.inrightFlag == 1">下一个行权日、</span>摘牌日、到期日取最小日期计算</div>
+                                        <div v-if="bondDetail.inrightFlag == 1">下一个行权日：{{ formatTermTipDate(bondDetail.dateNext) }}</div>
                                         <div>摘牌日：{{ formatTermTipDate(bondDetail.delistDate) }}</div>
                                         <div>到期日：{{ formatTermTipDate(bondDetail.maturityDate) }}</div>
                                     </div>
@@ -454,7 +454,7 @@
                             </span>
                             <el-input :value="bondDetail.dateExistsStr || ''" size="small" disabled maxlength="20"></el-input>
                         </el-descriptions-item>
-                        <el-descriptions-item label="证券条款类型" :span="isConvertibleBondType ? 1 : bondInfoTailSpan">
+                        <el-descriptions-item label="证券条款类型" :span="bondDetail.inrightFlag == 1 ? 1 : bondInfoTailSpan">
                             <div style="display:flex;flex-wrap:wrap;gap:4px;align-items:center;min-height:28px;">
                                 <el-tag v-if="bondDetail.privateFlag == 1" size="mini" type="warning">私募</el-tag>
                                 <el-tag v-if="bondDetail.guarantFlag == 1" size="mini" type="success">担保</el-tag>
@@ -467,7 +467,7 @@
                                 <el-tag v-if="bondDetail.stdCreditFlag == 1" size="mini" type="success">标准信用债</el-tag>
                             </div>
                         </el-descriptions-item>
-                        <el-descriptions-item v-if="isConvertibleBondType" label="下一个行权日">
+                        <el-descriptions-item v-if="bondDetail.inrightFlag == 1" label="下一个行权日" :span="bondInfoTailSpan">
                             <security-master-diff-label slot="label" label="下一个行权日" field="dateNext"
                                 :value="securityMasterFieldValue('dateNext')" :comparison="securityMasterComparison"></security-master-diff-label>
                             <el-date-picker
@@ -485,7 +485,12 @@
                                 :value="securityMasterFieldValue('convertPrice')" :comparison="securityMasterComparison"></security-master-diff-label>
                             <el-input type="number" v-model="bondDetail.convertPrice" size="small" disabled maxlength="15"></el-input>
                         </el-descriptions-item>
-                        <el-descriptions-item v-if="isConvertibleBondType" label="转股溢价率(%)" :span="bondInfoTailSpan">
+                        <el-descriptions-item v-if="isConvertibleBondType" label="转换价值(元)">
+                            <security-master-diff-label slot="label" label="转换价值(元)" field="convertValue"
+                                :value="securityMasterFieldValue('convertValue')" :comparison="securityMasterComparison"></security-master-diff-label>
+                            <el-input type="number" v-model="bondDetail.convertValue" size="small" placeholder="请输入" :disabled="adjustStep === 2" maxlength="15"></el-input>
+                        </el-descriptions-item>
+                        <el-descriptions-item v-if="isConvertibleBondType" label="转股溢价率(%)">
                             <security-master-diff-label slot="label" label="转股溢价率(%)" field="convertPremiumRate"
                                 :value="securityMasterFieldValue('convertPremiumRate')" :comparison="securityMasterComparison"></security-master-diff-label>
                             <el-input type="number" v-model="bondDetail.convertPremiumRate" size="small" placeholder="请输入" :disabled="adjustStep === 2" maxlength="15"></el-input>
@@ -1439,6 +1444,7 @@
     new Vue({
         mixins: [window.RrsSecurityMasterDiff.mixin],
         el: '#security_pool_adjust',
+        // 初始化调库页面数据和操作状态
         data() {
             return {
                 // 流程 ID → 流程描述，悬停展示用
@@ -1609,16 +1615,17 @@
             };
         },
         computed: {
-            // 是否为转债类证券（可转债、可交换公司债券、可分离转债存债），用于控制转股相关字段显示与提交
+            // 转债类型控制转股价、转换价值、转股溢价率和价值投资分析，下一个行权日只看含权标志
             isConvertibleBondType() {
                 const type = (this.bondDetail || {}).securityType;
                 return ['convertible_bond', 'exchangeable_bond', 'detachable_convertible_bond'].includes(type);
             },
-            // 基本信息区末项跨列数，补齐三列网格尾行，使下方长文本项各自独占一行
+            // 证券条款类型前有 25 个固定项，加上实际显示的可选项后，末项补齐三列
             bondInfoTailSpan() {
                 const detail = this.bondDetail || {};
                 const extra = (detail.guarantFlag == 1 ? 2 : 0)
-                    + (detail.absFlag == 1 ? 2 : 0);
+                    + (detail.absFlag == 1 ? 3 : 0)
+                    + (detail.inrightFlag == 1 ? 1 : 0);
                 return 3 - ((25 + extra) % 3);
             },
             // ABS 暂未选择主体时，财报仅留空白，不允许编辑或保存
@@ -1731,6 +1738,7 @@
             this.loadSecurityTypeOptions();
             this.applyUrlSecurityOrList();
         },
+        // 监听窗口大小变化，延迟刷新表格固定列布局
         mounted() {
             this.handleWindowResize = () => {
                 window.clearTimeout(this.resizeLayoutTimer);
@@ -1741,6 +1749,7 @@
             };
             window.addEventListener('resize', this.handleWindowResize);
         },
+        // 移除窗口监听并取消待执行的表格布局刷新，解绑打印事件
         beforeDestroy() {
             window.removeEventListener('resize', this.handleWindowResize);
             window.clearTimeout(this.resizeLayoutTimer);
@@ -1759,6 +1768,7 @@
                     this.$message.error({ message: e, duration: 10000, showClose: true });
                 }
             },
+            // 按流程 ID 获取悬停时显示的流程说明
             flowDesc(flow) {
                 return this.flowDescMap[flow.flowId] || '';
             },
@@ -1815,7 +1825,7 @@
                 return { ordinaryCode: selected ? selected.code : (options.length ? options[0].code : ''), selfSelected: null };
             },
 
-            // 按市场完整展示同券代码，包含当前代码及只读关联代码。
+            // 按市场完整展示同券代码，包含当前代码及只读关联代码
             relatedMarketCodeText(detail, marketCode) {
                 if (!detail) return '';
                 const matchesMarket = item => marketCode === 'OTHER'
@@ -2457,6 +2467,7 @@
                     option.code === this.bondDetail.selectedRightsHolderCode);
                 this.applyAbsIdentitySelection(this.bondDetail, selected, this.selectedSelfRightsHolder);
             },
+            // 按当前担保人和权益人重新查询可调入的投资池
             async refreshAdjustInPools() {
                 this.applyAbsIdentityFields();
                 if (!this.bondDetail || !this.bondDetail.windCode) return;
@@ -2516,11 +2527,7 @@
                 }
             },
 
-            /**
-             * 加载可调入/出库后自动回填最近信评报告（对齐老 getLastReprotDocs）。
-             * 查询时机：当前为「查询池列表后」预填；后续若改为勾选时再查，可改调用点。
-             * 门禁：仅信用债大库下 1～5 级（pool_code 写死，对齐老 polidEnum；禁止库等不回填）。
-             */
+            // 仅为信用债一至五级库预填近六个月本券或同主体的信评报告
             async applyLastCreditReportToPools(securityCode, poolList) {
                 if (!securityCode) {
                     return;
@@ -3437,6 +3444,7 @@
                     securityAnalysis: this.bondDetail.securityAnalysis,
                     valueAnalysis: this.bondDetail.valueAnalysis,
                     convertPrice: this.toNullableNumber(this.bondDetail.convertPrice),
+                    convertValue: this.toNullableNumber(this.bondDetail.convertValue),
                     convertPremiumRate: this.toNullableNumber(this.bondDetail.convertPremiumRate)
                 };
                 const payload = {

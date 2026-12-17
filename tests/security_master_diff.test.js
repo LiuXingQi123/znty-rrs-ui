@@ -5,7 +5,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
 
-// 日期用固定输入输出桩隔离 Moment；浏览器检查使用页面原有 Moment 实现。
+// 日期用固定输入输出桩隔离 Moment；浏览器检查使用页面原有 Moment 实现
 function moment(value) {
     const date = String(value || '').replaceAll('-', '').slice(0, 8);
     return {
@@ -15,6 +15,7 @@ function moment(value) {
     };
 }
 
+// 分别模拟证券池和禁投池 ABS 页签的主档对比环境
 function harness(abs = false) {
     const window = {};
     vm.runInNewContext(fs.readFileSync(path.join(__dirname, '../js/security_master_diff.js'), 'utf8'), { window, moment });
@@ -34,7 +35,7 @@ function harness(abs = false) {
 
 test('日期和数字按业务值比较，空值与零不同，未知字段不标记', () => {
     const { feature } = harness();
-    const comparison = { status: 'ready', master: { maturityDate: '20290318', couponRate: 1, dateCallExists: null } };
+    const comparison = { status: 'ready', master: { maturityDate: '20290318', couponRate: 1, dateCallExists: null, convertValue: null } };
     assert.equal(feature.differs(comparison, 'maturityDate', '2029-03-18'), false);
     assert.equal(feature.differs(comparison, 'maturityDate', '20290331'), true);
     assert.equal(feature.differs(comparison, 'couponRate', '1.00'), false);
@@ -42,6 +43,10 @@ test('日期和数字按业务值比较，空值与零不同，未知字段不�
     assert.equal(feature.normalize('couponRate', '-0.000'), '0');
     assert.notEqual(feature.normalize('couponRate', '0.123456789012345678'),
         feature.normalize('couponRate', '0.123456789012345679'));
+    assert.equal(feature.differs(comparison, 'convertValue', 0), true);
+    comparison.master.convertValue = 106.25;
+    assert.equal(feature.differs(comparison, 'convertValue', '106.2500'), false);
+    assert.equal(feature.differs(comparison, 'convertValue', '106.2501'), true);
     assert.equal(feature.differs(comparison, 'dateCallExists', 0), true);
     assert.equal(feature.differs(comparison, 'dateCallExists', ''), false);
     assert.equal(feature.differs(comparison, 'absOriginatorName', '所选权益人'), false);
