@@ -653,14 +653,15 @@
                             <td><code>abs_flag = 1</code>（仅按独立 ABS 标记判定）<br><span class="badge b-block">独立最高分支</span></td>
                             <td>
                                 <ul>
-                                    <li><strong>内评</strong>：使用<strong>自选权益人（优先）或普通权益人</strong>内评；校验/提交必选主体。</li>
+                                    <li><strong>内评</strong>：使用<strong>自选权益人（优先）或普通权益人</strong>内评；未绑定时两项可留空，页面展示区回显实际发行人（<code>abs_issuer_code</code>）的主体评级、主体内评分及财务数据（「权益人名称」保持为空），但信用债一至五级大库矩阵、可选调入池与快照/主档落库仍严格按权益人判定，未选即视为无内评（正式、临时 ABS 均不套用默认档，放开规则除外）。</li>
                                     <li><strong>层级</strong>：权益人 1 档 → <code>LEVEL_ONE_ONLY</code>（仅一级）；非 1 档 → <code>DOWNGRADE_CEILING</code>（最好档+1 开到五级）。</li>
                                     <li><strong>源码实况</strong>：若 ABS 兼担保且填了担保人内评，<code>resolveMatrixGradeCode</code> 查矩阵会取孰高，但 1 档判定仍只看权益人内评。</li>
+                                    <li><strong>身份锁定</strong>：有效在库已绑定或在途已选权益人时，调入和调出都沿用该主体及其评分；页面默认回显但不置灰，改选或清空时由校验与提交阶段统一提示冲突并拦截；仅在库但未绑定不限制。</li>
                                 </ul>
                             </td>
                             <td>
                                 <ul>
-                                    <li><strong>全池强制</strong>：<code>AbsIdentityService</code> 跨池唯一主体校验（上游新导入 ABS 主档 <code>issuer*</code> 五字段默认为空，在库或在途期间锁定同一主体，全部出库且无在途时解锁可换选）。</li>
+                                    <li><strong>全池强制</strong>：<code>AbsIdentityService</code> 跨池唯一主体校验（上游新导入 ABS 主档 <code>issuer*</code> 五字段默认为空，在库已绑定或在途已选时锁定同一主体及其评分，全部出库且无在途时解锁可换选）。</li>
                                     <li><strong>不支持快速入库</strong>：信用债简易入库、产品库快速入库均直接判不适用，无快速材料豁免。</li>
                                 </ul>
                             </td>
@@ -801,7 +802,7 @@
                     <tbody>
                         <tr>
                             <td><strong>临时 + 无主体内评</strong><br>（普通 / 特殊 / ABS）</td>
-                            <td><code>resolveMatrixGradeCode</code> 在 <code>innerIssuerRating</code> 为空且 <code>isTemporarySecurity=true</code> 时，默认兜底赋 <strong><code>"4"</code> 档</strong>查矩阵。<br><span class="badge b-warn">源码实况</span> 该方法<strong>未排除 ABS</strong>，临时 ABS 若所选权益人无内评也会兜底按 4 档查矩阵（但未选权益人仍在选主体校验阶段报错）。</td>
+                            <td><code>resolveMatrixGradeCode</code> 在 <code>innerIssuerRating</code> 为空且 <code>isTemporarySecurity=true</code> 时，默认兜底赋 <strong><code>"4"</code> 档</strong>查矩阵。<br><span class="badge b-warn">源码实况</span> 该方法<strong>未排除 ABS</strong>，临时 ABS 若所选权益人无内评也会兜底按 4 档查矩阵（未选权益人时不使用该默认档）。</td>
                             <td><code>SecurityPoolCheckRules</code><br><code>.resolveMatrixGradeCode</code></td>
                         </tr>
                         <tr>
@@ -821,7 +822,7 @@
                         </tr>
                         <tr>
                             <td><strong>临时 + ABS 债</strong></td>
-                            <td>未转正 ABS 登记的权益人缺少内外评时，按主体代码实时补查回显；校验与提交仍强制要求选定权益人并遵守 <code>AbsIdentityService</code> 跨池唯一主体约束（在库或在途期间锁定主体，全部出库且无在途时解锁可换选）。</td>
+                            <td>未转正 ABS 登记的权益人缺少内外评时，按主体代码实时补查回显；校验与提交遵守 <code>AbsIdentityService</code> 跨池唯一主体约束（在库已绑定或在途已选时锁定主体，全部出库且无在途时解锁可换选）。</td>
                             <td><code>SecurityPoolCheckRules</code><br><code>.applySelectedRatingCompanyInternal</code></td>
                         </tr>
                         <tr>
@@ -1489,7 +1490,7 @@
                             <td>
                                 <ul>
                                     <li>从 <code>ais_inv_ods.wind_cbondissuer</code> 查 4 类关系主体，按 <code>115004000(担保人) &gt; 115203000(差额支付承诺人) &gt; 115200000(债务主体) &gt; 115201000(原始权益人)</code> 及内评时间倒序排列，同主体兼多类按类型分别展示。</li>
-                                    <li><strong>ABS</strong>：上游新导入 ABS 时，证券主档 <code>issuer / issuer_code / inner_issuer_rating / rating_bondissuer / rating_bondissuer_agency</code> 五字段默认为空（上游不填且不覆盖），实际发行人（计划管理人/信托/SPV）单独存 <code>abs_issuer / abs_issuer_code</code> 仅展示（非 ABS 为空）。自选权益人（两段式查询全量主体 <code>ais_inv_ods.wind_compintroduction</code>，不分页，最多返回 100 条，再批量补全最新内评和认可外评）优先于普通权益人；无权益人时不回查历史财报、四期留白不可编辑，下一步提示必选主体；校验/提交直接复用页面已查主体五字段，在库或在途期间锁定同一权益人，全部出库且无在途时解锁可换选（主档保留上次权益人并默认预选），新申请审批通过覆盖回写主档 <code>issuer*</code> 五字段。页面对 ABS 将原「发行人名称」标签显示为「权益人名称」，并新增只读「发行人名称」展示实际管理人/SPV（<code>abs_issuer</code>），财报区标题动态展示「{主体/权益人名称}最近三年及一期财务数据」（空主体时显示「最近三年及一期财务数据」）。</li>
+                                    <li><strong>ABS</strong>：上游新导入 ABS 时，证券主档 <code>issuer / issuer_code / inner_issuer_rating / rating_bondissuer / rating_bondissuer_agency</code> 五字段默认为空（上游不填且不覆盖），实际发行人（计划管理人/信托/SPV）单独存 <code>abs_issuer / abs_issuer_code</code> 仅展示（非 ABS 为空）。自选权益人（两段式查询全量主体 <code>ais_inv_ods.wind_compintroduction</code>，不分页，最多返回 100 条，再批量补全最新内评和认可外评）优先于普通权益人；无权益人时不回查历史财报、四期留白不可编辑，未绑定时可继续调库；锁定时校验和提交按服务端核实的权益人评分处理，全部出库且无在途时解锁可换选（主档保留上次权益人并默认预选），新申请审批通过覆盖回写主档 <code>issuer*</code> 五字段。页面对 ABS 将原「发行人名称」标签显示为「权益人名称」，并新增只读「发行人名称」展示实际管理人/SPV（<code>abs_issuer</code>），财报区标题动态展示「{主体/权益人名称}最近三年及一期财务数据」（空主体时显示「最近三年及一期财务数据」）。</li>
                                     <li><strong>普通担保债</strong>：仅担保债展示担保人下拉，优先回显已保存且有效选择，否则默认首项；ABS 兼担保债同时展示两组选择。变更主体会清空原调入勾选并重查可调入池。</li>
                                 </ul>
                             </td>

@@ -289,20 +289,46 @@
                         </template>
                     </el-table-column>
                     <el-table-column prop="fullName" label="证券全称" min-width="240" show-overflow-tooltip></el-table-column>
-                    <el-table-column prop="issuerCode" label="主体编码" min-width="140" show-overflow-tooltip></el-table-column>
-                    <el-table-column prop="issuer" label="主体全称" min-width="210" show-overflow-tooltip></el-table-column>
+                    <el-table-column prop="issuerCode" label="主体编码" min-width="140" show-overflow-tooltip>
+                        <template slot="header" slot-scope="scope">
+                            <span>主体编码</span>
+                            <el-tooltip placement="top" effect="light" content="ABS债券此处展示所选权益人（或自选权益人）编码">
+                                <i class="el-icon-question" style="margin-left:4px;color:#909399;cursor:pointer;font-size:13px;"></i>
+                            </el-tooltip>
+                        </template>
+                    </el-table-column>
+                    <el-table-column prop="issuer" label="主体全称" min-width="210" show-overflow-tooltip>
+                        <template slot="header" slot-scope="scope">
+                            <span>主体全称</span>
+                            <el-tooltip placement="top" effect="light" content="ABS债券此处展示所选权益人（或自选权益人）全称">
+                                <i class="el-icon-question" style="margin-left:4px;color:#909399;cursor:pointer;font-size:13px;"></i>
+                            </el-tooltip>
+                        </template>
+                    </el-table-column>
                     <el-table-column prop="ratingBond" label="证券评级" min-width="90">
                         <template slot-scope="{ row }">
                             <el-tag v-if="row.ratingBond" size="mini" type="success">{{ row.ratingBond }}</el-tag>
                         </template>
                     </el-table-column>
-                    <el-table-column prop="ratingBondissuer" label="主体评级" min-width="90">
+                    <el-table-column prop="ratingBondissuer" label="主体评级" min-width="105">
+                        <template slot="header" slot-scope="scope">
+                            <span>主体评级</span>
+                            <el-tooltip placement="top" effect="light" content="ABS债券此处展示所选权益人（或自选权益人）主体评级，未选时展示发行人评级（仅展示）">
+                                <i class="el-icon-question" style="margin-left:4px;color:#909399;cursor:pointer;font-size:13px;"></i>
+                            </el-tooltip>
+                        </template>
                         <template slot-scope="{ row }">
                             <el-tag v-if="row.ratingBondissuer" size="mini">{{ row.ratingBondissuer }}</el-tag>
                             <span v-else style="color:var(--c-text-3);"></span>
                         </template>
                     </el-table-column>
-                    <el-table-column prop="innerIssuerRating" label="主体内评分" min-width="110">
+                    <el-table-column prop="innerIssuerRating" label="主体内评分" min-width="120">
+                        <template slot="header" slot-scope="scope">
+                            <span>主体内评分</span>
+                            <el-tooltip placement="top" effect="light" content="ABS债券此处展示所选权益人（或自选权益人）主体内评分，未选时展示发行人内评分（仅展示）">
+                                <i class="el-icon-question" style="margin-left:4px;color:#909399;cursor:pointer;font-size:13px;"></i>
+                            </el-tooltip>
+                        </template>
                         <template slot-scope="{ row }">
                             <el-tag v-if="row.innerIssuerRating" size="mini">{{ row.innerIssuerRating }}</el-tag>
                             <span v-else style="color:var(--c-text-3);"></span>
@@ -1174,9 +1200,15 @@
                         : (row.rating != null ? row.rating : row.innerIssuerRating)
                 };
             },
-            // 仅修改当前页面对象，主档由后端在审批通过时保存
+            // 仅修改当前页面对象，主档由后端在审批通过时保存；未选权益人时回显实际发行人评级，权益人名称保持为空
             applyAbsIdentitySelection(detail, ordinary, selfSelected) {
-                const fields = this.buildAbsIdentityFields(selfSelected || ordinary);
+                const selected = selfSelected || ordinary;
+                const fields = this.buildAbsIdentityFields(selected);
+                if (!selected && detail && detail.absIssuerRating) {
+                    fields.ratingBondissuer = detail.absIssuerRating.ratingBondissuer == null ? null : detail.absIssuerRating.ratingBondissuer;
+                    fields.ratingBondissuerAgency = detail.absIssuerRating.ratingBondissuerAgency == null ? null : detail.absIssuerRating.ratingBondissuerAgency;
+                    fields.innerIssuerRating = detail.absIssuerRating.innerRating == null ? null : detail.absIssuerRating.innerRating;
+                }
                 Object.keys(fields).forEach(key => this.$set(detail, key, fields[key] == null ? null : fields[key]));
                 return fields;
             },
@@ -1187,7 +1219,7 @@
                 const selected = options.find(option => option.code === code);
                 if (identity && !selected) {
                     return {
-                        ordinaryCode: options.length ? options[0].code : '',
+                        ordinaryCode: !detail.absIdentity && options.length ? options[0].code : '',
                         selfSelected: {
                             companyCode: identity.issuerCode,
                             companyName: identity.issuer,
@@ -1701,11 +1733,15 @@
                 if (!target || !this.pendingSelfRightsHolder) return
                 this.$set(target, 'selectedSelfRightsHolder', Object.assign({}, this.pendingSelfRightsHolder))
                 this.$set(target, 'selectedSelfSelectedRightsHolderCode', this.pendingSelfRightsHolder.companyCode)
-                if (this.selectedSecurityMap[target.securityCode]) this.$set(this.selectedSecurityMap, target.securityCode, target)
+                this.handleRelatedCompanyChange(target)
                 this.selfRightsHolderDialogVisible = false
             },
             // 清空当前证券的自选权益人
-            clearSelfRightsHolder(row) { this.$set(row, 'selectedSelfRightsHolder', null); this.$set(row, 'selectedSelfSelectedRightsHolderCode', ''); if (this.selectedSecurityMap[row.securityCode]) this.$set(this.selectedSecurityMap, row.securityCode, row) },
+            clearSelfRightsHolder(row) {
+                this.$set(row, 'selectedSelfRightsHolder', null)
+                this.$set(row, 'selectedSelfSelectedRightsHolderCode', '')
+                this.handleRelatedCompanyChange(row)
+            },
 
             // 取步骤一保留的主体编码供后端批量复核
             selectedRatingCompanyCodesFor(securityCode) {
@@ -1718,19 +1754,16 @@
 
             // 进入步骤2并执行调库校验
             async goToStep2() {
-                // 1. 检查是否已选证券，以及需要的权益人和担保人是否已选好
+                // 1. 检查是否已选证券，以及需要的担保人是否已选好
                 if (this.selectedSecurities.length === 0) {
                     this.$message.warning('请至少选择一只证券')
                     return
                 }
-                const missingRightsHolder = this.selectedSecurities.find(item => this.isAbsBond(item)
-                    && !item.selectedRelatedCompanyCode && !item.selectedSelfSelectedRightsHolderCode)
-                const missingGuarantor = this.selectedSecurities.find(item => item.guarantFlag == 1
+                const missing = this.selectedSecurities.find(item => item.guarantFlag == 1
                     && item.guarantorOptions && item.guarantorOptions.length > 0 && !item.selectedGuarantorCode)
-                const missing = missingRightsHolder || missingGuarantor
                 if (missing) {
                     this.$message.warning('请为证券「' + (missing.securityShortName || missing.securityCode)
-                        + '」选择' + (missingRightsHolder ? '权益人或自选权益人' : '担保人'))
+                        + '」选择担保人')
                     return
                 }
                 this.checkLoading = true

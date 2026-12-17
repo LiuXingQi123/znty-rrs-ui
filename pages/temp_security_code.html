@@ -210,16 +210,16 @@
                         </el-form-item>
                     </el-col>
                     <el-col :span="12">
-                        <el-form-item :label="addCompanyFieldLabel" prop="tempCompanyCode">
-                            <el-input id="tempCompanyCode" class="issuer-picker-input" :value="companyLabel(selectedIssuer)"
-                                      :placeholder="'请选择' + addCompanyFieldLabel" readonly aria-haspopup="dialog"
-                                      @click.native="openIssuerDialog()" @keydown.enter.native.prevent="openIssuerDialog()">
-                                <template slot="suffix">
-                                    <el-button v-if="selectedIssuer" class="issuer-clear-button" type="text" icon="el-icon-circle-close"
-                                               :aria-label="'清除' + addCompanyFieldLabel" @click.stop="clearIssuer" @keydown.enter.native.stop></el-button>
-                                    <i v-else class="el-input__icon el-icon-search"></i>
-                                </template>
-                            </el-input>
+                        <el-form-item label="临时证券类型" prop="tempSecurityType">
+                            <el-select v-model="addForm.tempSecurityType" filterable style="width: 100%;"
+                                       @change="handleTempSecurityTypeChange">
+                                <el-option
+                                    v-for="item in securityTypeOptions"
+                                    :key="item.securityType"
+                                    :label="item.securityTypeName"
+                                    :value="item.securityType">
+                                </el-option>
+                            </el-select>
                         </el-form-item>
                     </el-col>
                 </el-row>
@@ -237,16 +237,31 @@
                         </el-form-item>
                     </el-col>
                     <el-col :span="12">
-                        <el-form-item label="临时证券类型" prop="tempSecurityType">
-                            <el-select v-model="addForm.tempSecurityType" filterable style="width: 100%;"
-                                       @change="$refs.addFormRef && $refs.addFormRef.clearValidate('tempCompanyCode')">
-                                <el-option
-                                    v-for="item in securityTypeOptions"
-                                    :key="item.securityType"
-                                    :label="item.securityTypeName"
-                                    :value="item.securityType">
-                                </el-option>
-                            </el-select>
+                        <el-form-item label="发行人" prop="tempCompanyCode">
+                            <el-input id="tempCompanyCode" class="issuer-picker-input" :value="companyLabel(selectedIssuer)"
+                                      placeholder="请选择发行人" readonly aria-haspopup="dialog"
+                                      @click.native="openIssuerDialog('tempCompanyCode')" @keydown.enter.native.prevent="openIssuerDialog('tempCompanyCode')">
+                                <template slot="suffix">
+                                    <el-button v-if="selectedIssuer" class="issuer-clear-button" type="text" icon="el-icon-circle-close"
+                                               aria-label="清除发行人" @click.stop="clearIssuer" @keydown.enter.native.stop></el-button>
+                                    <i v-else class="el-input__icon el-icon-search"></i>
+                                </template>
+                            </el-input>
+                        </el-form-item>
+                    </el-col>
+                </el-row>
+                <el-row v-if="addForm.tempSecurityType === 'abs'" :gutter="16">
+                    <el-col :span="12">
+                        <el-form-item label="权益人" prop="rightsHolderCode">
+                            <el-input id="rightsHolderCode" class="issuer-picker-input" :value="companyLabel(selectedRightsHolder)"
+                                      placeholder="请选择权益人" readonly aria-haspopup="dialog"
+                                      @click.native="openIssuerDialog('rightsHolderCode')" @keydown.enter.native.prevent="openIssuerDialog('rightsHolderCode')">
+                                <template slot="suffix">
+                                    <el-button v-if="selectedRightsHolder" class="issuer-clear-button" type="text" icon="el-icon-circle-close"
+                                               aria-label="清除权益人" @click.stop="clearRightsHolder" @keydown.enter.native.stop></el-button>
+                                    <i v-else class="el-input__icon el-icon-search"></i>
+                                </template>
+                            </el-input>
                         </el-form-item>
                     </el-col>
                 </el-row>
@@ -389,8 +404,8 @@
                         </el-form-item>
                     </el-col>
                     <el-col :span="12">
-                        <el-form-item :label="updateForm.tempSecurityType === 'abs' ? '权益人' : '发行人'">
-                            <el-input :value="updateForm.tempCompanyDisplay" disabled></el-input>
+                        <el-form-item label="临时证券类型">
+                            <el-input :value="securityTypeName(updateForm.tempSecurityType) || updateForm.tempSecurityType" disabled></el-input>
                         </el-form-item>
                     </el-col>
                 </el-row>
@@ -401,8 +416,15 @@
                         </el-form-item>
                     </el-col>
                     <el-col :span="12">
-                        <el-form-item label="临时证券类型">
-                            <el-input :value="securityTypeName(updateForm.tempSecurityType) || updateForm.tempSecurityType" disabled></el-input>
+                        <el-form-item label="发行人">
+                            <el-input :value="updateForm.tempIssuerDisplay" disabled></el-input>
+                        </el-form-item>
+                    </el-col>
+                </el-row>
+                <el-row v-if="updateForm.tempSecurityType === 'abs'" :gutter="16">
+                    <el-col :span="12">
+                        <el-form-item label="权益人">
+                            <el-input :value="updateForm.tempRightsHolderDisplay" disabled></el-input>
                         </el-form-item>
                     </el-col>
                 </el-row>
@@ -491,7 +513,8 @@
                 issuerRequestId: 0,         // 最近一次主体查询请求编号
                 issuerRows: [],             // 当前查询的主体
                 issuerFilters: { companyCode: '', companyFullName: '', registerNumber: '' }, // 待查询条件
-                selectedIssuer: null,       // 已确认的发行人（ABS 为权益人）
+                selectedIssuer: null,       // 已确认的发行人
+                selectedRightsHolder: null, // 已确认的 ABS 权益人
                 selectedGuarantor: null,    // 已确认的担保人
                 pendingIssuer: null,        // 弹窗中暂选的主体
                 formalSecurityOptions: [],  // 正式证券选项（远程搜索，最多 50 条）
@@ -554,21 +577,10 @@
                     job: '定时任务',
                     other: '其他'
                 },
-                addRules: {                 // 新增表单校验
+                addRules: {                 // 新增表单校验（发行人与 ABS 权益人均非必填）
                     tempSecurityCode: [{ required: true, message: '请输入临时证券代码', trigger: 'blur' }],
                     tempSecurityMarket: [{ required: true, message: '请选择临时证券市场', trigger: 'change' }],
                     tempSecurityType: [{ required: true, message: '请选择临时证券类型', trigger: 'change' }],
-                    tempCompanyCode: [{
-                        required: true,
-                        validator: (rule, value, callback) => {
-                            if (!value || !String(value).trim()) {
-                                callback(new Error('请选择' + this.addCompanyFieldLabel))
-                                return
-                            }
-                            callback()
-                        },
-                        trigger: 'change'
-                    }],
                     guarantorId: [{ required: true, message: '请选择担保人', trigger: 'change' }],
                     tempMaturityDate: [{ required: true, message: '请选择到期日期', trigger: 'change' }]
                 },
@@ -583,14 +595,11 @@
                 return moment().format('YYYY年MM月DD日')
             },
 
-            // 新增临时代码时按证券类型展示字段标签：ABS 为权益人，其余为发行人
-            addCompanyFieldLabel() {
-                return this.addForm.tempSecurityType === 'abs' ? '权益人' : '发行人'
-            },
-
             // 根据当前字段显示主体选择弹窗标题
             issuerPickerLabel() {
-                return this.issuerPickerField === 'guarantorId' ? '担保人' : this.addCompanyFieldLabel
+                if (this.issuerPickerField === 'guarantorId') return '担保人'
+                if (this.issuerPickerField === 'rightsHolderCode') return '权益人'
+                return '发行人'
             },
 
             // 新增弹窗下拉框可见的市场选项
@@ -674,7 +683,13 @@
             // 打开弹窗，以新增表单上已确认的主体作为初始选项
             openIssuerDialog(field = 'tempCompanyCode') {
                 this.issuerPickerField = field
-                this.pendingIssuer = field === 'guarantorId' ? this.selectedGuarantor : this.selectedIssuer
+                if (field === 'guarantorId') {
+                    this.pendingIssuer = this.selectedGuarantor
+                } else if (field === 'rightsHolderCode') {
+                    this.pendingIssuer = this.selectedRightsHolder
+                } else {
+                    this.pendingIssuer = this.selectedIssuer
+                }
                 this.issuerDialogVisible = true
                 return this.resetIssuerSearch()
             },
@@ -718,6 +733,8 @@
             confirmIssuer() {
                 if (this.issuerPickerField === 'guarantorId') {
                     this.selectedGuarantor = this.pendingIssuer
+                } else if (this.issuerPickerField === 'rightsHolderCode') {
+                    this.selectedRightsHolder = this.pendingIssuer
                 } else {
                     this.selectedIssuer = this.pendingIssuer
                 }
@@ -725,10 +742,23 @@
                 this.issuerDialogVisible = false
             },
 
-            // 清除新增表单中已确认的发行人（ABS 为权益人）
+            // 清除新增表单中已确认的发行人
             clearIssuer() {
                 this.selectedIssuer = null
                 this.addForm.tempCompanyCode = ''
+            },
+
+            // 清除新增表单中已确认的 ABS 权益人
+            clearRightsHolder() {
+                this.selectedRightsHolder = null
+                this.addForm.rightsHolderCode = ''
+            },
+
+            // 切换临时证券类型时，非 ABS 自动清空权益人
+            handleTempSecurityTypeChange(type) {
+                if (type !== 'abs') {
+                    this.clearRightsHolder()
+                }
             },
 
             // 清除新增表单中已确认的担保人
@@ -769,6 +799,7 @@
                     tempSecurityType: firstType,
                     tempMitigationCode: '',
                     tempCompanyCode: '',
+                    rightsHolderCode: '',
                     guarantorId: '',
                     tempIssueDate: moment().format('YYYY-MM-DD'),
                     tempMaturityDate: '2999-12-31'
@@ -776,6 +807,7 @@
                 this.addBondFlagFields.forEach(item => { addForm[item.prop] = 0 })
                 this.addForm = addForm
                 this.selectedIssuer = null
+                this.selectedRightsHolder = null
                 this.selectedGuarantor = null
                 this.addDialogVisible = true
                 this.$nextTick(() => {
@@ -803,11 +835,16 @@
                 }
             },
 
-            // 打开更新弹窗：临时信息只读回显；正式信息默认空白，须远程选券
+            // 打开更新弹窗：临时信息只读回显（与新增弹窗一致）；正式信息默认空白，须远程选券
             openUpdateDialog(row) {
-                const companyDisplay = row.tempCompanyNameSnapshot
-                    ? (row.tempCompanyNameSnapshot + (row.tempCompanyCode ? '（' + row.tempCompanyCode + '）' : ''))
-                    : (row.tempCompanyCode || '')
+                const formatDisplay = (name, code) => name ? (name + (code ? '（' + code + '）' : '')) : (code || '')
+                const isAbs = row.tempSecurityType === 'abs'
+                const issuerDisplay = isAbs
+                    ? formatDisplay(row.tempAbsIssuer, row.tempAbsIssuerCode)
+                    : formatDisplay(row.tempCompanyNameSnapshot, row.tempCompanyCode)
+                const rightsHolderDisplay = isAbs
+                    ? formatDisplay(row.tempRightsHolder, row.tempRightsHolderCode)
+                    : ''
                 this.updateForm = {
                     id: row.id,
                     // 临时证券信息（只读展示）
@@ -818,7 +855,8 @@
                     tempSecurityType: row.tempSecurityType || '',
                     tempMitigationCode: row.tempMitigationCode || '',
                     tempCompanyCode: row.tempCompanyCode || '',
-                    tempCompanyDisplay: companyDisplay,
+                    tempIssuerDisplay: issuerDisplay,
+                    tempRightsHolderDisplay: rightsHolderDisplay,
                     tempIssueDate: row.tempIssueDate || '',
                     tempMaturityDate: row.tempMaturityDate || '',
                     // 正式证券信息：默认空，不预填临时代码
