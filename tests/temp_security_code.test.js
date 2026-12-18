@@ -226,3 +226,54 @@ test('CRMW 转正搜索传入临时证券类型并显示返回的凭证', async 
     assert.deepEqual(page.formalSecurityOptions, [formalCrmw]);
     assert.equal(page.formalSecurityLoading, false);
 });
+
+test('列表表格与更新弹窗完整展示权益人、担保人及八个债券标志', () => {
+    const tableBlock = html.split('ref="tempSecurityTableRef"')[1].split('</el-table>')[0];
+    const tableLabels = [...tableBlock.matchAll(/<el-table-column[^>]*\blabel="([^"]+)"/g)].map(match => match[1]);
+    for (const label of ['权益人', '是否担保', '担保人', '是否永续', '是否次级', '是否私募', '是否含权', '是否回售', '是否赎回', '是否标准信用债']) {
+        assert.ok(tableLabels.includes(label), `列表缺少列：${label}`);
+    }
+    const updateTimeIdx = tableLabels.indexOf('更新时间');
+    const actionIdx = tableLabels.indexOf('操作');
+    const flagCols = ['是否担保', '是否永续', '是否次级', '是否私募', '是否含权', '是否回售', '是否赎回', '是否标准信用债'];
+    assert.deepEqual(tableLabels.slice(updateTimeIdx + 1, actionIdx), flagCols);
+
+    const updateDialog = html.split('<el-dialog title="更新正式证券"')[1].split('</el-dialog>')[0];
+    assert.match(updateDialog, /<el-radio-group :value="updateForm\[item\.prop\]" disabled>/);
+    assert.match(updateDialog, /v-if="item\.prop === 'guarantFlag' && updateForm\.guarantFlag === 1"/);
+
+    const { page } = harness();
+    page.$refs.updateFormRef = { clearValidate() {} };
+    page.openUpdateDialog({
+        id: 10,
+        tempSecurityType: 'abs',
+        tempAbsIssuer: '示例发行人',
+        tempAbsIssuerCode: 'C10001',
+        tempRightsHolder: '示例权益人',
+        tempRightsHolderCode: 'C10009',
+        guarantFlag: 1,
+        guarantor: '示例担保人',
+        guarantorId: 'C10002',
+        yxFlag: 0,
+        cjFlag: 1,
+        privateFlag: 1,
+        inrightFlag: 0,
+        repurchaseFlag: 1,
+        redemptionFlag: 0,
+        stdCreditFlag: 1
+    });
+    assert.equal(page.updateForm.tempIssuerDisplay, '示例发行人（C10001）');
+    assert.equal(page.updateForm.tempRightsHolderDisplay, '示例权益人（C10009）');
+    assert.equal(page.updateForm.guarantFlag, 1);
+    assert.equal(page.updateForm.guarantorDisplay, '示例担保人（C10002）');
+    assert.equal(page.updateForm.yxFlag, 0);
+    assert.equal(page.updateForm.cjFlag, 1);
+    assert.equal(page.updateForm.privateFlag, 1);
+    assert.equal(page.updateForm.inrightFlag, 0);
+    assert.equal(page.updateForm.repurchaseFlag, 1);
+    assert.equal(page.updateForm.redemptionFlag, 0);
+    assert.equal(page.updateForm.stdCreditFlag, 1);
+    assert.equal(page.flagText(1), '是');
+    assert.equal(page.flagText(0), '否');
+    assert.equal(page.flagText(null), '');
+});

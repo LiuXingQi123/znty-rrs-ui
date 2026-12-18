@@ -129,12 +129,14 @@
                     </template>
                 </el-table-column>
                 <el-table-column prop="tempCompanyNameSnapshot" label="临时关联主体" min-width="190" show-overflow-tooltip></el-table-column>
+                <el-table-column prop="tempRightsHolder" label="权益人" min-width="190" show-overflow-tooltip></el-table-column>
                 <el-table-column label="临时发行日期" width="118" align="center">
                     <template slot-scope="{ row }">{{ dateText(row.tempIssueDate) }}</template>
                 </el-table-column>
                 <el-table-column label="临时到期日期" width="118" align="center">
                     <template slot-scope="{ row }">{{ dateText(row.tempMaturityDate) }}</template>
                 </el-table-column>
+                <el-table-column prop="guarantor" label="担保人" min-width="190" show-overflow-tooltip></el-table-column>
                 <el-table-column label="状态" width="92" align="center">
                     <template slot-scope="{ row }">
                         <el-tag v-if="row.status" size="mini" :type="statusTagType(row.status)">{{ statusName(row.status) }}</el-tag>
@@ -159,6 +161,46 @@
                 </el-table-column>
                 <el-table-column label="更新时间" width="160" align="center">
                     <template slot-scope="{ row }">{{ datetimeText(row.updateTime) }}</template>
+                </el-table-column>
+                <el-table-column label="是否担保" width="90" align="center">
+                    <template slot-scope="{ row }">
+                        <el-tag v-if="row.guarantFlag === 0 || row.guarantFlag === 1" size="mini" :type="flagTagType(row.guarantFlag)">{{ flagText(row.guarantFlag) }}</el-tag>
+                    </template>
+                </el-table-column>
+                <el-table-column label="是否永续" width="90" align="center">
+                    <template slot-scope="{ row }">
+                        <el-tag v-if="row.yxFlag === 0 || row.yxFlag === 1" size="mini" :type="flagTagType(row.yxFlag)">{{ flagText(row.yxFlag) }}</el-tag>
+                    </template>
+                </el-table-column>
+                <el-table-column label="是否次级" width="90" align="center">
+                    <template slot-scope="{ row }">
+                        <el-tag v-if="row.cjFlag === 0 || row.cjFlag === 1" size="mini" :type="flagTagType(row.cjFlag)">{{ flagText(row.cjFlag) }}</el-tag>
+                    </template>
+                </el-table-column>
+                <el-table-column label="是否私募" width="90" align="center">
+                    <template slot-scope="{ row }">
+                        <el-tag v-if="row.privateFlag === 0 || row.privateFlag === 1" size="mini" :type="flagTagType(row.privateFlag)">{{ flagText(row.privateFlag) }}</el-tag>
+                    </template>
+                </el-table-column>
+                <el-table-column label="是否含权" width="90" align="center">
+                    <template slot-scope="{ row }">
+                        <el-tag v-if="row.inrightFlag === 0 || row.inrightFlag === 1" size="mini" :type="flagTagType(row.inrightFlag)">{{ flagText(row.inrightFlag) }}</el-tag>
+                    </template>
+                </el-table-column>
+                <el-table-column label="是否回售" width="90" align="center">
+                    <template slot-scope="{ row }">
+                        <el-tag v-if="row.repurchaseFlag === 0 || row.repurchaseFlag === 1" size="mini" :type="flagTagType(row.repurchaseFlag)">{{ flagText(row.repurchaseFlag) }}</el-tag>
+                    </template>
+                </el-table-column>
+                <el-table-column label="是否赎回" width="90" align="center">
+                    <template slot-scope="{ row }">
+                        <el-tag v-if="row.redemptionFlag === 0 || row.redemptionFlag === 1" size="mini" :type="flagTagType(row.redemptionFlag)">{{ flagText(row.redemptionFlag) }}</el-tag>
+                    </template>
+                </el-table-column>
+                <el-table-column label="是否标准信用债" width="120" align="center">
+                    <template slot-scope="{ row }">
+                        <el-tag v-if="row.stdCreditFlag === 0 || row.stdCreditFlag === 1" size="mini" :type="flagTagType(row.stdCreditFlag)">{{ flagText(row.stdCreditFlag) }}</el-tag>
+                    </template>
                 </el-table-column>
                 <el-table-column label="操作" width="230" fixed="right" align="center">
                     <template slot-scope="{ row }">
@@ -439,6 +481,23 @@
                             <el-input :value="dateText(updateForm.tempMaturityDate)" disabled></el-input>
                         </el-form-item>
                     </el-col>
+                </el-row>
+                <el-row :gutter="16">
+                    <template v-for="item in addBondFlagFields">
+                        <el-col :key="item.prop" :span="12">
+                            <el-form-item :label="item.label">
+                                <el-radio-group :value="updateForm[item.prop]" disabled>
+                                    <el-radio :label="1">是</el-radio>
+                                    <el-radio :label="0">否</el-radio>
+                                </el-radio-group>
+                            </el-form-item>
+                        </el-col>
+                        <el-col v-if="item.prop === 'guarantFlag' && updateForm.guarantFlag === 1" key="updateGuarantor" :span="12">
+                            <el-form-item label="担保人">
+                                <el-input :value="updateForm.guarantorDisplay" disabled></el-input>
+                            </el-form-item>
+                        </el-col>
+                    </template>
                 </el-row>
             </div>
 
@@ -845,6 +904,9 @@
                 const rightsHolderDisplay = isAbs
                     ? formatDisplay(row.tempRightsHolder, row.tempRightsHolderCode)
                     : ''
+                const guarantorDisplay = row.guarantFlag === 1
+                    ? formatDisplay(row.guarantor, row.guarantorId)
+                    : ''
                 this.updateForm = {
                     id: row.id,
                     // 临时证券信息（只读展示）
@@ -859,6 +921,15 @@
                     tempRightsHolderDisplay: rightsHolderDisplay,
                     tempIssueDate: row.tempIssueDate || '',
                     tempMaturityDate: row.tempMaturityDate || '',
+                    guarantFlag: row.guarantFlag === 0 || row.guarantFlag === 1 ? row.guarantFlag : null,
+                    guarantorDisplay: guarantorDisplay,
+                    yxFlag: row.yxFlag === 0 || row.yxFlag === 1 ? row.yxFlag : null,
+                    cjFlag: row.cjFlag === 0 || row.cjFlag === 1 ? row.cjFlag : null,
+                    privateFlag: row.privateFlag === 0 || row.privateFlag === 1 ? row.privateFlag : null,
+                    inrightFlag: row.inrightFlag === 0 || row.inrightFlag === 1 ? row.inrightFlag : null,
+                    repurchaseFlag: row.repurchaseFlag === 0 || row.repurchaseFlag === 1 ? row.repurchaseFlag : null,
+                    redemptionFlag: row.redemptionFlag === 0 || row.redemptionFlag === 1 ? row.redemptionFlag : null,
+                    stdCreditFlag: row.stdCreditFlag === 0 || row.stdCreditFlag === 1 ? row.stdCreditFlag : null,
                     // 正式证券信息：默认空，不预填临时代码
                     securityName: '',
                     securityCode: '',
@@ -1041,6 +1112,18 @@
             oprtSourceTagType(oprtSource) {
                 const map = { manual: '', job: 'warning', other: 'info' }
                 return map[oprtSource] || 'info'
+            },
+
+            // 获取是否标志中文名称
+            flagText(value) {
+                if (value === 1) return '是'
+                if (value === 0) return '否'
+                return ''
+            },
+
+            // 获取是否标志对应的 el-tag type
+            flagTagType(value) {
+                return value === 1 ? 'warning' : 'info'
             },
 
             // 格式化日期
