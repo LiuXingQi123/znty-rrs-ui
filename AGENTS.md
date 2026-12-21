@@ -40,7 +40,11 @@
 
 - `login.html` 是**纯前端演示登录**（无后端校验，演示用户密码统一 `123456`）：选中用户 → `RrsAuth.authenticate(...)` 写入 `localStorage`（key `rrs-login-user`）→ `buildPageUrl('index.html', user)` 跳转工作台。
 - 业务页无登录信息时 `RrsAuth.getCurrentUser()` 兜底返回管理员 `{ userId: '1', userName: '管理员' }`，因此直接打开 `pages/xxx.html` 也能跑通布局，但提交后端时拿不到真实操作人。
-- 业务页提交后端时，把 `loginUser.userId / userName` 作为字段传入（参考 `docs/script_tool.html` 的 `currentUserId / currentUserName`），后端按此记录操作人。
+- 业务页获取当前登录用户时，统一在 `data()` 中定义并直接读取属性，禁止先声明临时变量 `const currentUser = window.RrsAuth.getCurrentUser()`，后端按此记录操作人（参考 `pages/batch_security_pool_adjust.html`、`pages/company_pool_query.html`、`docs/script_tool.html`）：
+  ```js
+  currentUserId: window.RrsAuth.getCurrentUser().userId, // 当前登录用户 ID
+  currentUserName: window.RrsAuth.getCurrentUser().userName, // 当前登录用户名称
+  ```
 
 ### 统一请求封装（`js/api.js`）
 
