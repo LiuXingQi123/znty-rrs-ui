@@ -37,7 +37,7 @@ test('参数说明命中任一 Demo 风险池时展示完整的四池对照', ()
         const paramJson = JSON.stringify({ poolIds: [poolId] });
         page.openConfigDialog({ paramHelp: '参数示例：' + paramJson, paramJson });
         assert.deepEqual(Array.from(page.paramPoolIdLabels), labels);
-        assert.equal(page.configForm.paramJson, paramJson);
+        assert.equal(page.configForm.paramJson, `{\n  "poolIds": [${poolId}]\n}`);
     }
 });
 
@@ -94,14 +94,21 @@ test('配置弹窗补齐缺失字段，保留已有参数并保存编辑后的�
     page.submitConfig();
     await pendingSave;
     assert.deepEqual(JSON.parse(savedConfig.paramJson), params);
+    assert.equal(savedConfig.paramJson, page.formatParamJson(params));
+    assert.match(savedConfig.paramJson, /"poolIds": \[15\]/);
 });
 
 test('已保存的开关值和无法解析的原文保持可见', () => {
     const page = loadPage();
     const paramDefaults = { exportPoolWithoutHsName: false };
-    for (const paramJson of ['{ "exportPoolWithoutHsName": true }', '{', 'null', '[1]']) {
+    for (const [paramJson, expected] of [
+        ['{ "exportPoolWithoutHsName": true }', JSON.stringify({ exportPoolWithoutHsName: true }, null, 2)],
+        ['{', '{'],
+        ['null', 'null'],
+        ['[1]', '[1]'],
+    ]) {
         page.openConfigDialog({ paramJson, paramDefaults });
-        assert.equal(page.configForm.paramJson, paramJson);
+        assert.equal(page.configForm.paramJson, expected);
     }
     page.openConfigDialog({ paramJson: '' });
     assert.equal(page.configForm.paramJson, '');

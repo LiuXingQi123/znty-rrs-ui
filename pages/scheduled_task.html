@@ -662,6 +662,13 @@
                 })
             },
 
+            // 将对象格式化为一个参数一行、数组保持同行的 JSON 文本
+            formatParamJson(obj) {
+                return JSON.stringify(obj, null, 2).replace(/\[\n\s*([^\[\]{}]+?)\n\s*\]/g, (match, content) => {
+                    return '[' + content.replace(/,\n\s*/g, ', ') + ']'
+                })
+            },
+
             // 打开配置弹窗（编辑）
             openConfigDialog(row) {
                 let paramJson = row.paramJson || ''
@@ -672,7 +679,7 @@
                         const savedParams = paramJson.trim() ? JSON.parse(paramJson) : {}
                         if (savedParams && typeof savedParams === 'object' && !Array.isArray(savedParams)) {
                             const mergedParams = hasDefaults ? { ...paramDefaults, ...savedParams } : savedParams
-                            paramJson = JSON.stringify(mergedParams, null, 2)
+                            paramJson = this.formatParamJson(mergedParams)
                         }
                     } catch (e) {
                         // 保留无法解析的原文，方便继续编辑
@@ -719,6 +726,18 @@
                     if (!valid) {
                         return
                     }
+                    let paramJson = this.configForm.paramJson || ''
+                    if (paramJson.trim()) {
+                        try {
+                            const parsed = JSON.parse(paramJson)
+                            if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+                                paramJson = this.formatParamJson(parsed)
+                                this.configForm.paramJson = paramJson
+                            }
+                        } catch (e) {
+                            // 保留无法解析的原文，交给后端校验提示
+                        }
+                    }
                     this.configSaving = true
                     const body = {
                         taskCode: this.configForm.taskCode,
@@ -726,7 +745,7 @@
                         description: this.configForm.description,
                         cronExpression: this.configForm.cronExpression,
                         scheduleEnabled: this.configForm.scheduleEnabled,
-                        paramJson: this.configForm.paramJson,
+                        paramJson,
                         operatorId: this.currentUserId,
                         operatorName: this.currentUserName
                     }
