@@ -174,7 +174,7 @@
                                             class="table-wrap table-wrap-import" :rows="tableData" :estimated-height="42"
                                             :preserve-position="ratingCompanySaving" @wheel.native.passive="editingRatingRow = null">
                             <template slot-scope="{ visibleRows }">
-                            <el-table :data="visibleRows" :row-key="isCompanyImport ? 'displayNo' : 'id'" v-loading="itemPageLoading"
+                            <el-table ref="importTable" :data="visibleRows" :row-key="isCompanyImport ? 'displayNo' : 'id'" v-loading="itemPageLoading"
                                       border stripe size="small" empty-text="暂无数据"
                                       height="100%" :header-cell-style="{ background: '#F7F8FA' }">
                                 <el-table-column width="48" align="center" class-name="import-selection check-selection-column">
@@ -328,7 +328,7 @@
                         <excel-table-window v-if="activeResultTab === 'check'" :key="'check-' + form.importType"
                                             class="table-wrap table-wrap-check" :rows="checkItems" @wheel.native.passive="editingFlowRow = null">
                             <template slot-scope="{ visibleRows }">
-                            <el-table :data="visibleRows"
+                            <el-table ref="checkTable" :data="visibleRows"
                                       :row-key="usesPagedChecks ? 'checkResultId' : 'displayNo'" v-loading="checkPageLoading"
                                       border stripe size="small" :empty-text="task.checkDone ? '暂无符合条件的校验结果' : '请先在「导入明细」中点击「校验」'"
                                       height="100%" style="width:100%;"
@@ -939,14 +939,30 @@
             },
         },
         watch: {
-            // 切换页签时关闭行内编辑器，并在切回导入明细时补载延迟的首屏
+            // 切换页签时关闭行内编辑器，重算目标表格布局，并在切回导入明细时补载延迟的首屏
             activeResultTab(tab) {
                 this.editingRatingRow = null
                 this.editingFlowRow = null
+                this.refreshTableLayout(tab === 'import' ? 'importTable' : 'checkTable')
                 if (tab === 'import' && this.itemPageDeferred && !this.itemPageLoading) return this.loadItemPage()
+            },
+            // 明细数据变化（含动态列增减、筛选栏换行）后重算表格列宽与表体高度
+            tableData() {
+                this.refreshTableLayout('importTable')
+            },
+            // 校验结果数据变化后重算表格列宽与表体高度
+            checkItems() {
+                this.refreshTableLayout('checkTable')
             },
         },
         methods: {
+            // 重新计算指定表格列宽与表体高度，避免动态列增减或筛选栏换行后显示不全
+            refreshTableLayout(refName) {
+                this.$nextTick(() => {
+                    const table = this.$refs[refName]
+                    if (table && typeof table.doLayout === 'function') table.doLayout()
+                })
+            },
             // 初始化校验结果和提交确认使用的搜索条件
             createExcelImportCheckSearch() {
                 return { checkObjectName: '', checkObjectCode: '', checkPoolName: '', includeGroupItems: false }
