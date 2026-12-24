@@ -74,11 +74,24 @@
                                         format="yyyy-MM-dd HH:mm:ss" placeholder="不填写时使用当前时间"
                                         style="width:100%"></el-date-picker>
                     </el-form-item>
+                </div>
+
+                <div class="export-options-row">
                     <el-form-item label="导出模式" prop="exportMode">
                         <el-radio-group v-model="exportForm.exportMode" size="small">
                             <el-radio-button label="increment">增量</el-radio-button>
                             <el-radio-button label="full">全量</el-radio-button>
                         </el-radio-group>
+                    </el-form-item>
+                    <el-form-item v-if="exportForm.exportMode === 'increment'">
+                        <span slot="label">仅未导出<el-tooltip content="开启时按 export_flag 仅导未导出记录" placement="top"><i class="el-icon-question option-help-icon"></i></el-tooltip></span>
+                        <el-switch v-model="exportForm.onlyUnexported"></el-switch>
+                    </el-form-item>
+                    <el-form-item v-if="exportForm.exportMode === 'increment'" label-width="120px">
+                        <span slot="label">重复导出天数<el-tooltip content="填负数关闭重复导出" placement="top"><i class="el-icon-question option-help-icon"></i></el-tooltip></span>
+                        <el-input-number v-model="exportForm.repeatExportDays" :min="-1" :max="365" :step="1"
+                                         :precision="0" :step-strictly="true" controls-position="right"
+                                         size="small" style="width: 112px"></el-input-number>
                     </el-form-item>
                 </div>
 
@@ -87,7 +100,7 @@
                     <div class="export-rule-grid">
                         <div class="export-rule-item">
                             <span class="export-rule-label">增量模式：</span>
-                            <span>导出时间窗口 <strong>(开始时间, 结束时间]</strong> 内审批通过的调入、调出事件；未填写结束时间时，以服务器当前时间为上界。</span>
+                            <span>导出时间窗口 <strong>[开始时间, 结束时间]</strong> 内审批通过的调入、调出事件（未填写结束时间时以服务器当前时间为上界）；开启「仅未导出」时仅查未导出记录；重复导出天数 ≥ 0 时叠加近 N 天临时代码转正变动、新发债上市及 CRMW 在池记录。</span>
                         </div>
                         <div class="export-rule-item">
                             <span class="export-rule-label">全量模式：</span>
@@ -196,6 +209,8 @@
                     startTime: '',             // 开始时间
                     endTime: '',               // 结束时间（空则用服务器当前时间）
                     exportMode: 'increment',   // 导出模式：increment=增量 / full=全量
+                    onlyUnexported: false,     // 是否仅导出未导出记录（默认关）
+                    repeatExportDays: 14,      // 重复导出回溯天数（默认 14，负数关闭）
                 },
                 rules: {                       // 导出表单校验
                     startTime: [{ required: true, message: '请选择开始时间', trigger: 'change' }],
@@ -336,7 +351,7 @@
             },
             // 重置导出条件
             resetForm() {
-                this.exportForm = { poolIds: [], startTime: '', endTime: '', exportMode: 'increment' }
+                this.exportForm = { poolIds: [], startTime: '', endTime: '', exportMode: 'increment', onlyUnexported: false, repeatExportDays: 14 }
                 this.$nextTick(() => this.$refs.exportFormRef.clearValidate())
             },
             // 提交导出并下载 Excel
@@ -354,6 +369,8 @@
                         startTime: this.exportForm.startTime,
                         endTime: this.exportForm.endTime,
                         exportMode: this.exportForm.exportMode,
+                        onlyUnexported: this.exportForm.onlyUnexported,
+                        repeatExportDays: this.exportForm.repeatExportDays,
                     })
                     this.downloadBase64File(file.contentBase64, file.fileName, file.contentType)
                     this.$message.success('恒生格式文件已生成')

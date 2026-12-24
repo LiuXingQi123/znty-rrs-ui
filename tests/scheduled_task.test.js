@@ -28,7 +28,7 @@ function loadPage() {
 }
 
 const fullDefaults = { poolIds: [], exportEmptyPool: true, exportPoolWithoutHsName: false, outputDir: null };
-const incrementDefaults = { ...fullDefaults, initialStartTime: null };
+const incrementDefaults = { ...fullDefaults, repeatExportDays: 14 };
 
 test('参数说明命中任一 Demo 风险池时展示完整的四池对照', () => {
     const page = loadPage();
@@ -70,13 +70,13 @@ test('配置弹窗补齐缺失字段，保留已有参数并保存编辑后的�
     const page = loadPage();
     const row = {
         taskCode: 'hs_pool_increment_excel_export',
-        paramJson: '{"initialStartTime":"2026-01-01 00:00:00","poolIds":[15],"exportEmptyPool":false}',
+        paramJson: '{"repeatExportDays":7,"poolIds":[15],"exportEmptyPool":false}',
         paramDefaults: incrementDefaults,
     };
     page.openConfigDialog(row);
     const params = JSON.parse(page.configForm.paramJson);
     assert.deepEqual(params, {
-        ...incrementDefaults, initialStartTime: '2026-01-01 00:00:00', poolIds: [15], exportEmptyPool: false,
+        ...incrementDefaults, repeatExportDays: 7, poolIds: [15], exportEmptyPool: false,
     });
     assert.equal(JSON.parse(row.paramJson).exportPoolWithoutHsName, undefined);
 

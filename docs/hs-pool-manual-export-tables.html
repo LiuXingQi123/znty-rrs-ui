@@ -136,9 +136,9 @@
                         <tr>
                             <td><strong>增量模式</strong><br><code>increment</code>（默认）</td>
                             <td>手动 + 定时<br><span class="loc">HsPoolIncrementExcelExportService</span></td>
-                            <td><code>ip_adjust_log</code> 中 <code>audit_status='20'</code> 且 <code>audit_time ∈ (startTime, endTime]</code> 的有效调入/调出事件（半开区间）。</td>
+                            <td>主查询：<code>ip_adjust_log</code> 中 <code>audit_status='20'</code> 的调入/调出事件；手动按 <code>[startTime, endTime]</code> 且可选 <code>onlyUnexported</code>（默认关），定时固定按 <code>export_flag</code>（<code>NULL</code> 或 <code>&lt;&gt; 1</code>）。<br>重复导出（<code>repeatExportDays ≥ 0</code>，默认 14 天）：临时代码转正变动、新发债上市（<code>list_date &gt;= 今天-N天</code>）、CRMW 在池记录。</td>
                             <td>手动：保留空池 Sheet 及无 <code>hs_pool_name</code> 池；<br>定时：默认跳过无 <code>hs_pool_name</code> 池。</td>
-                            <td><code>hs_pool_increment_{endTime}.xlsx</code>；手动无水位/落盘副作用。</td>
+                            <td><code>hs_pool_increment_{endTime}.xlsx</code>；定时主文件成功后回填主查询 <code>export_flag=1</code>，手动不回填、不落盘。</td>
                         </tr>
                         <tr>
                             <td><strong>全量模式（不含到期）</strong><br><code>full</code></td>
@@ -173,6 +173,8 @@
                         <tr><td>开始时间 <code>startTime</code></td><td><span class="badge b-block">是</span></td><td>默认留空；全量与增量模式均必填，严格校验 <code>yyyy-MM-dd HH:mm:ss</code>；全量模式不参与数据过滤。</td></tr>
                         <tr><td>结束时间 <code>endTime</code></td><td>否</td><td>默认留空（留空取服务器当前时间）；填写时须同格式且<strong>不能早于 <code>startTime</code></strong>；同时作为文件名时间戳。</td></tr>
                         <tr><td>导出模式 <code>exportMode</code></td><td><span class="badge b-block">是</span></td><td>仅允许 <code>increment</code> / <code>full</code>（默认 <code>increment</code>）。</td></tr>
+                        <tr><td>仅未导出 <code>onlyUnexported</code></td><td>否</td><td>仅增量模式生效，默认 <code>false</code>；开启时主查询追加 <code>export_flag IS NULL OR export_flag &lt;&gt; 1</code>。</td></tr>
+                        <tr><td>重复导出天数 <code>repeatExportDays</code></td><td>否</td><td>仅增量模式生效，默认 <code>14</code>；<code>&gt;= 0</code> 时叠加近 N 天临时代码转正变动、新发债上市及 CRMW 在池记录，填负数关闭。</td></tr>
                     </tbody>
                 </table>
             </div>
@@ -188,12 +190,12 @@
                         <tr>
                             <th style="width: 22%;">数据维度</th>
                             <th style="width: 39%;">全量模式（<code>queryFullExportRowList</code>）</th>
-                            <th style="width: 39%;">增量模式（<code>queryIncrementExportRowList</code>）</th>
+                            <th style="width: 39%;">增量模式（<code>queryIncrementMainRowList</code> + 3 类重复导出）</th>
                         </tr>
                     </thead>
                     <tbody>
                         <tr><td><strong>主体 / 股票 / 基金</strong></td><td colspan="2">普通池侧因限定 <code>dict_security_type.category_type = 'bond'</code>，主体、股票、基金均<strong>不导出</strong>。</td></tr>
-                        <tr><td><strong>普通债券（含 CRMW 单券）</strong></td><td>来自 <code>ip_pool_status</code>（<code>audit_status='20', is_deleted=0</code>），内联 <code>rrs_securityinfo</code>；手动全量排除 <code>security_status = 'D'</code>。</td><td>来自 <code>ip_adjust_log</code>（<code>audit_status='20', is_deleted=0, adjust_mode IN ('调入','调出')</code>），要求主档存在；<strong>排除</strong> <code>security_source='temporary' AND security_status='D'</code>（失效临时代码转正出库等）。</td></tr>
+                        <tr><td><strong>普通债券（含 CRMW 单券）</strong></td><td>来自 <code>ip_pool_status</code>（<code>audit_status='20', is_deleted=0</code>），左联 <code>rrs_securityinfo</code>；手动全量排除 <code>security_status = 'D'</code>。</td><td>主查询来自 <code>ip_adjust_log</code>（<code>audit_status='20', is_deleted=0, adjust_mode IN ('调入','调出')</code>），左联主档并排除失效临时代码；重复导出叠加近 N 天临时代码转正变动与新发债上市（<code>list_date &gt;= 今天-N天</code>）的历史已导出在池调入记录。</td></tr>
                         <tr><td><strong>CRMW 组合凭证</strong></td><td>来自 <code>ip_pool_status_crmw</code>（<code>audit_status='20', is_deleted=0</code>），左联 <code>rrs_securityinfo</code> 导出 <code>crmw_scode</code>，<strong>不校验 <code>security_status != 'D'</code></strong>。</td><td>来自 <code>ip_adjust_log</code> 中 <code>crmw_scode IS NOT NULL</code> 段落（<code>UNION ALL</code>），同样排除失效临时凭证。</td></tr>
                         <tr><td><strong>操作类型列</strong></td><td>恒为空字符串 <code>""</code>。</td><td><code>调出</code> 输出 <strong>「删除」</strong>，<code>调入</code> 输出空字符串 <code>""</code>。</td></tr>
                         <tr><td><strong>Sheet 内去重与排序</strong></td><td>按 <code>恒生市场码 + "|" + 去后缀证券代码</code> <strong>去重</strong>；按 <code>securityShortName ASC</code>（证券简称升序）输出。</td><td><strong>不去重</strong>，保留时间窗口内全部调入/调出流水事件；<span class="badge b-warn">源码实况</span> 同样按 <code>securityShortName ASC</code> 排序（<strong>非按 <code>audit_time</code> 时间排序</strong>）。</td></tr>
