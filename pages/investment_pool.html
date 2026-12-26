@@ -58,10 +58,10 @@
                           prefix-icon="el-icon-search" placeholder="搜索投资池"
                           @input="handleMainPoolTreeSearch"></el-input>
             </div>
-            <div class="sidebar-category-filter">
+            <div v-if="visiblePoolCategoryOptions.length" class="sidebar-category-filter">
                 <el-radio-group v-model="poolTreeCategoryFilter" size="mini" @change="handleMainPoolTreeCategoryChange">
-                    <el-radio-button label="">全部</el-radio-button>
-                    <el-radio-button v-for="item in poolCategoryOptions" :key="'filter-' + item.value" :label="item.value">{{ item.label }}</el-radio-button>
+                    <el-radio-button v-if="visiblePoolCategoryOptions.length > 1" label="">全部</el-radio-button>
+                    <el-radio-button v-for="item in visiblePoolCategoryOptions" :key="'filter-' + item.value" :label="item.value">{{ item.label }}</el-radio-button>
                 </el-radio-group>
             </div>
             <div class="tree-scroll" v-loading="treeLoading">
@@ -174,7 +174,7 @@
                                                        :disabled="currentPool.parentId != null"
                                                        placeholder="请选择投资池大类"
                                                        @change="handleBasePoolCategoryChange">
-                                                <el-option v-for="item in poolCategoryOptions" :key="'base-cat-' + item.value"
+                                                <el-option v-for="item in visiblePoolCategoryOptions" :key="'base-cat-' + item.value"
                                                            :label="item.label" :value="item.value">
                                                     <span>{{ item.label }}</span>
                                                     <span class="pool-type-opt-desc">{{ item.desc }}</span>
@@ -627,7 +627,7 @@
             </el-form-item>
             <el-form-item label="投资池大类" prop="poolCategory">
                 <el-select v-model="rootForm.poolCategory" class="full-width" placeholder="请选择投资池大类" @change="handleRootPoolCategoryChange">
-                    <el-option v-for="item in poolCategoryOptions" :key="'root-cat-' + item.value" :label="item.label" :value="item.value">
+                    <el-option v-for="item in visiblePoolCategoryOptions" :key="'root-cat-' + item.value" :label="item.label" :value="item.value">
                         <span>{{ item.label }}</span>
                         <span class="pool-type-opt-desc">{{ item.desc }}</span>
                     </el-option>
@@ -946,6 +946,7 @@
                 moment: moment, // 日期处理工具
                 today: moment().format('YYYY年MM月DD日'), // 顶栏当前日期展示文字
                 currentUserId: window.RrsAuth.getCurrentUser().userId, // 当前登录用户 ID
+                allowedBusinessDomains: [], // 当前用户可访问的业务域（bond / stock / fund）
                 poolTree: [],               // 投资池树形结构数据
                 poolTreeKeyword: '',        // 左侧投资池树搜索词
                 poolTreeCategoryFilter: '', // 左侧投资池树大类筛选（空=全部 / bond / stock / fund）
@@ -1407,6 +1408,11 @@
             basePoolTypeOptionGroups() {
                 return this.filterPoolTypeOptionGroups(this.baseForm.poolCategory, this.baseForm.poolType)
             },
+            // 按当前用户业务域权限过滤可见的投资池大类选项
+            visiblePoolCategoryOptions() {
+                if (!this.allowedBusinessDomains.length) return []
+                return this.poolCategoryOptions.filter(item => this.allowedBusinessDomains.indexOf(item.value) !== -1)
+            },
             // 新增顶级池弹窗的投资池类型选项（按所选投资池大类联动过滤）
             rootPoolTypeOptionGroups() {
                 return this.filterPoolTypeOptionGroups(this.rootForm.poolCategory, this.rootForm.poolType)
@@ -1417,6 +1423,8 @@
             this.loadFlowDescriptions();
             // 初始化池关系表单
             this.initRelationForm()
+            // 加载当前用户业务域权限
+            this.loadBusinessDomains()
             // 加载投资市场选项
             this.loadMarketOptions()
             // 加载审批流程选项
@@ -1427,6 +1435,27 @@
             this.loadScheduledTasks()
         },
         methods: {
+            // 加载当前用户可访问的业务域，用于控制大类筛选按钮与下拉选项
+            async loadBusinessDomains() {
+                try {
+                    const domains = await this.apiPost('/api/v1/myMatters/queryBusinessDomainList', {
+                        currentUserId: this.currentUserId
+                    })
+                    this.allowedBusinessDomains = (domains || []).map(item => item.businessDomain).filter(Boolean)
+                    const visible = this.visiblePoolCategoryOptions
+                    // 仅有一个业务域权限时隐藏「全部」并默认选中该大类
+                    if (visible.length === 1) {
+                        this.poolTreeCategoryFilter = visible[0].value
+                    } else if (this.poolTreeCategoryFilter && !visible.some(item => item.value === this.poolTreeCategoryFilter)) {
+                        this.poolTreeCategoryFilter = ''
+                    }
+                    this.applyMainPoolTreeFilter()
+                } catch (e) {
+                    this.allowedBusinessDomains = []
+                    this.poolTreeCategoryFilter = ''
+                    this.$message.error({ message: e, duration: 10000, showClose: true })
+                }
+            },
 
             // 流程 ID 是主键，直接按 ID 建描述索引
             async loadFlowDescriptions() {
@@ -1773,7 +1802,7 @@
                 this.rootForm = {
                     poolName: '',
                     poolCode: '',
-                    poolCategory: this.poolTreeCategoryFilter || 'bond',
+                    poolCategory: this.poolTreeCategoryFilter || (this.visiblePoolCategoryOptions[0] && this.visiblePoolCategoryOptions[0].value) || '',
                     poolType: '',
                     outerSort: null,
                     templatePoolId: null
